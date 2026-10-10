@@ -632,7 +632,7 @@ class MainActivity : ComponentActivity() {
         ).map { it to packageManager.hasSystemFeature(it) }
 
         return buildList {
-            add("app" to "${BuildConfig.APPLICATION_ID} ${BuildConfig.VERSION_NAME}")
+            add("app" to "${BuildConfig.APPLICATION_ID} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             add("device" to "${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
             add("android" to "${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT}")
             xrFeatures.forEach { (name, present) ->
@@ -1351,8 +1351,16 @@ private fun aboutRows(ctx: android.content.Context, link: MeshLink): List<com.io
     // whatever is left over against the locale's own template instead of a
     // constant somebody has to remember to update.
     return listOf(
+        // NAME AND BUILD, because the name alone does not identify a binary.
+        // 0.4.1 was the version of seven different builds in one week — 4102
+        // rejected by Play, 4103 uploaded, 4104/4105/4107 unable to launch,
+        // 4106 and 4108 fine. A tester reporting "0.4.1 crashes" would have
+        // named all of them at once. The code is what Play shows and what a
+        // crash report carries, so it is the number to agree with.
         row(com.iotj.meshmore.xr.spatial.radioRow(
-            ctx.getString(R.string.ab_version), BuildConfig.VERSION_NAME, null,
+            ctx.getString(R.string.ab_version),
+            "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            null,
         )),
         row(com.iotj.meshmore.xr.spatial.radioRow(
             ctx.getString(R.string.ab_radio), radio, null,

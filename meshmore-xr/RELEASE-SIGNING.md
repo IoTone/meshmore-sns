@@ -100,8 +100,12 @@ $ANDROID_HOME/build-tools/*/apksigner verify --print-certs \
     app/build/outputs/apk/release/app-release.apk
 ```
 
-`isMinifyEnabled = false` on release, so there is no R8 pass and no shrinker
-configuration to get wrong — the usual way an XR release differs from its
+~~`isMinifyEnabled = false` on release, so there is no R8 pass and no shrinker
+configuration to get wrong~~ — **R8 is on since 2026-09-28** (playbook §5.5).
+Three builds crashed first: the cause was R8 desugaring lambdas whose functional
+interfaces the XR system image provides, fixed by a nine-line compileOnly stub.
+The bundle went 19.3 MB → 10.6 MB and a `mapping.txt` must now be kept with every
+build — the usual way an XR release differs from its
 debug build does not apply here. The release APK was installed on the XR
 emulator and reached a full spatial scene: `requestFullSpace -> Success`,
 `isSpatialUiEnabled=true`, and the reel, crown, console, theme picker and
