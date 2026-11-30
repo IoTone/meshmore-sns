@@ -6391,7 +6391,7 @@ private fun HorizonScene(link: MeshLink) {
                     // hand that has been put down must not issue commands, and
                     // this does not depend on the spread threshold being right.
                     if (gotR == com.iotj.meshmore.xr.spatial.HandSign.Letter.B &&
-                        handsRef.value?.presented(j, it0) == true
+                        handsRef.value?.deliberateB(j, it0, "R") == true
                     ) {
                         backOut("R")
                     }
@@ -6449,7 +6449,7 @@ private fun HorizonScene(link: MeshLink) {
                             "(B limit ${com.iotj.meshmore.xr.spatial.HandSign.B_SPREAD})")
                     }
                     if (gotL == com.iotj.meshmore.xr.spatial.HandSign.Letter.B &&
-                        handsRef.value?.presented(j, it0) == true
+                        handsRef.value?.deliberateB(j, it0, "L") == true
                     ) {
                         backOut("L")
                     }

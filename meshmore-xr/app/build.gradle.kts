@@ -55,11 +55,16 @@ val verPatch = 2
 // 3, not 2. versionCode 4102 was uploaded and REJECTED by Play for requiring
 // android.software.xr.api.spatial, and a rejected upload consumes its
 // versionCode permanently — Play will not accept 4102 again under any content.
+// 2 — the NO RADIO card's pinch was never wired (Advice.kt).
 // 1 — PATCH 0.4.2, build 1. Two defects found by the first lint run the project
 // has ever had, both affecting Japanese users only and both invisible to every
 // test done so far: the bundle split by language, and the region disclaimer
 // shipped the unreviewed first pass shifted by one line.
-val verBuild = 1
+// 2 — the NO RADIO card's "PINCH HERE — SEARCH AGAIN" was never wired to
+// input (Advice.kt had no InteractableComponent); found on worn glass.
+// 3 — HALO menus closed by a resting hand read as B; B now needs fingers up
+// and 2.5 s clear of the last pinch (Hands.deliberateB).
+val verBuild = 3
 
 android {
     namespace = "com.iotj.meshmore.xr"
