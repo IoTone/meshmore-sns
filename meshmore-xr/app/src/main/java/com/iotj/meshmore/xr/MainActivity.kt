@@ -1775,10 +1775,21 @@ private fun radioRows(
         // is where you find out what you are on, and a row that renamed itself
         // to your staged choice before you committed would answer the question
         // you are about to ask with the answer you were hoping for.
+        //
+        // BUT IT MUST ADMIT A STAGED CHOICE. Showing only the live region,
+        // with no arrow, read as "your pick did not take" — four rows below
+        // said 910.525→920.800 while this one said USA / CANADA and nothing
+        // else (worn glass, 2026-12-01). It now carries the same live→pending
+        // arrow as every other row: still the truth about the radio, plus
+        // what COMMIT will do to it. Only the destination after the arrow:
+        // both names do not fit the plate, and the live one is in the title.
         com.iotj.meshmore.xr.spatial.Stack.Row(
             id = "REGION",
             label = com.iotj.meshmore.xr.spatial.radioRow(
-                "REGION", Regions.labelFor(live), null,
+                "REGION",
+                pend?.takeIf { it != live }?.let { "→" + Regions.labelFor(it) }
+                    ?: Regions.labelFor(live),
+                null,
             ),
             lit = Regions.match(live) != null,
         ),
@@ -1955,6 +1966,7 @@ private fun onRadioRow(
     cfg: RadioConfig,
     armed: androidx.compose.runtime.MutableState<Pair<String, Long>?>,
     nowMs: Long,
+    send: () -> Boolean,
     say: (String) -> Unit,
 ) {
     when (id) {
@@ -1979,8 +1991,19 @@ private fun onRadioRow(
                 return
             }
             armed.value = null
-            val p = cfg.commit()
-            say(if (p != null) ctx.getString(R.string.n_written, p.pretty().take(20)) else ctx.getString(R.string.n_commit_failed))
+            // SEND, NOT BOOKKEEP. This called cfg.commit(), which moves the
+            // staged set to `live` and sends NOTHING (its own doc: "the caller
+            // is responsible for actually sending it"). The sender,
+            // MeshLink.commitRadio, was wired only to the rack, which is off.
+            // So a confirmed commit announced WRITTEN and relabelled the bay
+            // while the radio stayed where it was — found trying to move a
+            // US-set T1000-E to JAPAN (MESHCORE), 2026-12-01.
+            val ok = send()
+            val p = cfg.live
+            say(
+                if (ok && p != null) ctx.getString(R.string.n_written, p.pretty().take(20))
+                else ctx.getString(R.string.n_commit_failed),
+            )
         }
         "REVERT" -> {
             armed.value = null
@@ -5413,10 +5436,23 @@ private fun HorizonScene(link: MeshLink) {
                 armed.value?.let { (_, at) ->
                     if (nowMs - at > ARM_MS) {
                         armed.value = null
-                        appRef.value?.update(
-                            appRows(ctx, link, null, appGcCount()),
-                            "LIT = ON    B TO CLOSE",
-                        )
+                        // REFRESH THE BAY THAT IS OPEN. This always repainted
+                        // the APP rows, so an armed COMMIT, FLOOD or CLOCK in
+                        // the RADIO bay that timed out turned the radio list
+                        // into the settings list under the wearer's hand while
+                        // bayMode still routed picks as radio rows.
+                        if (bayMode.value == "RADIO") {
+                            appRef.value?.update(
+                                radioRows(ctx, link.radio, link.clockSkewSec),
+                                if (link.radio.dirty()) ctx.getString(R.string.f_pending)
+                                else ctx.getString(R.string.f_radio_idle),
+                            )
+                        } else if (bayMode.value == "APP") {
+                            appRef.value?.update(
+                                appRows(ctx, link, null, appGcCount()),
+                                "LIT = ON    B TO CLOSE",
+                            )
+                        }
                     }
                 }
                 while (true) {
@@ -5645,7 +5681,7 @@ private fun HorizonScene(link: MeshLink) {
                             cue.recognised()
                             continue
                         }
-                        onRadioRow(ctx, id, link.radio, armed, nowMs) { note ->
+                        onRadioRow(ctx, id, link.radio, armed, nowMs, { link.commitRadio() }) { note ->
                             noticeRef.value?.say(note)
                         }
                         appRef.value?.update(

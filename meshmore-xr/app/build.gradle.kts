@@ -64,7 +64,9 @@ val verPatch = 2
 // input (Advice.kt had no InteractableComponent); found on worn glass.
 // 3 — HALO menus closed by a resting hand read as B; B now needs fingers up
 // and 2.5 s clear of the last pinch (Hands.deliberateB).
-val verBuild = 3
+// 4 — radio-bay COMMIT never reached the radio (bookkeeping only); arm
+// expiry repainted any bay as APP; REGION row now shows a staged choice.
+val verBuild = 4
 
 android {
     namespace = "com.iotj.meshmore.xr"
