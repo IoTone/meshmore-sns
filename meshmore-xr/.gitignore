@@ -14,3 +14,8 @@ app/keystore.properties
 # each, they are reproducible from the tagged source, and an .aab in git history
 # is 18 MB that every future clone pays for forever.
 dist/
+
+# javac output for the R8 stub. The SOURCES in stubsrc/com/ and the jar in
+# app/libs/ are both tracked — the jar is a build input the shipped app cannot
+# be built without. stubsrc/make.sh regenerates it; this is only its scratch.
+stubsrc/out/

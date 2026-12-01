@@ -632,7 +632,7 @@ class MainActivity : ComponentActivity() {
         ).map { it to packageManager.hasSystemFeature(it) }
 
         return buildList {
-            add("app" to "${BuildConfig.APPLICATION_ID} ${BuildConfig.VERSION_NAME}")
+            add("app" to "${BuildConfig.APPLICATION_ID} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             add("device" to "${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
             add("android" to "${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT}")
             xrFeatures.forEach { (name, present) ->
@@ -1351,8 +1351,16 @@ private fun aboutRows(ctx: android.content.Context, link: MeshLink): List<com.io
     // whatever is left over against the locale's own template instead of a
     // constant somebody has to remember to update.
     return listOf(
+        // NAME AND BUILD, because the name alone does not identify a binary.
+        // 0.4.1 was the version of seven different builds in one week — 4102
+        // rejected by Play, 4103 uploaded, 4104/4105/4107 unable to launch,
+        // 4106 and 4108 fine. A tester reporting "0.4.1 crashes" would have
+        // named all of them at once. The code is what Play shows and what a
+        // crash report carries, so it is the number to agree with.
         row(com.iotj.meshmore.xr.spatial.radioRow(
-            ctx.getString(R.string.ab_version), BuildConfig.VERSION_NAME, null,
+            ctx.getString(R.string.ab_version),
+            "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            null,
         )),
         row(com.iotj.meshmore.xr.spatial.radioRow(
             ctx.getString(R.string.ab_radio), radio, null,
@@ -1767,10 +1775,21 @@ private fun radioRows(
         // is where you find out what you are on, and a row that renamed itself
         // to your staged choice before you committed would answer the question
         // you are about to ask with the answer you were hoping for.
+        //
+        // BUT IT MUST ADMIT A STAGED CHOICE. Showing only the live region,
+        // with no arrow, read as "your pick did not take" — four rows below
+        // said 910.525→920.800 while this one said USA / CANADA and nothing
+        // else (worn glass, 2026-12-01). It now carries the same live→pending
+        // arrow as every other row: still the truth about the radio, plus
+        // what COMMIT will do to it. Only the destination after the arrow:
+        // both names do not fit the plate, and the live one is in the title.
         com.iotj.meshmore.xr.spatial.Stack.Row(
             id = "REGION",
             label = com.iotj.meshmore.xr.spatial.radioRow(
-                "REGION", Regions.labelFor(live), null,
+                "REGION",
+                pend?.takeIf { it != live }?.let { "→" + Regions.labelFor(it) }
+                    ?: Regions.labelFor(live),
+                null,
             ),
             lit = Regions.match(live) != null,
         ),
@@ -1947,6 +1966,7 @@ private fun onRadioRow(
     cfg: RadioConfig,
     armed: androidx.compose.runtime.MutableState<Pair<String, Long>?>,
     nowMs: Long,
+    send: () -> Boolean,
     say: (String) -> Unit,
 ) {
     when (id) {
@@ -1971,8 +1991,19 @@ private fun onRadioRow(
                 return
             }
             armed.value = null
-            val p = cfg.commit()
-            say(if (p != null) ctx.getString(R.string.n_written, p.pretty().take(20)) else ctx.getString(R.string.n_commit_failed))
+            // SEND, NOT BOOKKEEP. This called cfg.commit(), which moves the
+            // staged set to `live` and sends NOTHING (its own doc: "the caller
+            // is responsible for actually sending it"). The sender,
+            // MeshLink.commitRadio, was wired only to the rack, which is off.
+            // So a confirmed commit announced WRITTEN and relabelled the bay
+            // while the radio stayed where it was — found trying to move a
+            // US-set T1000-E to JAPAN (MESHCORE), 2026-12-01.
+            val ok = send()
+            val p = cfg.live
+            say(
+                if (ok && p != null) ctx.getString(R.string.n_written, p.pretty().take(20))
+                else ctx.getString(R.string.n_commit_failed),
+            )
         }
         "REVERT" -> {
             armed.value = null
@@ -3344,7 +3375,19 @@ private fun HorizonScene(link: MeshLink) {
 
     LaunchedEffect(
         signature, here, horizonRef.value, hereEpoch.value, query.value, tagEpoch.value,
+        searchOpen.value,
     ) {
+        // NOT WHILE THE KEYBOARD IS UP. A rebuild creates panels, every panel
+        // on the Aura is a window, and a new window takes focus — so each
+        // keystroke (and each advert) rebuilt the ring 0.7 s later and the
+        // system hid the keyboard ~0.1 s after that: "[find] text='c8'" at
+        // :26.540, focus lost :26.644, IME hidden :27.015 (2026-12-01). The
+        // panel's own count and list stay live; the ring catches up in one
+        // rebuild when the keyboard is put away, which re-keys this effect.
+        if (searchOpen.value) {
+            Log.i(TAG_UI, "[find] ring held while the keyboard is up")
+            return@LaunchedEffect
+        }
         // DEBOUNCE. A contact sync delivers the whole list one frame at a time
         // -- 58 contacts arrived as 58 separate membership changes, and without
         // this the scene is disposed and rebuilt 58 times in 1.5 s. LaunchedEffect
@@ -3912,6 +3955,8 @@ private fun HorizonScene(link: MeshLink) {
         // wrist at all. A pip you use once should not hold a slot against a pip
         // you use all day.
         val WRIST_SET = setOf("COMPASS", "INBOX", "FIND", "SETUP")
+        // Pips that raise a surface of their own, and so replace the keyboard.
+        val SURFACE_PIPS = setOf("SETUP", "HELP", "INBOX", "MAP", "LIST")
         // A TABLETOP PUTS A MAP WHERE THE DOCK LIVES. See Dock.build's drop.
         val tabletop = s.posture == com.iotj.meshmore.xr.spatial.Theme.Posture.TABLETOP
         val dockDrop = if (tabletop) {
@@ -4162,7 +4207,22 @@ private fun HorizonScene(link: MeshLink) {
                         .format(Math.toDegrees(yaw.toDouble())) + "north-referenced")
                 }
             },
-        ).filter { !wristDock || it.first in WRIST_SET }.map { (n, f) -> n to { f(); Unit } },
+        ).filter { !wristDock || it.first in WRIST_SET }.map { (n, f) ->
+            n to {
+                // OPENING ANOTHER SURFACE PUTS THE KEYBOARD AWAY. B unwinds in
+                // a fixed order and FIND is first in it, so a keyboard left
+                // "open" under a MAP bay took the B meant for the map — and
+                // the system had usually hidden the keyboard already, so B
+                // closed something invisible and looked broken (2026-12-01).
+                // The query stays in force; only the panel goes.
+                if (n in SURFACE_PIPS && searchOpen.value) {
+                    searchOpen.value = false
+                    dockRef.value?.setLit("FIND", query.value.active)
+                    Log.i(TAG_UI, "[find] put away for $n")
+                }
+                f(); Unit
+            }
+        },
             dockDrop, dockReach, dockRows, dockLeft) { id -> dockLabel(ctx, id) }
         // A short tick when a pip takes focus. On a display where you cannot
         // feel a control, sound is the only confirmation that the pointer has
@@ -4555,8 +4615,11 @@ private fun HorizonScene(link: MeshLink) {
         // dumpChannel with nothing to redraw the bay — and comparing the count
         // is cheaper every frame than re-texting six panels on a timer.
         var chanCount = -1
-        // One region-compliance check per session, once both facts exist.
-        var regionChecked = false
+        // One region-compliance check per (position source, radio region),
+        // once both facts exist. Was once per session, so turning on HEADSET
+        // LOCATION, or committing the region it asked for, could not take back
+        // a mismatch it had already announced from a stale radio fix.
+        var regionCheckedFor: String? = null
         // The no-radio card's automatic rescans: a few, gently spaced. Initial
         // not-found is one attempt by design; a wearer staring at the card is
         // the signal to try again without being asked.
@@ -5405,10 +5468,23 @@ private fun HorizonScene(link: MeshLink) {
                 armed.value?.let { (_, at) ->
                     if (nowMs - at > ARM_MS) {
                         armed.value = null
-                        appRef.value?.update(
-                            appRows(ctx, link, null, appGcCount()),
-                            "LIT = ON    B TO CLOSE",
-                        )
+                        // REFRESH THE BAY THAT IS OPEN. This always repainted
+                        // the APP rows, so an armed COMMIT, FLOOD or CLOCK in
+                        // the RADIO bay that timed out turned the radio list
+                        // into the settings list under the wearer's hand while
+                        // bayMode still routed picks as radio rows.
+                        if (bayMode.value == "RADIO") {
+                            appRef.value?.update(
+                                radioRows(ctx, link.radio, link.clockSkewSec),
+                                if (link.radio.dirty()) ctx.getString(R.string.f_pending)
+                                else ctx.getString(R.string.f_radio_idle),
+                            )
+                        } else if (bayMode.value == "APP") {
+                            appRef.value?.update(
+                                appRows(ctx, link, null, appGcCount()),
+                                "LIT = ON    B TO CLOSE",
+                            )
+                        }
                     }
                 }
                 while (true) {
@@ -5637,7 +5713,7 @@ private fun HorizonScene(link: MeshLink) {
                             cue.recognised()
                             continue
                         }
-                        onRadioRow(ctx, id, link.radio, armed, nowMs) { note ->
+                        onRadioRow(ctx, id, link.radio, armed, nowMs, { link.commitRadio() }) { note ->
                             noticeRef.value?.say(note)
                         }
                         appRef.value?.update(
@@ -6383,7 +6459,7 @@ private fun HorizonScene(link: MeshLink) {
                     // hand that has been put down must not issue commands, and
                     // this does not depend on the spread threshold being right.
                     if (gotR == com.iotj.meshmore.xr.spatial.HandSign.Letter.B &&
-                        handsRef.value?.presented(j, it0) == true
+                        handsRef.value?.deliberateB(j, it0, "R") == true
                     ) {
                         backOut("R")
                     }
@@ -6441,7 +6517,7 @@ private fun HorizonScene(link: MeshLink) {
                             "(B limit ${com.iotj.meshmore.xr.spatial.HandSign.B_SPREAD})")
                     }
                     if (gotL == com.iotj.meshmore.xr.spatial.HandSign.Letter.B &&
-                        handsRef.value?.presented(j, it0) == true
+                        handsRef.value?.deliberateB(j, it0, "L") == true
                     ) {
                         backOut("L")
                     }
@@ -6929,14 +7005,15 @@ private fun HorizonScene(link: MeshLink) {
                     // closing it); the notice repeats each boot, because a
                     // radio transmitting on the wrong band is worth a line a
                     // day and not worth a surface a day.
-                    if (!regionChecked) {
+                    run {
                         val live = link.radio.live
                         val h = hereSource.here.value
-                        if (live != null && h.known) {
-                            regionChecked = true
+                        val key = live?.let { hereSource.source + "|" + (Regions.match(it)?.id ?: it.pretty()) }
+                        if (live != null && h.known && key != regionCheckedFor) {
+                            regionCheckedFor = key
                             val set = Regions.match(live)
                             val here2 = Regions.suggest(h.lat, h.lon)
-                            if (here2 != null && set?.id != here2.id) {
+                            if (here2 != null && !Regions.fits(set, here2)) {
                                 val pair = (set?.id ?: "CUSTOM") + ">" + here2.id
                                 // THE BAND SAYS THE SHORT TRUE THING, and the
                                 // list that opens behind it names both regions.
@@ -7565,6 +7642,25 @@ private fun SearchSurface(
     // before you can type is a search with an extra step that exists only
     // because nobody asked for the focus.
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // AND IT COMES BACK. On the Aura every panel is its own window and focus
+    // follows the hand: sweep it across a ring mote or a dock pip on the way
+    // to a key and the system hides the keyboard (ImeTracker:
+    // HIDE_SAME_WINDOW_FOCUSED_WITHOUT_EDITOR), seconds after it appeared and
+    // with the panel still up — "impossible to use" (2026-12-01). Nothing in
+    // the app can stop the hover taking focus, so when this panel's window
+    // gets it back, the field asks for the keyboard again.
+    val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(windowInfo) {
+        androidx.compose.runtime.snapshotFlow { windowInfo.isWindowFocused }
+            .collect { focused ->
+                Log.i(TAG_UI, "[find] panel window focused=$focused")
+                if (focused) {
+                    runCatching { focus.requestFocus() }
+                    keyboard?.show()
+                }
+            }
+    }
     // Which row is having a tag typed into it. One at a time: the keyboard is
     // one keyboard, and two open fields would be a race for it.
     val tagging = remember { mutableStateOf<String?>(null) }

@@ -1,7 +1,7 @@
 # MeshmoreXR — RELEASE PLAYBOOK
 
 **Target: Google Play open beta (open testing track).**
-Written 2026-08-25, updated 2026-08-28 against **0.4.1 build 3** (versionCode 4103). Companion to `RELEASE-SIGNING.md`
+Written 2026-08-25, updated 2026-09-28 against **0.4.1 build 8** (versionCode 4109) — R8 on, build ID in ABOUT. Companion to `RELEASE-SIGNING.md`
 (the key) and `MeshmoreXR-FSD-STATUS.md` (what is built).
 
 Run this top to bottom. Each step says what "done" looks like, so a step can be
@@ -203,9 +203,9 @@ overwritten by the next build, so a verified release is copied to `dist/` with
 its version in the filename and a checksum beside it:
 
 ```
-meshmore-xr/dist/meshmore-xr-0.4.1-4103.aab     18.41 MB  ← upload this
-meshmore-xr/dist/meshmore-xr-0.4.1-4103.apk     45.68 MB  ← sideload this
-meshmore-xr/dist/meshmore-xr-0.4.1-4103.sha256
+meshmore-xr/dist/meshmore-xr-0.4.2-4201.aab     10.57 MB  ← upload this
+meshmore-xr/dist/meshmore-xr-0.4.2-4201.apk     15.24 MB  ← sideload this
+meshmore-xr/dist/meshmore-xr-0.4.2-4201.sha256
 meshmore-xr/dist/REJECTED-4102-do-not-upload.aab          ← kept as a record only
 ```
 
@@ -618,6 +618,197 @@ mesh standing in a real room and `02` is one node with its range and path.
 
 The screenshots are pulled from your own captures rather than staged, so what
 the listing shows is what the app does.
+
+### 5.5 "DEX code optimization is below our threshold" — R8
+
+Play flagged build **4103** after it went into review:
+
+> DEX code optimization is below our threshold · Obfuscation (1%)
+> Percentages under 25% in any category may impact your visibility and
+> publishing capabilities on Google Play. Optimize your app by the deadline.
+
+**This did not block the release and is not why 4103 sat in review.** It is a
+deadline-bearing advisory about store visibility. The release's own status was
+*in review*, which is Play's queue, not a fault.
+
+The cause was `isMinifyEnabled = false` on release — an unminified bundle scores
+obfuscation ~1% with shrinking and optimization blank, which is exactly what the
+Console reported.
+
+#### Why R8 was off, and why that reason did not survive checking
+
+`RELEASE-SIGNING.md` recorded the standard argument: a shrinker that renames
+fields breaks anything reflecting over them, silently, and the failure reads as
+a protocol bug rather than a build one. Checked rather than assumed, on
+2026-09-25:
+
+- 86 Kotlin sources in the app — no `Class.forName`, no `getDeclaredField`, no
+  `getDeclaredMethod`, no `newInstance`.
+- **No serialization library anywhere** — no kotlinx.serialization, Gson, Moshi,
+  Jackson, protobuf or Retrofit. The mesh wire format is packed by hand, so no
+  field name survives to runtime to be renamed.
+- `libmeshcore-android` is plain Java, no JNI, and already ships
+  `-keep class io.iotone.meshcore.** { *; }` as a consumer rule.
+- Compose and `androidx.xr.*` ship their own consumer rules inside their AARs.
+
+The hazard the rule guarded against does not exist in this app.
+
+#### What it cost to turn on
+
+One real obstacle. R8 failed with 15 missing classes, all
+`com.android.extensions.xr.*` — the XR system extensions SceneCore's
+split-engine uses to reach the compositor. They are **provided by the device**
+and correctly absent from the compile classpath, so they are warnings to
+silence, not classes to keep: `-dontwarn com.android.extensions.xr.**`.
+
+#### What it bought
+
+| | 4103 (R8 off) | 4104 (R8 on) |
+|---|---|---|
+| Uncompressed DEX | **36.3 MB** in 5 files | **3.6 MB** in 1 file |
+| APK | 47.9 MB | 14.1 MB |
+| AAB | 18.4 MB | **9.9 MB** |
+
+36.3 MB is the figure Play itself reported, so this is the same metric the
+Console grades. 700 tests still pass; signature, required features and the
+ARCore declaration are unchanged.
+
+`mapping.txt` is now produced and travels inside the AAB at
+`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`, so Play
+de-obfuscates crash traces automatically. A copy is kept beside the artefact as
+`dist/meshmore-xr-0.4.1-4104-mapping.txt` — **without the mapping for the exact
+build, a stack trace from the field is unreadable forever.**
+
+#### Fixed 2026-09-28 — the fault was lambda desugaring, not shrinking
+
+Three R8 builds crashed on launch (4104, 4105, 4107) before the cause was found.
+It was never the shrinker.
+
+**R8 desugars lambdas itself, and it cannot desugar a lambda whose functional
+interface it cannot resolve.** `androidx.xr` builds 26 lambdas on interfaces the
+Android XR *system image* provides — they ship in no artifact we depend on, which
+is why R8 reported them missing in the first place. With the single abstract
+method unknown, R8 emitted lambda classes whose method did not match what the
+compositor calls, and the app died the instant the first callback fired:
+
+```
+AbstractMethodError: com.android.extensions.xr.function.Consumer.accept(Object)
+AbstractMethodError: ...splitengine.MessageGroupCallback.onMessageGroupComplete(int)
+```
+
+**No `-keep` rule can fix this** — the fault is in code generation, not in what
+survives shrinking. 4105 kept `androidx.xr.**`, `com.google.androidxr.**` and
+`com.android.extensions.xr.**` whole, with full mode off, and crashed identically.
+
+##### The fix: a compile-only stub, three interfaces, nine lines
+
+The interfaces were enumerated from the **unminified** dex rather than guessed —
+`dexdump` every class, collect any `com.android.extensions.xr.*` in an
+`Interfaces` list, and read the method off the implementor:
+
+| Interface | Single abstract method |
+|---|---|
+| `com.android.extensions.xr.function.Consumer` | `void accept(Object)` |
+| `...xr.splitengine.MessageGroupCallback` | `void onMessageGroupComplete(int)` |
+| `...xr.splitengine.RequestCallback` | `void onResult(byte[])` |
+
+`stubsrc/` holds them; they compile to `app/libs/xr-extensions-stub.jar` and are
+wired in as **`compileOnly`**, so R8 can see the SAM and the stub is never
+packaged (verified: no `extensions/xr/function` entry in the APK). The device
+provides the real classes.
+
+**Doing this one crash at a time would have taken three more builds.** The dex
+holds the whole answer; read it once.
+
+##### What it bought
+
+| | 4106 (no R8) | 4108 (R8) |
+|---|---|---|
+| Uncompressed DEX | 36.3 MB, 5 files | **4.8 MB, 1 file** |
+| APK | 47.9 MB | **15.2 MB** |
+| AAB | 19.3 MB | **10.6 MB** |
+
+On glass: 70 s up, **0 fatals**, `[horizon] built 118 entities for 29 nodes`,
+`[link] mesh: 311 peers, 264 with a position`, contact sync live, topology
+routed. 700 unit tests pass; signature v2+v3 unchanged; required features still
+`bluetooth` + `faketouch` only.
+
+`mapping.txt` is produced and travels in the AAB, with a copy at
+`dist/meshmore-xr-0.4.1-4108-mapping.txt`. **Keep it** — without the mapping for
+the exact build, a field crash report is unreadable forever.
+
+### 5.3b "Contains native code, and you've not uploaded debug symbols"
+
+Raised against 4109. **It is a warning, not an error, and it cannot be satisfied
+from this project.** Publish through it.
+
+Measured rather than assumed, on the 4109 bundle:
+
+| `.so` in the bundle | Size | Ours? | Symbols? |
+|---|---|---|---|
+| `libimpress_api_jni.so` | 6.17 MB | no | **none** |
+| `libandroidx.xr.arcore.openxr.so` | 0.62 MB | no | **none** |
+| `libandroidx.xr.runtime.openxr.so` | 0.50 MB | no | **none** |
+| `libarcore_sdk_jni.so` | 0.10 MB | no | **none** |
+| `libarcore_sdk_c.so` | 0.06 MB | no | **none** |
+| `libandroidx.graphics.path.so` | 0.01 MB | no | **none** |
+
+`llvm-readelf --section-headers` finds **zero** `.symtab` or `.debug_info`
+sections in any of the six. Google ships them already stripped. There is no
+symbol file on this machine to upload, because the symbols were never here.
+
+This project contains **no native source at all** — no `CMakeLists.txt`, no
+`.c`, `.cpp` or `.h` — so every one of those libraries arrives prebuilt inside an
+AAR.
+
+**`debugSymbolLevel = "SYMBOL_TABLE"` is already set** (§4c) and is correct to
+keep, but it does not clear this warning and was never going to: it collects
+symbols from libraries *this project builds*, and this project builds none. It
+earns its place the day the app gains native code of its own, rather than after
+the first unreadable crash.
+
+**What a native crash would actually look like:** an address inside
+`libimpress_api_jni.so` with no function name, and nothing we can do about it
+from here — that is Google's rendering bridge. Our own crashes are all Kotlin and
+are covered by `mapping.txt`, which *is* in the bundle.
+
+### 5.4a The version name did not identify the binary — fixed in 4109
+
+`versionName` is `0.4.1` on every build of that patch, and in one week that was
+**seven different binaries**: 4102 rejected by Play, 4103 uploaded, 4104/4105/4107
+unable to launch at all, 4106 and 4108 fine. ABOUT showed `0.4.1` for all of
+them, so a tester reporting "0.4.1 crashes" would have named every one at once.
+
+ABOUT, the boot splash and the diagnostics line now print
+`0.4.1 (4109)` — the versionCode, which is what Play displays and what a crash
+report carries, so all three agree. The splash keeps its timestamp for the case
+the code cannot cover: two compiles of the same code in one afternoon.
+
+### 5.4b Builds 4103, 4106, 4108 and 4109 have been worn
+
+Both installed on the `Android XR Puck` on 2026-09-28 and launched clean —
+4106 is 4103's code with a fresh versionCode, built because Play will not accept
+the same code twice and 4103 was already uploaded. Identical behaviour:
+
+```
+[link] READY (MeshCore-B727FE05)
+[link] mesh: 250 peers, 211 with a position
+[first] trail ghost — 7 beads, strength 1.00
+[topology] ROUTE LEARNED for D38F07AED563 — DIRECT, no relays
+```
+
+Zero `FATAL` lines on both. The reach trail, the link path and route learning all
+work in the release build. **That closes the standing ship-blocker.**
+
+**4106 is the artefact to upload.** Every build from here is device-tested before
+it is offered — 4104 passed 700 unit tests and could not open a window.
+
+⚠️ The install required uninstalling the debug build, which erased the operator's
+state. It was captured first via `run-as` (the outgoing build was debuggable) to
+`dist/prefs-backup-3142-20260928/` — theme `drpop`, home radio
+`MeshCore-B727FE05`, `use_device_location` on, node `d563` claimed. Message
+history (58 KB) could not be carried across: a release build is not debuggable,
+so there is no way to write it back.
 
 ### 5.4 The upload Play rejected, and what it settled
 
@@ -1131,6 +1322,99 @@ document.
 **A rejected upload burns its `versionCode` permanently.** Proven on 4102 (§5.4). We are at 4103. Do not
 plan a numbering scheme that assumes a failed attempt is free; expect to
 increment on every try.
+
+---
+
+## 8c. Post-launch quality sweep — 2026-10-09
+
+Run after 0.4.1 went live. Two shipped defects found, both affecting **Japanese
+users only**, both invisible to every test done before launch.
+
+### Lint had never run, and that was the gap
+
+Every build to date used `-x lintVitalAnalyzeRelease -x lintVitalRelease`,
+recorded in §4 as "the Gradle daemon crashes in lint's release analysis, a
+known-local failure". True, and the cause is now known: a **JIT bug in JBR 17 on
+Apple Silicon** —
+
+```
+Internal Error (assembler_aarch64.hpp:267)
+guarantee(chk == -1 || chk == 0) failed: Field too big for insn
+```
+
+24 `hs_err_pid*.log` files in the project root were all this. It is not our code
+and it is not unfixable — running lint with the C2 compiler out of the way works:
+
+```bash
+./gradlew :app:lintRelease --no-daemon \
+  -Dorg.gradle.jvmargs="-Xmx6g -XX:TieredStopAtLevel=1"
+```
+
+**Use this. A skipped linter is not a passing linter**, and the first run found a
+defect that silently disabled the app's second language.
+
+### Defect 1 — the bundle split by language, so Japanese never shipped
+
+`AppBundleLocaleChanges`. AGP splits an AAB by language by default, so Play
+delivers only the resources matching the device's own locale. This app switches
+locale **at runtime** — SETUP has a language row — and a runtime switch cannot
+reach a split that was never installed.
+
+**On any headset not already set to Japanese, choosing Japanese fell back to
+English.** Silently. The 108 reviewed strings, the glossary, the §2.3 decision —
+all of it unreachable for most Play installs.
+
+Every test missed it because every test was a **sideloaded universal APK**,
+which carries all locales. The bundle is the only artefact that behaves this way
+and nobody had installed one from Play in Japanese.
+
+Fixed in 0.4.2: `bundle { language { enableSplit = false } }`. Verified at the
+protobuf level, not by assumption — `BundleConfig.pb` grew 6 bytes encoding
+`split_dimension { value: LANGUAGE, negate: true }`.
+
+### Defect 2 — the Japanese region disclaimer was the wrong text, shifted
+
+`InconsistentArrays` pointed at `region_disclaimer`: 8 items in English, 7 in
+Japanese. The count was the symptom. The cause was that the array had **never
+been synced from the review record** — the same failure as the 108 strings in
+§4b, except the sync script written then handled `<string>` and not
+`<string-array>`, so arrays were skipped silently.
+
+The shipped Japanese was the unreviewed first pass **shifted up by one line**,
+having dropped the reviewer's opening. It is a disclaimer about **Japanese radio
+law** — whether a board carries 技適 — which is the worst place in the app for
+text to drift. Shipped read `最もGITEKIは必携。/ 輸入品ボードはダメ`; the
+reviewer wrote `ハードに技適マークが必要 — / 輸入ボードの多くは未取得。`
+
+Fixed by applying the reviewer's seven lines. **No new Japanese was written.**
+
+`InconsistentArrays` still warns and that is correct to leave: the reviewer
+condensed eight English lines into seven Japanese ones, and the code iterates the
+array (`getStringArray(...).map`) rather than indexing it, so lengths need not
+match. Checked rather than assumed.
+
+### Assessed and deliberately not changed
+
+| Finding | Count | Verdict |
+|---|---|---|
+| `RestrictedApi` | 34 | `Entity.dispose` is `@RestrictTo(LIBRARY_GROUP)` in `androidx.xr.scenecore`, and disposal is mandatory here — a disposed-handle leak is the native crash in [[xr-clear-must-empty-every-entity-list]]. Unavoidable; a real risk on every alpha bump |
+| `StringFormatMatches` | 4 | **False positive.** `chan_numbered` is `%1$d` and `idx` is `Int?` smart-cast to `Int`; it autoboxes to `Integer`, which `%d` accepts. Lint sees the `Any?` vararg |
+| `MissingPermission` | 5 | Guarded in practice. Note `setPairingConfirmation` needs `BLUETOOTH_PRIVILEGED`, which no ordinary app can hold — that branch can never succeed, and the system dialog it falls back to **is** the intended path (§MeshLink pairing) |
+| `UseKtx`, `GradleDependency`, `DrawAllocation`, … | 36 | Style and currency. Worth a pass, none shipped-defect |
+
+### Repository risk — the published app cannot be rebuilt from the repo
+
+**This is the most serious finding on this page and it is not in the code.**
+
+`app/libs/xr-extensions-stub.jar`, `stubsrc/` and `app/proguard-rules.pro` are
+**untracked**. They are not ignored — simply never committed. All three are
+required inputs to the R8 release build. The binary now live on Google Play
+cannot be reproduced from a fresh clone, and the only copies are on one laptop.
+
+Also: `store/cut/*.mp4` puts **53 MB of video in git history**, which every clone
+pays for forever, and the last commit is four weeks old with 26 paths outstanding.
+
+**Commit the build inputs before anything else.**
 
 ---
 
