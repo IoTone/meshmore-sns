@@ -23,17 +23,17 @@ import kotlinx.coroutines.flow.asStateFlow
  * coordinates all parked in the unlocated arc because we had nothing to
  * measure *from*.
  *
- *   1. THE RADIO. Preferred whenever it has a fix: it is the thing actually on
- *      the mesh, and its position is what its own adverts claim.
- *   2. THE HEADSET. Fallback when the radio has none, and only if the user has
- *      turned it on. Off by default -- turning on location is the user's call,
- *      not a silent consequence of plugging in a GPS-less board.
- *   3. A STATED POSITION. `--es home "lat,lon"`. Always wins when given,
+ *   1. A STATED POSITION. `--es home "lat,lon"`. Always wins when given,
  *      because someone who typed coordinates meant them.
+ *   2. THE HEADSET, when the user has turned HEADSET LOCATION on and the
+ *      headset has a fix. Off by default -- turning on location is the user's
+ *      call, not a silent consequence of plugging in a GPS-less board.
+ *   3. THE RADIO. The default whenever it reports a position: it is the thing
+ *      actually on the mesh, and its position is what its own adverts claim.
  *
- * The headset is a *fallback*, never an override: if the radio has a fix we use
- * it even when device location is enabled and more precise, because the mesh's
- * own frame of reference is the radio's.
+ * The headset used to be a fallback only, never an override. That made the
+ * switch useless exactly when it was needed: a radio reporting a stale fix
+ * from another country still won. See [resolve].
  */
 class HereSource(private val context: Context) {
 
@@ -58,11 +58,19 @@ class HereSource(private val context: Context) {
      * launch override. Returns the winner and records which it was.
      */
     fun resolve(radio: MeshNodes.Here, stated: MeshNodes.Here?): MeshNodes.Here {
+        // HEADSET LOCATION ON MEANS THE HEADSET. It was a fallback only, so
+        // any radio position at all beat it — including a stale one. A
+        // T1000-E carried from Oregon to Fukuoka kept reporting its last
+        // Oregon fix indoors (SelfInfo carries no fix age), the region check
+        // called a correctly-set JAPAN radio wrong, and the switch the
+        // wearer reached for to correct it did nothing (2026-12-01). A switch
+        // the wearer turned on is a statement, like a stated position; with
+        // no headset fix the radio still answers.
+        val device = if (Settings.useDeviceLocation(context)) deviceFix() else null
         val chosen = when {
             stated != null && stated.known -> { source = "stated"; stated }
+            device != null && device.known -> { source = "headset"; device }
             radio.known -> { source = if (isOurEcho(radio)) "shared" else "radio"; radio }
-            Settings.useDeviceLocation(context) -> deviceFix()?.also { source = "headset" }
-                ?: MeshNodes.Here(null, null).also { source = "none" }
             else -> { source = "none"; MeshNodes.Here(null, null) }
         }
         _here.value = chosen

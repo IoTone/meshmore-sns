@@ -66,7 +66,15 @@ val verPatch = 2
 // and 2.5 s clear of the last pinch (Hands.deliberateB).
 // 4 — radio-bay COMMIT never reached the radio (bookkeeping only); arm
 // expiry repainted any bay as APP; REGION row now shows a staged choice.
-val verBuild = 4
+// 5 — HEADSET LOCATION on now beats a radio fix; region check re-runs when
+// the position source or the radio region changes.
+// 6 — region check accepts any preset on the same band (JAPAN MESHCORE
+// in Japan was flagged because the box suggests ARIB T108).
+// 7 — opening a surface pip puts the FIND keyboard away (B closed an
+// invisible FIND instead of MAP); FIND re-shows the keyboard on refocus.
+// 8 — ring rebuilds are held while the FIND keyboard is up: each rebuild
+// created panels, a new panel took window focus, and the IME hid.
+val verBuild = 8
 
 android {
     namespace = "com.iotj.meshmore.xr"

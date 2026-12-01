@@ -3375,7 +3375,19 @@ private fun HorizonScene(link: MeshLink) {
 
     LaunchedEffect(
         signature, here, horizonRef.value, hereEpoch.value, query.value, tagEpoch.value,
+        searchOpen.value,
     ) {
+        // NOT WHILE THE KEYBOARD IS UP. A rebuild creates panels, every panel
+        // on the Aura is a window, and a new window takes focus — so each
+        // keystroke (and each advert) rebuilt the ring 0.7 s later and the
+        // system hid the keyboard ~0.1 s after that: "[find] text='c8'" at
+        // :26.540, focus lost :26.644, IME hidden :27.015 (2026-12-01). The
+        // panel's own count and list stay live; the ring catches up in one
+        // rebuild when the keyboard is put away, which re-keys this effect.
+        if (searchOpen.value) {
+            Log.i(TAG_UI, "[find] ring held while the keyboard is up")
+            return@LaunchedEffect
+        }
         // DEBOUNCE. A contact sync delivers the whole list one frame at a time
         // -- 58 contacts arrived as 58 separate membership changes, and without
         // this the scene is disposed and rebuilt 58 times in 1.5 s. LaunchedEffect
@@ -3943,6 +3955,8 @@ private fun HorizonScene(link: MeshLink) {
         // wrist at all. A pip you use once should not hold a slot against a pip
         // you use all day.
         val WRIST_SET = setOf("COMPASS", "INBOX", "FIND", "SETUP")
+        // Pips that raise a surface of their own, and so replace the keyboard.
+        val SURFACE_PIPS = setOf("SETUP", "HELP", "INBOX", "MAP", "LIST")
         // A TABLETOP PUTS A MAP WHERE THE DOCK LIVES. See Dock.build's drop.
         val tabletop = s.posture == com.iotj.meshmore.xr.spatial.Theme.Posture.TABLETOP
         val dockDrop = if (tabletop) {
@@ -4193,7 +4207,22 @@ private fun HorizonScene(link: MeshLink) {
                         .format(Math.toDegrees(yaw.toDouble())) + "north-referenced")
                 }
             },
-        ).filter { !wristDock || it.first in WRIST_SET }.map { (n, f) -> n to { f(); Unit } },
+        ).filter { !wristDock || it.first in WRIST_SET }.map { (n, f) ->
+            n to {
+                // OPENING ANOTHER SURFACE PUTS THE KEYBOARD AWAY. B unwinds in
+                // a fixed order and FIND is first in it, so a keyboard left
+                // "open" under a MAP bay took the B meant for the map — and
+                // the system had usually hidden the keyboard already, so B
+                // closed something invisible and looked broken (2026-12-01).
+                // The query stays in force; only the panel goes.
+                if (n in SURFACE_PIPS && searchOpen.value) {
+                    searchOpen.value = false
+                    dockRef.value?.setLit("FIND", query.value.active)
+                    Log.i(TAG_UI, "[find] put away for $n")
+                }
+                f(); Unit
+            }
+        },
             dockDrop, dockReach, dockRows, dockLeft) { id -> dockLabel(ctx, id) }
         // A short tick when a pip takes focus. On a display where you cannot
         // feel a control, sound is the only confirmation that the pointer has
@@ -4586,8 +4615,11 @@ private fun HorizonScene(link: MeshLink) {
         // dumpChannel with nothing to redraw the bay — and comparing the count
         // is cheaper every frame than re-texting six panels on a timer.
         var chanCount = -1
-        // One region-compliance check per session, once both facts exist.
-        var regionChecked = false
+        // One region-compliance check per (position source, radio region),
+        // once both facts exist. Was once per session, so turning on HEADSET
+        // LOCATION, or committing the region it asked for, could not take back
+        // a mismatch it had already announced from a stale radio fix.
+        var regionCheckedFor: String? = null
         // The no-radio card's automatic rescans: a few, gently spaced. Initial
         // not-found is one attempt by design; a wearer staring at the card is
         // the signal to try again without being asked.
@@ -6973,14 +7005,15 @@ private fun HorizonScene(link: MeshLink) {
                     // closing it); the notice repeats each boot, because a
                     // radio transmitting on the wrong band is worth a line a
                     // day and not worth a surface a day.
-                    if (!regionChecked) {
+                    run {
                         val live = link.radio.live
                         val h = hereSource.here.value
-                        if (live != null && h.known) {
-                            regionChecked = true
+                        val key = live?.let { hereSource.source + "|" + (Regions.match(it)?.id ?: it.pretty()) }
+                        if (live != null && h.known && key != regionCheckedFor) {
+                            regionCheckedFor = key
                             val set = Regions.match(live)
                             val here2 = Regions.suggest(h.lat, h.lon)
-                            if (here2 != null && set?.id != here2.id) {
+                            if (here2 != null && !Regions.fits(set, here2)) {
                                 val pair = (set?.id ?: "CUSTOM") + ">" + here2.id
                                 // THE BAND SAYS THE SHORT TRUE THING, and the
                                 // list that opens behind it names both regions.
@@ -7609,6 +7642,25 @@ private fun SearchSurface(
     // before you can type is a search with an extra step that exists only
     // because nobody asked for the focus.
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // AND IT COMES BACK. On the Aura every panel is its own window and focus
+    // follows the hand: sweep it across a ring mote or a dock pip on the way
+    // to a key and the system hides the keyboard (ImeTracker:
+    // HIDE_SAME_WINDOW_FOCUSED_WITHOUT_EDITOR), seconds after it appeared and
+    // with the panel still up — "impossible to use" (2026-12-01). Nothing in
+    // the app can stop the hover taking focus, so when this panel's window
+    // gets it back, the field asks for the keyboard again.
+    val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(windowInfo) {
+        androidx.compose.runtime.snapshotFlow { windowInfo.isWindowFocused }
+            .collect { focused ->
+                Log.i(TAG_UI, "[find] panel window focused=$focused")
+                if (focused) {
+                    runCatching { focus.requestFocus() }
+                    keyboard?.show()
+                }
+            }
+    }
     // Which row is having a tag typed into it. One at a time: the keyboard is
     // one keyboard, and two open fields would be a race for it.
     val tagging = remember { mutableStateOf<String?>(null) }
