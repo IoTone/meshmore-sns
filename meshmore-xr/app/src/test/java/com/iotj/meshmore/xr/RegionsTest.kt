@@ -7,6 +7,7 @@ import com.iotj.meshmore.xr.spatial.ROW_WIDEST_JA
 import com.iotj.meshmore.xr.spatial.TypeTier
 import com.iotj.meshmore.xr.spatial.regionRow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -278,5 +279,16 @@ class RegionsTest {
         ).forEach { (lat, lon) ->
             assertNotNull("$lat,$lon", Regions.suggest(lat, lon))
         }
+    }
+
+    @Test
+    fun fitsAcceptsEitherJapanPreset() {
+        val here = Regions.suggest(33.591, 130.400)!!
+        assertTrue(Regions.fits(Regions.byId("jp_meshcore"), here))
+        assertTrue(Regions.fits(Regions.byId("jp_arib_t108"), here))
+        assertFalse(Regions.fits(Regions.byId("us_canada"), here))
+        assertFalse(Regions.fits(null, here))
+        assertTrue(Regions.fits(Regions.byId("us_canada"), Regions.byId("us_arizona")!!))
+        assertFalse(Regions.fits(Regions.byId("ch"), Regions.byId("eu_uk_long")!!))
     }
 }

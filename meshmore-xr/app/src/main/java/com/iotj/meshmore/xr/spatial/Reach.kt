@@ -36,7 +36,16 @@ object Reach {
     fun setHovering(v: Boolean) { hovering = v }
 
     /** A pinch was just delivered to a control. */
-    fun consumed() { busyUntil = SystemClock.uptimeMillis() + TAIL_MS }
+    fun consumed() {
+        val now = SystemClock.uptimeMillis()
+        lastAt = now
+        busyUntil = now + TAIL_MS
+    }
+
+    @Volatile private var lastAt = 0L
+
+    /** Milliseconds since a control last took a pinch; huge if none ever has. */
+    fun sinceConsumed(): Long = SystemClock.uptimeMillis() - lastAt
 
     /**
      * True while gestures should be ignored.

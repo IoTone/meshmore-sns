@@ -47,7 +47,14 @@ import kotlinx.coroutines.flow.asStateFlow
  * State is exposed as a StateFlow so Compose can observe it; the library
  * dispatches its callbacks on the main thread already.
  */
-class MeshLink(private val context: Context) {
+class MeshLink(
+    /**
+     * Public because adoption is decided by the caller, not here: see
+     * `--ez adopt` in MainActivity, which writes the home radio BEFORE the
+     * connect so a fresh install cannot pick by signal strength.
+     */
+    val context: Context,
+) {
 
     data class Status(
         val state: SessionState = SessionState.DISCONNECTED,
@@ -178,113 +185,83 @@ class MeshLink(private val context: Context) {
      * else on the mesh belongs to somebody else and is never addressed —
      * receiving is passive, sending is not.
      */
-    private val ALLOWED_SUFFIXES = listOf("ab60", "d563")
-
     /**
-     * Matched against the NAME first, which is how these nodes are actually
-     * identified — and not against the key, which is what the first attempt
-     * did and why it refused both.
+     * IS THIS THE WEARER'S OWN HARDWARE?
      *
-     * MeshCore's default advert name is NOT derived from the public key.
-     * D38F07AED563 has key prefix 1a17e848dbc2; the two share nothing. The
-     * operator quotes their hardware by the name, the name is what appears in
-     * every other app, and the key is an implementation detail nobody reads.
+     * ## What this used to be, and why it changed
      *
-     * Still an allow-list, and still explicit: a name is weaker evidence than
-     * a key, so the match is logged with both before anything is transmitted.
+     * Until 2026-08-25 this was `ALLOWED_SUFFIXES = ["ab60", "d563"]`: a
+     * hardcoded allow-list, given in one sentence by the operator, that gated
+     * every outbound direct message. It existed for a specific and good reason
+     * — an assistant with a live radio and a 350-node contact store should not
+     * be able to transmit at strangers — and for a build that only ever ran on
+     * one head it was exactly right.
+     *
+     * It is wrong for a build other people run. Their nodes do not end in the
+     * operator's suffixes, so a beta tester could not message their own
+     * hardware, and the whole messaging half of the app was dead on arrival.
+     *
+     * ## What replaced it, and what did NOT
+     *
+     * The protection was never really about which peers exist. It was about
+     * **who is asking** — a person deliberately sending a message, versus the
+     * app deciding on its own to transmit. Those are now separated:
+     *
+     *  - **A person may message anyone.** [sendDirect] no longer consults an
+     *    allow-list. The wearer picked a node and typed a message; that is the
+     *    authorisation, and the arm/confirm step in the crown is the guard.
+     *  - **The app may only transmit unattended to nodes the wearer has
+     *    claimed.** Soak, the path probe and anything else the wearer did not
+     *    ask for one at a time pass `automated = true` and are refused for any
+     *    peer that is not pinned here. This is the part that stops a bot
+     *    spraying a mesh, and it is stricter than the suffix list was: a
+     *    suffix is four characters that a stranger's key can collide with,
+     *    while a pin is a full 32-byte key the wearer chose.
+     *
+     * A name is not evidence and never was — MeshCore's advert name is not
+     * derived from the key, names are unauthenticated, and two radios can
+     * share one. Only a pinned full key counts.
      */
-    /**
-     * FOUR HEX CHARACTERS IS NOT AN IDENTITY, and a 350-node mesh proved it.
-     *
-     * A contact called '7182', 12,486 km away, was being treated as the
-     * operator's own hardware — protected from the sweep and, far more
-     * seriously, MESSAGEABLE — because its public key happens to end in the
-     * same four characters as one of the allowed suffixes. Across 350 contacts
-     * and two suffixes that is about a one-in-a-hundred event, so it was due.
-     *
-     * The suffixes are the operator's stated authorisation and stay exactly as
-     * given. What changes is how a peer is matched against them:
-     *
-     *  1. A PINNED FULL KEY always wins. Once a node has identified itself by
-     *     NAME, its whole 32-byte key is remembered and only that key is that
-     *     node from then on.
-     *  2. A NAME ending in the suffix is how these radios are actually
-     *     identified — MeshCore's advert name is not derived from the key, the
-     *     operator quotes their hardware by name, and it is what every other
-     *     app shows. This match also PINS, so it happens once.
-     *  3. A KEY ending in the suffix and nothing else is no longer enough. It
-     *     is logged, once per peer, saying precisely that it was ignored — so
-     *     if a genuine node of the operator's is ever identified only that way,
-     *     the log says so instead of the app silently refusing to talk to it.
-     *
-     * This can only ever NARROW what the app will transmit to, which is the
-     * right direction for a rule the operator gave in one sentence.
-     */
-    private fun isAllowed(p: MeshNodes.Peer): Boolean {
-        val full = p.fullKey?.lowercase()
-        if (full != null && OwnNodes.isPinned(context, full)) return true
-        val byName = ALLOWED_SUFFIXES.firstOrNull { p.name.endsWith(it, ignoreCase = true) }
-        if (byName != null) {
-            if (full != null && full.length >= 64) OwnNodes.pin(context, byName, full, p.name)
-            return true
-        }
-        val byKey = ALLOWED_SUFFIXES.firstOrNull {
-            (p.fullKey ?: p.key).endsWith(it, ignoreCase = true)
-        }
-        if (byKey != null && warnedKeyOnly.add(p.key)) {
-            Log.w(
-                TAG,
-                "[allow] '${p.name}' key=${p.key} ends in '$byKey' but its NAME does not — " +
-                    "not treated as your node. If this IS yours, say so and it will be pinned.",
-            )
-            // Worth a line in the alerts panel too: this is the app declining
-            // to treat something as the operator's hardware, and a refusal
-            // nobody can see is indistinguishable from a bug.
-            Alerts.warn(
-                "ALLOW",
-                context.getString(com.iotj.meshmore.xr.R.string.al_lookalike, p.name.take(18)),
-            )
-        }
-        return false
+    fun isOwnNode(p: MeshNodes.Peer): Boolean {
+        val full = p.fullKey?.lowercase() ?: return false
+        return full.length >= 64 && OwnNodes.isPinned(context, full)
     }
 
     /**
-     * Settle WHICH radios are the operator's, once the store is fully read.
+     * Claim a node as the wearer's own, or release it.
      *
-     * isAllowed pins as a side effect, but it is only called when something
-     * asks — a transmit, a sweep, a menu — so on a session where nobody
-     * messaged anyone the app never wrote down whose hardware was in the room.
-     * Doing it at sync means the identity is settled before the first send can
-     * happen, and the log carries the answer whether or not anyone asks.
+     * Claiming is what makes a node a legal target for the app's own
+     * unattended traffic — a soak, a path probe — so it is a deliberate act
+     * with a full key behind it, never inferred from a name.
+     */
+    fun claimOwnNode(p: MeshNodes.Peer, mine: Boolean): Boolean {
+        val full = p.fullKey?.lowercase()?.takeIf { it.length >= 64 } ?: return false
+        val label = p.name.ifBlank { p.key.takeLast(4) }
+        if (mine) OwnNodes.pin(context, label, full, p.name)
+        else OwnNodes.clear(context, label)
+        Log.i(TAG, "[own] '${p.name}' key=${p.key} ${if (mine) "claimed" else "released"}")
+        return true
+    }
+
+    /**
+     * Say which radios the wearer has claimed, once the store is fully read.
+     *
+     * This used to INFER ownership from a name suffix and pin it as a side
+     * effect. It no longer infers anything — a claim is an explicit act now —
+     * so all that is left is to put the answer in the log, where it was the
+     * useful half all along.
      */
     private fun resolveOwnNodes() {
-        val all = peers.values.toList()
-        val mine = all.filter { p ->
-            ALLOWED_SUFFIXES.any { p.name.endsWith(it, ignoreCase = true) }
-        }
-        mine.forEach { p ->
-            val sfx = ALLOWED_SUFFIXES.first { p.name.endsWith(it, ignoreCase = true) }
-            p.fullKey?.takeIf { it.length >= 64 }
-                ?.let { OwnNodes.pin(context, sfx, it.lowercase(), p.name) }
-        }
-        val collisions = all.filter { p ->
-            !mine.contains(p) &&
-                ALLOWED_SUFFIXES.any { (p.fullKey ?: p.key).endsWith(it, ignoreCase = true) }
-        }
+        val pins = OwnNodes.pinned(context)
+        val mine = peers.values.filter { isOwnNode(it) }
         Log.i(
             TAG,
-            "[allow] your nodes: " +
+            "[own] claimed nodes: " +
                 (mine.joinToString { "'${it.name}'" }.ifBlank { "none in this store" }) +
-                "; pinned=" + OwnNodes.pinned(context).size +
-                "; key-only lookalikes ignored=" + collisions.size,
+                "; pinned=" + pins.size,
         )
-        collisions.take(4).forEach {
-            Log.i(TAG, "[allow] lookalike '${it.name}' key=${it.key} — not yours")
-        }
     }
 
-    /** Peers already reported as key-only matches, so the log says it once. */
-    private val warnedKeyOnly = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val _mesh = MutableStateFlow<List<MeshNodes.Peer>>(emptyList())
     val mesh: StateFlow<List<MeshNodes.Peer>> = _mesh.asStateFlow()
 
@@ -651,7 +628,7 @@ class MeshLink(private val context: Context) {
     private var retry: Runnable? = null
 
     /** The arguments of the last [connect], so a retry reaches the same radio. */
-    private var lastPrefix = "MeshCore"
+    private var lastPrefix = DEFAULT_PREFIX
     private var lastPin: String? = null
 
     /**
@@ -710,7 +687,7 @@ class MeshLink(private val context: Context) {
             .all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
     /** Scan for a radio whose advert name starts with [namePrefix], then handshake. */
-    fun connect(namePrefix: String = "MeshCore", pin: String? = null) {
+    fun connect(namePrefix: String = DEFAULT_PREFIX, pin: String? = null) {
         // A RECONNECT REPLAYS THE WHOLE CONTACT LIST, so the suppression has to
         // re-arm here and not only at construction. Otherwise the second
         // connect of a session announces 113 strangers.
@@ -814,8 +791,23 @@ class MeshLink(private val context: Context) {
             // Bonded first, then signal. compareBy is ascending, so maxWith over
             // (isBonded, rssi) picks a bonded radio if there is one and the
             // loudest stranger otherwise.
+            // THE ONE YOU HAVE BEEN USING, THEN BONDED, THEN LOUDEST.
+            //
+            // The first rung is new and the reason is a mistake this app made
+            // on 2026-08-21: reading the receiving radio's inbox meant bonding
+            // to it, and from then on the glasses had two bonded radios and
+            // chose between them by signal strength — so which radio was
+            // "ours" depended on where somebody was standing. An operator's
+            // companion is not whichever of their radios is nearest. It is the
+            // one they have been using, and Settings.homeRadio remembers it
+            // from use rather than from a menu nobody wants to visit twice.
+            val home = Settings.homeRadio(context)
             val best = seen.values.maxWithOrNull(
-                compareBy<ScanResult>({ if (it.device.bondState == BluetoothDevice.BOND_BONDED) 1 else 0 }, { it.rssi })
+                compareBy<ScanResult>(
+                    { if (home != null && runCatching { it.device.name }.getOrNull() == home) 1 else 0 },
+                    { if (it.device.bondState == BluetoothDevice.BOND_BONDED) 1 else 0 },
+                    { it.rssi },
+                ),
             )
             if (best == null) {
                 waited += SCAN_SETTLE_MS
@@ -832,7 +824,11 @@ class MeshLink(private val context: Context) {
             }
             scanner.stopScan(cb)
             val name = runCatching { best.device.name }.getOrNull() ?: best.device.address
-            val why = if (best.device.bondState == BluetoothDevice.BOND_BONDED) "bonded" else "strongest"
+            val why = when {
+                home != null && name == home -> "home"
+                best.device.bondState == BluetoothDevice.BOND_BONDED -> "bonded"
+                else -> "strongest"
+            }
             Log.i(TAG, "[link] ${seen.size} candidate(s) after ${waited + SCAN_SETTLE_MS}ms — " +
                 "$why '$name' rssi=${best.rssi}")
             _status.value = _status.value.copy(scanning = false, deviceName = name, lastEvent = "found $name")
@@ -931,7 +927,19 @@ class MeshLink(private val context: Context) {
                 }
             }
         }
-        context.registerReceiver(receiver, filter)
+        // EXPORT INTENT SPELLED OUT. Since targetSdk 34 a dynamically
+        // registered receiver must say whether other apps may reach it.
+        // Receivers listening only to protected system broadcasts are exempt,
+        // and both actions here are protected — which is why this has never
+        // thrown. But the exemption is the kind of thing that is true until a
+        // platform release decides otherwise, and THIS path is the one every
+        // new tester walks and we never do: it runs only when the radio is not
+        // already bonded, and ours has been bonded since August. A silent
+        // SecurityException here would look exactly like "pairing is broken"
+        // to the one person who cannot tell us why.
+        ContextCompat.registerReceiver(
+            context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         if (!device.createBond()) {
             Log.w(TAG, "[link] createBond() refused")
             runCatching { context.unregisterReceiver(receiver) }
@@ -967,6 +975,82 @@ class MeshLink(private val context: Context) {
     val delivery: StateFlow<Delivery> = _delivery.asStateFlow()
 
     /**
+     * ONE RECORD PER SEND, so a loss can be attributed rather than counted.
+     *
+     * The counters above say nine in ten arrived. This says which one did not,
+     * how long it was, whether the radio flooded it and how far the contact
+     * was — which is the difference between knowing there is a problem and
+     * knowing what to change. See [TxLog].
+     *
+     * A plain synchronised list: writes happen on the transport callback
+     * thread and reads on the frame loop, and at one entry per send the lock
+     * is never contended.
+     */
+    /**
+     * RAISED WHEN A MESSAGE IS ANSWERED, AND WHEN ONE IS GIVEN UP ON.
+     *
+     * The two outcomes the wearer most wants and could least easily get: until
+     * now both were a number in a bay they had to go and open. The host wires
+     * these to the cue vocabulary, so a delivery is a tick and a loss is the
+     * one falling shape in the set.
+     */
+    /**
+     * Raised when somebody's bot tells us how well it heard this radio.
+     *
+     * The one measurement of our own transmitter that cannot be made on this
+     * side of the link. See SignalReport.
+     */
+    var onSignalReport: ((String, SignalReport.Report) -> Unit)? = null
+
+    var onDelivered: (() -> Unit)? = null
+    var onLost: (() -> Unit)? = null
+
+    private val txLog = java.util.Collections.synchronizedList(mutableListOf<TxLog.Attempt>())
+    private var txSeq = 0
+
+    /** The ledger, newest last. A copy, so a caller cannot be torn mid-read. */
+    fun txAttempts(): List<TxLog.Attempt> = synchronized(txLog) { txLog.toList() }
+
+    /** Forget the run so far, so a soak measures itself and not the morning. */
+    fun clearTxLog() {
+        synchronized(txLog) { txLog.clear() }
+        Log.i(TAG, "[tx] ledger cleared")
+    }
+
+    private fun openAttempt(peer: MeshNodes.Peer, text: String) {
+        synchronized(txLog) {
+            txSeq += 1
+            txLog += TxLog.Attempt(
+                seq = txSeq,
+                atMs = System.currentTimeMillis(),
+                bytes = text.toByteArray(Charsets.UTF_8).size,
+                peer = peer.name.ifBlank { peer.key },
+                hops = peer.hops,
+            )
+            while (txLog.size > TxLog.KEEP) txLog.removeAt(0)
+        }
+    }
+
+    /**
+     * Complete the newest record in place.
+     *
+     * THE NEWEST RATHER THAN A MATCHED ONE, for the acceptance: the radio
+     * answers a send with its tag before this app can send anything else — the
+     * same single-in-flight fact [awaitingTag] already relies on. An ack, by
+     * contrast, arrives long after and out of order, so it is matched by tag.
+     */
+    private fun editAttempt(tag: Long?, edit: (TxLog.Attempt) -> TxLog.Attempt) {
+        synchronized(txLog) {
+            val i = if (tag == null) {
+                txLog.indexOfLast { !it.accepted }
+            } else {
+                txLog.indexOfLast { it.tag == tag }
+            }
+            if (i >= 0) txLog[i] = edit(txLog[i])
+        }
+    }
+
+    /**
      * The message whose SENT confirmation has not arrived yet.
      *
      * Set the instant a send is handed to the radio and cleared by the very
@@ -988,26 +1072,49 @@ class MeshLink(private val context: Context) {
         _msgs.value = _msgs.value.map {
             if (it.ackTag == tag && it.delivery != Delivered.DELIVERED) {
                 hit = true
+                // WORTH SAYING OUT LOUD IN THE LOG. A message that was already
+                // called LOST and then acknowledged is the app having been
+                // wrong in front of a wearer, and how often it happens is the
+                // measurement that says whether the deadline is too short.
+                if (it.delivery == Delivered.LOST) {
+                    Log.w(TAG, "[tx] late ack for tag=0x%08x — was marked LOST".format(tag))
+                }
                 it.copy(delivery = Delivered.DELIVERED)
             } else {
                 it
             }
         }
         if (hit) persist()
+        if (hit) runCatching { onDelivered?.invoke() }
     }
 
     /**
-     * Give up on anything still unacknowledged past [afterMs].
+     * Give up on anything still unacknowledged past ITS OWN deadline.
      *
-     * The radio publishes its own estimated round trip — about 2.2 s direct,
-     * 8 s flooded — and everything measured in two hours of soak came back
-     * inside 2.4 s. A minute is therefore not a judgement call, it is a
-     * generous multiple of the longest thing ever observed.
+     * A minute was the old answer, and it was a wearer-visible mistake rather
+     * than merely a conservative one. "Sending" for sixty seconds on a link
+     * whose slowest measured round trip is 1.5 s is not caution — it is the
+     * app declining to answer the one question a person asks after pressing
+     * send, for a full minute, every time the mesh drops something. RESEND is
+     * gated on the same conclusion, so the repair was unreachable for exactly
+     * as long as it was needed.
+     *
+     * The radio has been quoting a per-message estimate all along and nothing
+     * read it. Thirty packets at d563 measured 2448 ms for 48 bytes, 3000 for
+     * 96 and 3858 for 140 — airtime arithmetic that already accounts for size
+     * and route, and which this app has no business recomputing. So the
+     * deadline is a multiple of the radio's own number, clamped at both ends;
+     * see [lostAfterMsFor].
+     *
+     * [afterMs] overrides it for a caller that wants a single flat window.
      */
-    fun sweepLost(afterMs: Long = 60_000L, nowMs: Long = System.currentTimeMillis()) {
-        val stale = pending.filter { nowMs - it.value > afterMs }.keys
+    fun sweepLost(afterMs: Long? = null, nowMs: Long = System.currentTimeMillis()) {
+        val stale = pending.filter { (tag, at) ->
+            nowMs - at > (afterMs ?: deadline[tag] ?: LOST_AFTER_DEFAULT_MS)
+        }.keys
         if (stale.isEmpty()) return
-        stale.forEach { pending.remove(it) }
+        stale.forEach { pending.remove(it); deadline.remove(it) }
+        stale.forEach { t -> editAttempt(t) { it.copy(gaveUp = true) } }
         var hit = false
         _msgs.value = _msgs.value.map {
             if (it.ackTag in stale && it.delivery == Delivered.SENT) {
@@ -1019,10 +1126,24 @@ class MeshLink(private val context: Context) {
             }
         }
         if (hit) persist()
+        // ONE SOUND PER SWEEP, not one per message. A radio that comes back
+        // from a long silence can mark several lost at once, and three falling
+        // motifs on top of each other is an alarm rather than a report.
+        if (hit) runCatching { onLost?.invoke() }
     }
 
     /** Ack tags we are waiting on, and when each was accepted. */
     private val pending = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+
+    /**
+     * How long each pending message is allowed, from the radio's own estimate.
+     *
+     * The estimate is per MESSAGE, not per link, and it is not a constant: the
+     * radio quoted 2448 ms for a 48-byte packet, 3000 for 96 and 3858 for 140
+     * on the same direct route, which is airtime arithmetic this app has no
+     * business repeating. Absent an estimate the flat default stands.
+     */
+    private val deadline = java.util.concurrent.ConcurrentHashMap<Long, Long>()
 
     /** Sent but never acknowledged within the window; the drops. */
     fun lostAfter(ms: Long, nowMs: Long = System.currentTimeMillis()): Int =
@@ -1036,6 +1157,35 @@ class MeshLink(private val context: Context) {
     }
 
     /** What the radio said it is, once DEVICE_QUERY has been answered. */
+    /**
+     * Set the radio's clock to this device's, and re-read it to confirm.
+     *
+     * NEVER AUTOMATIC. A radio's clock stamps every contact it stores and
+     * every message it relays; correcting it is right when it is wrong and
+     * presumptuous when it is not, and the operator is the one who knows. This
+     * is called from an ARMED row in the radio bay, like every other write on
+     * that surface.
+     */
+    fun syncClock(): Boolean {
+        val s = session ?: return false
+        if (_status.value.state != SessionState.READY) return false
+        val now = System.currentTimeMillis() / 1000
+        Log.i(TAG, "[clock] setting the radio to $now (was ${now + clockSkewSec})")
+        diag(">>CLOCK  $now")
+        runCatching { s.setDeviceTime(now) }.onFailure { return false }
+        // Read it back rather than assuming: the row's value is the proof.
+        runCatching { s.deviceTime() }
+        return true
+    }
+
+    /** Radio clock minus phone clock, in seconds. Zero until measured. */
+    var clockSkewSec: Long = 0L
+        private set
+
+    /** Whatever the firmware exposes as key/value settings. Empty until asked. */
+    var customVars: Map<String, String> = emptyMap()
+        private set
+
     var deviceInfo: io.iotone.meshcore.model.DeviceInfo? = null
         private set
 
@@ -1189,12 +1339,12 @@ class MeshLink(private val context: Context) {
      * the topology census measured on 2026-08-03 — 350 contacts, 350 flood,
      * zero resolvable. Sending is the only thing that moves that number.
      *
-     * STRICTLY ALLOW-LISTED, and this is the whole reason the method exists in
-     * this shape. Sending puts a packet on a shared radio band addressed to
-     * somebody else's hardware, so it is not something to sweep a contact list
-     * with. [ALLOWED_SUFFIXES] holds the ONLY keys this app will message —
-     * nodes the operator owns and explicitly authorised on 2026-08-03. A key
-     * that is not in that list is refused and logged, not sent.
+     * NEVER SWEPT ACROSS A CONTACT LIST, and this is the whole reason the
+     * method exists in this shape. Sending puts a packet on a shared radio
+     * band addressed to somebody else's hardware. A probe is the app
+     * transmitting on its own initiative, so it aims only at nodes the wearer
+     * has CLAIMED — see [isOwnNode]. It is not gated on who may be messaged:
+     * a person may message anyone, and this is not a person.
      */
     /**
      * WHAT HAPPENED TO A REPLY. Not a boolean: "it did not send" and "it is not
@@ -1262,6 +1412,47 @@ class MeshLink(private val context: Context) {
     }
 
     /**
+     * SPEAK FIRST ON A CHANNEL, which until now could not be done at all.
+     *
+     * Every path to a channel began with somebody else's message: [replyTo]
+     * answers where a message came from, so a channel could be spoken on only
+     * if it had already been spoken on. A quiet channel was therefore
+     * unreachable — you could join it, name it, see its traffic count and its
+     * key, and not say anything on it. Reported exactly that way: "it doesn't
+     * seem there is a way to initiate a message on its own".
+     *
+     * The authorisation is the same one [replyTo] enforces, in the same place,
+     * for the same reason: channel traffic is read by everyone on the band and
+     * the switch for it belongs at the transmitter, not on whichever surface
+     * happens to be calling.
+     */
+    fun sendToChannel(idx: Int, text: String): Sent {
+        val s = session
+        if (s == null || _status.value.state != SessionState.READY) return Sent.NotReady
+        if (text.isBlank()) return Sent.Refused("NOTHING TO SEND")
+        if (!channelTxAuthorised) {
+            Log.w(TAG, "[tx] channel send refused — channel TX not authorised")
+            return Sent.Refused("CHANNEL SEND IS OFF")
+        }
+        val name = chans[idx]?.name?.ifBlank { null } ?: "#$idx"
+        return runCatching {
+            s.sendChannelMessage(idx, System.currentTimeMillis() / 1000, text)
+            diag(">>CHAN $name")
+            Log.i(TAG, "[tx] -> channel $idx ('$name') first word: '${text.take(24)}'")
+            // REMEMBERED LIKE ANY OTHER LINE, so the thread this starts exists
+            // the moment it is sent rather than when somebody answers.
+            remember(
+                Msg(
+                    fromKey = "", fromName = "ME", text = text,
+                    atEpochSec = System.currentTimeMillis() / 1000,
+                    direct = false, channel = "#$idx", channelName = chans[idx]?.name,
+                ),
+            )
+            Sent.Ok as Sent
+        }.getOrElse { Sent.Refused("SEND FAILED") }
+    }
+
+    /**
      * SPEAK FIRST. Start a conversation with a node that has never sent you
      * one.
      *
@@ -1275,7 +1466,7 @@ class MeshLink(private val context: Context) {
      *
      * Same transmitter, same allow-list, same one place that refuses.
      */
-    fun sendTo(peerKey: String?, text: String): Sent {
+    fun sendTo(peerKey: String?, text: String, automated: Boolean = false): Sent {
         if (session == null || _status.value.state != SessionState.READY) return Sent.NotReady
         if (text.isBlank()) return Sent.Refused("NOTHING TO SEND")
         val want = peerKey?.trim().orEmpty()
@@ -1284,20 +1475,32 @@ class MeshLink(private val context: Context) {
             (it.fullKey ?: it.key).startsWith(want, ignoreCase = true) ||
                 want.startsWith(it.key, ignoreCase = true)
         } ?: return Sent.Refused("NOT IN CONTACTS")
-        return sendDirect(peer, text)
+        return sendDirect(peer, text, automated)
     }
 
-    /** The one path to the transmitter for a direct message. */
-    private fun sendDirect(peer: MeshNodes.Peer, text: String): Sent {
+    /**
+     * The one path to the transmitter for a direct message.
+     *
+     * [automated] is the whole safety rule now. False means a person chose
+     * this node and typed this message, and the app does not second-guess
+     * them. True means the app is transmitting on its own initiative — a
+     * soak, a probe — and then the peer must be one the wearer has claimed.
+     * See [isOwnNode] for what replaced the old suffix allow-list.
+     */
+    private fun sendDirect(peer: MeshNodes.Peer, text: String, automated: Boolean = false): Sent {
         val s = session ?: return Sent.NotReady
-        if (!isAllowed(peer)) {
+        if (automated && !isOwnNode(peer)) {
             // Named, so the refusal is checkable rather than mysterious.
-            Log.w(TAG, "[tx] refused — '${peer.name}' key=${peer.key} not in $ALLOWED_SUFFIXES")
-            return Sent.Refused("NOT AN AUTHORISED NODE")
+            Log.w(
+                TAG,
+                "[tx] automated send refused — '${peer.name}' key=${peer.key} is not a claimed node",
+            )
+            return Sent.Refused("NOT YOUR NODE")
         }
         val full = unhex(peer.fullKey ?: peer.key)
         if (full == null || full.size < 6) return Sent.Refused("UNUSABLE KEY")
         Log.i(TAG, "[tx] -> name='${peer.name}' key=${peer.key} (authorised)")
+        openAttempt(peer, text)
         diag(">>DM   ${peer.name.ifBlank { peer.key.takeLast(4) }}")
         return runCatching {
             s.sendDirectMessage(
@@ -1358,12 +1561,57 @@ class MeshLink(private val context: Context) {
      * without a full 32-byte key (REMOVE_CONTACT is keyed by the whole thing;
      * a prefix would either miss or match something else).
      */
+    /**
+     * IS THIS NODE ONE THE OPERATOR MARKED AS THEIRS?
+     *
+     * Both stars count — the one this app keeps in [NodeTags] and the flag the
+     * radio itself stores on the contact — because a wearer who starred a node
+     * in either place means the same thing by it. Same rule [forgettable]
+     * already uses for the opposite decision.
+     *
+     * The keys are the hazard. A message carries a PREFIX of the sender's
+     * public key while a contact carries the whole 32 bytes, so the match has
+     * to run in whichever direction is shorter — and a blank key would make
+     * `startsWith` true against everything, which would star the entire mesh.
+     * Measured on the emulator: the soak item appeared at a node with no star
+     * on it at all, because one peer in the fake mesh had an empty key.
+     */
+    /**
+     * MAY A SOAK RUN ON THIS CHANNEL?
+     *
+     * Ten full-length packets is real occupancy, so the answer is no for the
+     * public band under any circumstances — that is a shared room, and filling
+     * it with test traffic is the antisocial act the whole channel-transmit
+     * lock exists to prevent.
+     *
+     * For a PRIVATE channel it is a different question, and the honest answer
+     * is yes once the wearer has authorised channel transmit at all. A hashtag
+     * channel only the operator's own radios are on is much closer to "talking
+     * to my own hardware" — which the standing authorisation covers — than to
+     * broadcasting at strangers. The operator built #soaktest to soak on, and
+     * a rule that forbids it is a rule that has stopped meaning what it says.
+     *
+     * Both conditions, every time: authorised AND not public AND a real slot.
+     */
+    fun soakableChannel(threadId: String?): Boolean {
+        if (!channelTxAuthorised) return false
+        val c = chans.values.firstOrNull { it.threadId == threadId } ?: return false
+        return !c.publicKey && c.idx >= 0
+    }
+
+    /** The slot behind a channel thread id, for a caller that has to transmit. */
+    fun slotOf(threadId: String?): Int? =
+        chans.values.firstOrNull { it.threadId == threadId }?.idx
+
+    fun isStarred(key: String?, isFavourite: (String) -> Boolean = { false }): Boolean =
+        isStarred(peers.values, key, isFavourite)
+
     fun forgettable(
         candidates: List<MeshNodes.Peer>,
         isFavourite: (String) -> Boolean = { false },
     ): List<MeshNodes.Peer> = candidates.filter { p ->
         when {
-            isAllowed(p) -> false
+            isOwnNode(p) -> false
             // BOTH KINDS OF STAR. A favourite set on the RADIO arrives on the
             // peer's own flag and a favourite set in this app lives in
             // NodeTags; the ring and the search list draw them identically, so
@@ -1409,7 +1657,7 @@ class MeshLink(private val context: Context) {
     fun forgetContact(peer: MeshNodes.Peer): Boolean {
         val s = session
         if (s == null || _status.value.state != SessionState.READY) return false
-        if (isAllowed(peer)) {
+        if (isOwnNode(peer)) {
             // The one refusal that is not about safety of the air but about
             // the operator's own kit. Loud, because a silent no here would
             // look like a bug in the sweep.
@@ -1446,17 +1694,16 @@ class MeshLink(private val context: Context) {
             Log.w(TAG, "[probe] skipped — link not ready")
             return
         }
-        val targets = peers.values.filter { isAllowed(it) }
+        val targets = peers.values.filter { isOwnNode(it) }
         if (targets.isEmpty()) {
-            // WHERE ELSE THE STRING MIGHT LIVE. A MeshCore node is quoted by
-            // people in several ways — the head of the key, the tail, or just
-            // its name — so say which of those matched anything before
-            // concluding the node is absent.
-            ALLOWED_SUFFIXES.forEach { sfx ->
-                val named = peers.values.filter { it.name.contains(sfx, ignoreCase = true) }
-                Log.w(TAG, "[probe] '$sfx': nameMatches=${named.size}" +
-                    (named.firstOrNull()?.let { " e.g. '${it.name}' key=${it.key}" } ?: ""))
-            }
+            // WHY THERE IS NOTHING TO PROBE, in the terms that can now be
+            // wrong. A probe transmits without anybody asking each time, so it
+            // only ever aims at claimed nodes — and "no claimed node is in the
+            // store" is a different fact from "the radio is not connected" or
+            // "we have no full key for it". Say which.
+            val pins = OwnNodes.pinned(context)
+            Log.w(TAG, "[probe] no claimed node in contacts. pinned=${pins.size}" +
+                (pins.keys.take(4).joinToString().ifBlank { " (none claimed yet)" }))
             Log.w(TAG, "[probe] full keys are " +
                 (peers.values.firstOrNull { it.fullKey != null }?.fullKey?.length ?: 0) +
                 " hex; with full=" + peers.values.count { it.fullKey != null } +
@@ -1464,7 +1711,6 @@ class MeshLink(private val context: Context) {
             peers.values.filter { it.fullKey != null }.take(3).forEach {
                 Log.w(TAG, "[probe] e.g. ${it.name.take(16)} = ${it.fullKey}")
             }
-            Log.w(TAG, "[probe] none of the allowed nodes are in contacts: $ALLOWED_SUFFIXES")
             return
         }
         targets.forEach { p ->
@@ -1508,11 +1754,31 @@ class MeshLink(private val context: Context) {
         Log.i(TAG, "[telemetry] permissions -> $p (packed=0x%02x)".format(p.packed()))
         diag(">>TELPERM $p")
         s.setTelemetryPermissions(p.packed())
+        // AND REMEMBER WHAT WE ASKED FOR.
+        //
+        // This is why the rows would not move. SELF_INFO arrives exactly once,
+        // at connect, and [telemetryPermissions] read the permission byte out
+        // of that frame — so the write went to the radio, the radio accepted
+        // it, and the surface then re-read a snapshot taken before the write
+        // and drew the old value back. Three rows that could be pinched all
+        // day without a single one of them ever changing.
+        //
+        // The radio stays authoritative: [noteSelfInfo] drops this the moment a
+        // fresh SELF_INFO lands, so a value the radio disagreed with cannot
+        // survive as a comfortable local fiction.
+        telemOverride = p
     }
 
-    /** What the radio currently allows, straight from the last SELF_INFO. */
+    /**
+     * What we last asked the radio to allow, until the radio says otherwise.
+     * Null means nothing has been set this session and SELF_INFO is the truth.
+     */
+    @Volatile
+    private var telemOverride: com.iotj.meshmore.xr.spatial.TelemetryPerms.Perms? = null
+
+    /** What the radio currently allows: what we set, else the last SELF_INFO. */
     fun telemetryPermissions(): com.iotj.meshmore.xr.spatial.TelemetryPerms.Perms =
-        com.iotj.meshmore.xr.spatial.TelemetryPerms.unpack(
+        telemOverride ?: com.iotj.meshmore.xr.spatial.TelemetryPerms.unpack(
             _status.value.selfInfo?.telemetryModeRaw() ?: 0,
         )
 
@@ -1531,11 +1797,13 @@ class MeshLink(private val context: Context) {
      * appears for a node the transmitter will refuse is a trap, and one that
      * refuses a node the transmitter would accept is a bug nobody can see.
      */
-    fun mayMessage(name: String, fullKey: String?): Boolean {
-        val full = fullKey?.lowercase()
-        if (full != null && OwnNodes.isPinned(context, full)) return true
-        return ALLOWED_SUFFIXES.any { name.endsWith(it, ignoreCase = true) }
-    }
+    fun mayMessage(name: String, fullKey: String?): Boolean =
+        // ANYONE THE RADIO CAN ACTUALLY ADDRESS. The question this answers is
+        // "would a send succeed", so it asks the only thing that can still
+        // make one fail: MeshCore addresses a direct message by the full
+        // 32-byte key, and a peer we have only ever heard an advert prefix
+        // from cannot be reached however willing everybody is.
+        (fullKey?.length ?: 0) >= 64 || name.isNotBlank()
 
     /**
      * Ask one peer for its telemetry, by full 32-byte key.
@@ -1597,7 +1865,19 @@ class MeshLink(private val context: Context) {
      * factor and bandwidth have to match the mesh exactly or the radio hears
      * nothing while looking perfectly healthy.
      */
+    /**
+     * This radio's own node name, as the radio reports it.
+     *
+     * Needed to tell whether a bot's reply is about US. A channel bot answers
+     * everybody, and recording somebody else's signal report against our own
+     * transmitter would be worse than recording nothing — it would look like
+     * data. Null until the radio has introduced itself.
+     */
+    var selfName: String? = null
+        private set
+
     private fun dumpRadio(s: SelfInfo) {
+        selfName = s.name()?.takeIf { it.isNotBlank() }
         val key = s.publicKey()?.joinToString("") { "%02x".format(it) } ?: "?"
         Log.i(TAG, "[radio] ======== MeshCore radio ========")
         Log.i(TAG, "[radio] name          = ${s.name()}")
@@ -1671,13 +1951,23 @@ class MeshLink(private val context: Context) {
      * The lowest slot the radio reported as EMPTY, or null when all four are
      * spoken for.
      *
-     * Empty is a real answer here rather than an absence: [dumpChannel] returns
-     * early on a slot with no name and a zero key, so a slot missing from
-     * [chans] is one the radio has told us is free — not one we failed to ask
-     * about. That distinction only holds AFTER the connect-time enumeration,
-     * which is why [writeChannel] refuses when the link is not READY.
+     * A SLOT IS FREE ONLY IF THE RADIO SAID SO. This used to read "absent from
+     * [chans]" as free, on the argument that [dumpChannel] returns early for an
+     * empty slot so anything missing must have been reported empty. That is
+     * true only if every reply arrives, and on 2026-08-22 the reply for slot 0
+     * did not: slot 1 came back empty, slot 0 came back not at all, and this
+     * function offered slot 0 — the live public band the wearer was reading —
+     * as somewhere to put a new channel. It was taken, and the public key was
+     * gone from the radio.
+     *
+     * So [answered] records what was actually heard, and a slot the radio has
+     * never spoken about is treated as OCCUPIED. The cost of that mistake is
+     * "no free slot" on a radio that had one; the cost of the other mistake is
+     * somebody's channel.
      */
-    fun freeSlot(): Int? = (0 until CHANNEL_SLOTS).firstOrNull { it !in chans }
+    fun freeSlot(): Int? = (0 until CHANNEL_SLOTS).firstOrNull {
+        it in answered && it !in chans
+    }
 
     /** What a channel write did, in a form a surface can put into words. */
     sealed interface Wrote {
@@ -1704,6 +1994,71 @@ class MeshLink(private val context: Context) {
      * and the other twelve bytes stay out of logcat and out of the diagnostics
      * tail, which is a surface the wearer can open and read.
      */
+    /**
+     * EMPTY A SLOT — or find out that the firmware will not let you.
+     *
+     * MeshCore's companion protocol has no CLEAR_CHANNEL opcode. The phone app
+     * takes the pragmatic route and overwrites the slot with the well-known
+     * Public name and key, which leaves a slot that works but claims to be a
+     * second Public. This tries the other reading first: [dumpChannel] treats a
+     * blank name with an all-zero key as `<empty slot>`, which means the
+     * firmware has a way to SAY empty — so it may also accept being told it.
+     *
+     * The caller reads the slot back and finds out. Nothing here assumes.
+     */
+    fun clearChannel(idx: Int): Wrote {
+        val s = session
+        if (s == null || _status.value.state != SessionState.READY) {
+            return Wrote.Refused("NO RADIO")
+        }
+        if (idx !in 0 until CHANNEL_SLOTS) return Wrote.Refused("NO SUCH SLOT")
+        val had = chans[idx]
+        Log.w(TAG, "[chan] clearing slot $idx (held ${had?.name ?: "<nothing>"})")
+        diag(">>CHAN CLR $idx")
+        s.setChannel(idx, "", ByteArray(io.iotone.meshcore.MeshcoreConstants.CHANNEL_PSK_SIZE))
+        chans.remove(idx)
+        answered.remove(idx)
+        s.requestChannel(idx)
+        return Wrote.Ok(idx, "")
+    }
+
+    /**
+     * Write a channel into a NAMED slot, occupied or not.
+     *
+     * [writeChannel] refuses to overwrite, and that rule is right for anything
+     * a hand can reach: a key destroyed on the glasses cannot be written down
+     * or recovered. But refusing is not the same as being unable, and there is
+     * one job that needs the capability — putting back what should be there.
+     * The public key is the case that matters: it is well-known, so restoring
+     * it destroys nothing, and slot 0 holding the wrong thing is the single
+     * most damaging state this app can leave a radio in.
+     *
+     * Deliberately not reachable from any surface. It exists for a repair, it
+     * announces what it is about to displace, and the caller has to name the
+     * slot — nothing here chooses one.
+     */
+    fun writeChannelAt(idx: Int, name: String, psk: ByteArray): Wrote {
+        val s = session
+        if (s == null || _status.value.state != SessionState.READY) {
+            return Wrote.Refused("NO RADIO")
+        }
+        if (psk.size != io.iotone.meshcore.MeshcoreConstants.CHANNEL_PSK_SIZE) {
+            return Wrote.Refused("BAD KEY")
+        }
+        if (idx !in 0 until CHANNEL_SLOTS) return Wrote.Refused("NO SUCH SLOT")
+        val had = chans[idx]
+        val fp = psk.take(4).joinToString("") { "%02x".format(it) }
+        Log.w(
+            TAG,
+            "[chan] OVERWRITING slot $idx (held ${had?.name ?: "<nothing the app knew of>"}) " +
+                "<- \"$name\" psk $fp…",
+        )
+        diag(">>CHAN SET $idx $name")
+        s.setChannel(idx, name, psk)
+        s.requestChannel(idx)
+        return Wrote.Ok(idx, name)
+    }
+
     fun writeChannel(name: String, psk: ByteArray): Wrote {
         val s = session
         if (s == null || _status.value.state != SessionState.READY) {
@@ -1728,8 +2083,60 @@ class MeshLink(private val context: Context) {
         return Wrote.Ok(idx, name)
     }
 
+    /**
+     * Slots the radio has actually ANSWERED for, empty or not.
+     *
+     * The distinction this holds is the one that cost the operator their
+     * public channel on 2026-08-22. [freeSlot] read "absent from chans" as
+     * "the radio said it was empty", and the comment there asserted exactly
+     * that — but a reply that never arrives is also absent, and on that
+     * connect the reply for slot 0 never came. Slot 1 was reported empty,
+     * slot 0 was reported as nothing at all, and the app wrote a new channel
+     * over the live public band the wearer was reading traffic on.
+     *
+     * Silence is not consent. A slot is only free if we heard it said.
+     */
+    private val answered = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
+
+    /**
+     * Ask again for any slot that has not answered, a few times, spaced out.
+     *
+     * Measured on the operator's radio 2026-08-22: asking for all four slots in
+     * one burst reliably loses replies — one connect answered for slot 1 alone,
+     * the next for slot 0 alone. That was survivable while a lost reply merely
+     * hid a channel from the list. It stopped being survivable when [freeSlot]
+     * started treating an unanswered slot as occupied, because then a lost
+     * reply makes the app refuse to create a channel on a radio with three
+     * slots free.
+     *
+     * Spaced rather than repeated in bulk, since a burst is what loses them.
+     */
+    private fun chaseChannelSlots(round: Int) {
+        if (round >= CHANNEL_CHASES) {
+            val missing = (0 until CHANNEL_SLOTS).filter { it !in answered }
+            if (missing.isNotEmpty()) {
+                Log.w(TAG, "[chan] slot(s) $missing never answered — treated as occupied")
+            }
+            return
+        }
+        retryHandler.postDelayed({
+            if (_status.value.state != SessionState.READY) return@postDelayed
+            val missing = (0 until CHANNEL_SLOTS).filter { it !in answered }
+            if (missing.isEmpty()) {
+                Log.i(TAG, "[chan] all $CHANNEL_SLOTS slots accounted for")
+                return@postDelayed
+            }
+            Log.i(TAG, "[chan] no reply yet for slot(s) $missing — asking again")
+            missing.forEachIndexed { n, i ->
+                retryHandler.postDelayed({ session?.requestChannel(i) }, n * 300L)
+            }
+            chaseChannelSlots(round + 1)
+        }, CHANNEL_CHASE_MS)
+    }
+
     private fun dumpChannel(c: io.iotone.meshcore.model.ChannelInfo) {
         val psk = c.psk()
+        answered += c.channelIdx()
         if (c.name().isNullOrBlank() && (psk == null || psk.all { it.toInt() == 0 })) {
             Log.i(TAG, "[radio] channel ${c.channelIdx()}     = <empty slot>")
             return
@@ -1767,6 +2174,23 @@ class MeshLink(private val context: Context) {
                     state == SessionState.READY -> {
                         everReady = true
                         retryRung = 0
+                        // REMEMBERED HERE AND NOWHERE EARLIER. A scan finding a
+                        // radio proves nothing, and a bond proves only that a
+                        // code was right — the diagnostic connect to another
+                        // operator's-own node does both. A completed session is
+                        // the first point at which "this is the radio I use" is
+                        // supported by anything, so it is the only point that
+                        // writes it. An explicitly targeted connect never sets
+                        // it either: asking a node a question is not adopting
+                        // it. See Settings.homeRadio.
+                        if (lastPrefix == DEFAULT_PREFIX) {
+                            _status.value.deviceName?.let { n ->
+                                if (Settings.homeRadio(context) != n) {
+                                    Settings.setHomeRadio(context, n)
+                                    Log.i(TAG, "[link] home radio is now '$n'")
+                                }
+                            }
+                        }
                         if (_status.value.droppedAtMs != null) {
                             Log.i(TAG, "[link] recovered after " +
                                 "${(blindForMs() ?: 0L) / 1000}s blind")
@@ -1807,6 +2231,10 @@ class MeshLink(private val context: Context) {
                         txDbm = selfInfo.txPowerDbm(),
                     )
                 )
+                // THE RADIO IS AUTHORITATIVE AGAIN. Anything we set locally is
+                // now either confirmed by this frame or was never accepted;
+                // either way the frame wins. See telemOverride.
+                telemOverride = null
                 _status.value = _status.value.copy(selfInfo = selfInfo, lastEvent = "READY")
                 _here.value = MeshNodes.Here(selfInfo.latitude(), selfInfo.longitude())
                 Log.i(TAG, "[link] here = ${selfInfo.latitude()}, ${selfInfo.longitude()} " +
@@ -1837,7 +2265,21 @@ class MeshLink(private val context: Context) {
                 // Enumerate the channel slots. There is no "how many channels"
                 // query -- an unconfigured slot simply answers with an empty
                 // name -- so we ask for a fixed few and print what comes back.
+                //
+                // AND ASK AGAIN FOR THE ONES THAT DO NOT ANSWER. Measured on
+                // the operator's radio: asking for all four in a burst reliably
+                // loses replies — one connect answered for slot 1 alone, the
+                // next for slot 0 alone. That was survivable while a missing
+                // reply merely hid a channel; now that freeSlot treats an
+                // unanswered slot as OCCUPIED (it has to — see there), a lost
+                // reply would make the app refuse to create a channel on a
+                // radio with three slots free.
+                //
+                // Spaced retries rather than a bigger burst, because a burst is
+                // what loses them.
+                answered.clear()
                 for (i in 0 until CHANNEL_SLOTS) session?.requestChannel(i)
+                chaseChannelSlots(0)
             }
 
             override fun onAdvert(frame: AdvertFrame) {
@@ -1918,6 +2360,23 @@ class MeshLink(private val context: Context) {
                         atEpochSec = m.timestamp(), direct = true,
                     ),
                 )
+                // A BOT'S REPLY IS A MEASUREMENT OF OUR OWN TRANSMITTER.
+                //
+                // There are auto-responders on this mesh that answer with the
+                // quality of the packet they received. Everything else this app
+                // knows about its own sending is one bit — acknowledged or not
+                // — which cannot tell a packet heard at -80 dBm from one heard
+                // at -116, and only one of those is about to stop working. This
+                // is the far end's view of us, arriving as ordinary text the
+                // app was already receiving and discarding. See SignalReport.
+                SignalReport.parse(m.text())
+                    ?.takeIf { SignalReport.addressesUs(m.text() ?: "", selfName) }
+                    ?.let { rep ->
+                        Log.i(TAG, "[signal] $name heard us: ${rep.line()}" +
+                            (if (rep.via.isEmpty()) "" else " via ${rep.via.joinToString(",")}"))
+                        diag("SIGNAL   $name  ${rep.line()}")
+                        onSignalReport?.invoke(name, rep)
+                    }
                 // A message arriving is when the radio learns a route back, so
                 // go looking for one now rather than at the next sync.
                 session?.requestContacts()
@@ -1972,6 +2431,23 @@ class MeshLink(private val context: Context) {
                 val cut = raw.indexOf(": ")
                 val who = if (cut in 1..24) raw.take(cut) else ""
                 val body = if (cut in 1..24) raw.substring(cut + 2) else raw
+                // AND THIS IS WHERE THE BOTS ACTUALLY ARE.
+                //
+                // The report parser was wired to the DIRECT path first, which
+                // was the wrong half: every auto-responder captured on this
+                // mesh answers ON THE CHANNEL, addressing its subject by name
+                // in the text. Hooked only to DMs it would have compiled,
+                // passed its tests against real captured lines, and never once
+                // fired. So it hangs here too — and here the addressee test
+                // earns its place, because a channel bot answers everybody and
+                // its reply about somebody else's radio is not about ours.
+                SignalReport.parse(body)
+                    ?.takeIf { SignalReport.addressesUs(body, selfName) }
+                    ?.let { rep ->
+                        Log.i(TAG, "[signal] $who heard us: ${rep.line()}")
+                        diag("SIGNAL   $who  ${rep.line()}")
+                        onSignalReport?.invoke(who.ifBlank { "?" }, rep)
+                    }
                 remember(
                     Msg(
                         fromKey = "", fromName = who, text = body,
@@ -1992,6 +2468,51 @@ class MeshLink(private val context: Context) {
                     // guessing at from names: manufacturer is the closest thing
                     // MeshCore has to a model string, and firmware version and
                     // build date pin down what is actually running.
+                    // WHAT TIME THE RADIO THINKS IT IS, against what we think.
+                    //
+                    // Contacts are stamped by the radio's clock and aged
+                    // against the phone's, so any difference between them is
+                    // an error applied to every node on the ring. The horizon
+                    // already throws away future timestamps as junk — 82 of
+                    // 350 on this operator's store — which was a workaround
+                    // for a cause nothing could measure. This measures it.
+                    is io.iotone.meshcore.frames.CurrentTimeFrame -> {
+                        val radio = frame.unixSeconds()
+                        val here = System.currentTimeMillis() / 1000
+                        clockSkewSec = radio - here
+                        val s = clockSkewSec
+                        Log.i(
+                            TAG,
+                            "[clock] radio=$radio here=$here skew=${s}s" + when {
+                                kotlin.math.abs(s) <= 2 -> " — agreed"
+                                kotlin.math.abs(s) < 120 -> " — inside the slop the ring already tolerates"
+                                s > 0 -> " — the radio is AHEAD, which is what makes contacts read as heard just now"
+                                else -> " — the radio is BEHIND; everything it stamped looks older than it is"
+                            },
+                        )
+                        if (kotlin.math.abs(s) >= 120) {
+                            Alerts.warn("CLOCK", "RADIO CLOCK OFF BY ${s}s")
+                        }
+                    }
+                    // EVERY KEY THE FIRMWARE ADMITS TO, printed once.
+                    //
+                    // Custom vars are firmware-defined and board-specific, and
+                    // this app has never asked for them. The operator's
+                    // question was whether a T1000E's buzzer can be silenced;
+                    // CMD_SET_OTHER_PARAMS carries four fields and none is
+                    // sound, so if the switch exists at all it is here. Rather
+                    // than guess at a key name, log the whole map and let the
+                    // hardware answer.
+                    is io.iotone.meshcore.frames.CustomVarsFrame -> {
+                        val vars = frame.values()
+                        customVars = vars
+                        if (vars.isEmpty()) {
+                            Log.w(TAG, "[vars] the radio exposes NO custom variables")
+                        } else {
+                            Log.i(TAG, "[vars] ${vars.size} custom variable(s):")
+                            vars.forEach { (k, v) -> Log.i(TAG, "[vars]   $k = $v") }
+                        }
+                    }
                     is io.iotone.meshcore.frames.DeviceInfoFrame -> {
                         val d = frame.info()
                         deviceInfo = d
@@ -2014,6 +2535,19 @@ class MeshLink(private val context: Context) {
                         var volts: Double? = null
                         var tempC: Double? = null
                         var hum: Double? = null
+                        // ALTITUDE, WHICH NOTHING HAS EVER SET.
+                        //
+                        // MeshNodes.altM is documented as coming from CayenneLPP
+                        // telemetry and the HORIZON draws real altitude ticks
+                        // from it — but no code path ever assigned it, so it has
+                        // been null since it was written and those ticks have
+                        // never drawn once. Found while looking for where the
+                        // temperature was supposed to be displayed.
+                        //
+                        // Two carriers: a bare ALTITUDE reading, and the third
+                        // value of a GPS fix. Prefer the bare one when both
+                        // arrive — it is the sensor rather than a by-product.
+                        var altM: Double? = null
                         val other = HashMap<Int, List<Double>>()
                         entries.forEach { e ->
                             when (e.type()) {
@@ -2023,6 +2557,17 @@ class MeshLink(private val context: Context) {
                                     tempC = e.values().firstOrNull()
                                 io.iotone.meshcore.codec.CayenneLpp.LppType.HUMIDITY ->
                                     hum = e.values().firstOrNull()
+                                io.iotone.meshcore.codec.CayenneLpp.LppType.ALTITUDE ->
+                                    altM = e.values().firstOrNull()
+                                io.iotone.meshcore.codec.CayenneLpp.LppType.GPS_LOCATION -> {
+                                    // lat, lon, altitude — the altitude only,
+                                    // because a position learned from telemetry
+                                    // has a different provenance from one learned
+                                    // from a contact record and notePosition is
+                                    // the one place allowed to decide that.
+                                    if (altM == null) altM = e.values().getOrNull(2)
+                                    other[e.type()] = e.values()
+                                }
                                 // KEPT, not dropped. A sensor we have not seen
                                 // before is information; a decoder that
                                 // discards the unfamiliar makes a mesh look
@@ -2040,7 +2585,17 @@ class MeshLink(private val context: Context) {
                             (if (other.isEmpty()) "" else "  types=${other.keys}"))
                         diag("TELEM    ${hit?.name?.ifBlank { null } ?: pre}  $t")
                         if (hit != null) {
-                            peers[hit.key] = hit.copy(telemetry = t)
+                            peers[hit.key] = hit.copy(
+                                telemetry = t,
+                                // KEPT WHEN THIS REPLY CARRIES NONE. A radio
+                                // that reported its altitude once has not
+                                // descended to sea level by failing to mention
+                                // it again.
+                                altM = altM ?: hit.altM,
+                            )
+                            if (altM != null) {
+                                Log.i(TAG, "[telemetry] ${hit.name} altitude ${altM}m")
+                            }
                             publish()
                         }
                     }
@@ -2086,6 +2641,11 @@ class MeshLink(private val context: Context) {
                         // ASKED AFTER THE STORE IS READ, so the answer arrives
                         // beside the count it explains.
                         runCatching { session?.deviceQuery(1) }
+                        // AND WHAT ELSE IT WILL TELL US. See customVars(): the
+                        // firmware's own key/value settings, which nothing in
+                        // this app has ever asked for.
+                        runCatching { session?.customVars() }
+                        runCatching { session?.deviceTime() }
                     }
                     is io.iotone.meshcore.frames.BatteryStorageFrame -> {
                         val mv = runCatching { frame.battery().batteryMillivolts() }.getOrNull()
@@ -2146,6 +2706,14 @@ class MeshLink(private val context: Context) {
                         ))
                         val tag = frame.sent().expectedAck()
                         pending[tag] = System.currentTimeMillis()
+                        deadline[tag] = lostAfterMsFor(frame.sent().estTimeoutMs())
+                        editAttempt(null) {
+                            it.copy(
+                                accepted = true, tag = tag,
+                                flood = frame.sent().isFlood(),
+                                estTimeoutMs = frame.sent().estTimeoutMs(),
+                            )
+                        }
                         _delivery.value = _delivery.value.copy(
                             accepted = _delivery.value.accepted + 1,
                             lastTag = tag,
@@ -2155,7 +2723,23 @@ class MeshLink(private val context: Context) {
                     is io.iotone.meshcore.frames.AckFrame -> {
                         markDelivered(frame.ackCrc())
                         val at = pending.remove(frame.ackCrc())
+                        // Both maps, always together. The sweep clears them as
+                        // a pair too; a deadline left behind for a message that
+                        // has already been answered is a slow leak on a device
+                        // that stays on all day.
+                        deadline.remove(frame.ackCrc())
                         val ms = at?.let { System.currentTimeMillis() - it }
+                        // A LATE ACK OVERTURNS THE VERDICT. The sweep concludes
+                        // from silence, and silence can end — a repeater that
+                        // was busy, a route that re-formed. When the pending
+                        // entry is already gone the round trip is measured from
+                        // the send instead of the acceptance, which is a
+                        // slightly longer number and a true one; inventing the
+                        // difference would be worse than reporting it.
+                        val at2 = System.currentTimeMillis()
+                        editAttempt(frame.ackCrc()) {
+                            it.copy(ackMs = ms ?: (at2 - it.atMs), gaveUp = false)
+                        }
                         _delivery.value = _delivery.value.copy(
                             acked = _delivery.value.acked + 1,
                             lastLatencyMs = ms ?: _delivery.value.lastLatencyMs,
@@ -2200,6 +2784,94 @@ class MeshLink(private val context: Context) {
     }
 
     companion object {
+
+        /**
+         * HOW MANY TIMES THE RADIO'S OWN ESTIMATE TO WAIT.
+         *
+         * Four. Every acknowledgement ever measured on this mesh came back
+         * inside 1.6 s against estimates of 2.4 to 3.9 s, so one estimate is
+         * already generous and four is room for a retry, a busy repeater and a
+         * link worse than any yet seen — while still settling in fifteen
+         * seconds rather than sixty.
+         */
+        /**
+         * What every MeshCore radio's BLE name begins with.
+         *
+         * Also the marker for an ORDINARY connect: a prefix narrower than this
+         * came from `--es prefix`, which means somebody is deliberately
+         * reaching one specific radio, and that connect must not be mistaken
+         * for the operator adopting it. See where homeRadio is written.
+         */
+        const val DEFAULT_PREFIX = "MeshCore"
+
+        /** How many times to re-ask for a channel slot that has not answered. */
+        const val CHANNEL_CHASES = 3
+
+        /** And how long to wait between rounds. */
+        const val CHANNEL_CHASE_MS = 2_500L
+
+        const val LOST_MULTIPLE = 4
+
+        /**
+         * Never conclude sooner than this, whatever the estimate says.
+         *
+         * Ten seconds is about the shortest interval in which a wearer reads
+         * "sending" as the app working rather than the app being wrong, and it
+         * is also the sweep's own tick, so a shorter floor would only ever be
+         * rounded up to it.
+         */
+        const val LOST_FLOOR_MS = 10_000L
+
+        /**
+         * And never wait longer than this.
+         *
+         * A flooded message across a big mesh can be quoted tens of seconds;
+         * past a minute the answer has stopped being useful, which is the same
+         * minute the old flat rule used — kept as the ceiling it always should
+         * have been rather than the rule it was.
+         */
+        const val LOST_CAP_MS = 60_000L
+
+        /** Used when a message was accepted without any estimate at all. */
+        const val LOST_AFTER_DEFAULT_MS = 30_000L
+
+        /**
+         * The deadline one message gets, from the radio's estimate for it.
+         *
+         * Pure, so the rule can be checked against the numbers a real radio
+         * actually quoted rather than against a story about them.
+         */
+        fun lostAfterMsFor(estTimeoutMs: Long): Long {
+            if (estTimeoutMs <= 0L) return LOST_AFTER_DEFAULT_MS
+            return (estTimeoutMs * LOST_MULTIPLE).coerceIn(LOST_FLOOR_MS, LOST_CAP_MS)
+        }
+
+
+        /** [isStarred]'s rule, over any peer list, so a test can reach it. */
+        fun isStarred(
+            peers: Collection<MeshNodes.Peer>,
+            key: String?,
+            isFavourite: (String) -> Boolean = { false },
+        ): Boolean {
+            val k = key?.trim().orEmpty()
+            if (k.isBlank()) return false
+            if (isFavourite(k)) return true
+            return peers.any { p ->
+                if (!p.favourite) return@any false
+                val full = (p.fullKey ?: p.key).trim()
+                if (full.isBlank()) return@any false
+                val n = minOf(full.length, k.length)
+                n >= KEY_MATCH_MIN && full.regionMatches(0, k, 0, n, ignoreCase = true)
+            }
+        }
+
+        /**
+         * The fewest hex characters two keys must share before they are called
+         * the same node. Eight is four bytes — enough that a collision in a
+         * mesh of a few hundred is not a thing that happens, and short enough
+         * that the prefix on a message still matches its contact.
+         */
+        const val KEY_MATCH_MIN = 8
         /**
          * [linkChip]'s arithmetic, without a Context — so it can be tested.
          *

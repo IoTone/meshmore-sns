@@ -72,6 +72,8 @@ class Crown(
     enum class Act {
         /** Send the last unanswered message again. See MeshLink.resend. */
         RESEND,
+        /** Ten full-length packets in a minute, at a node you own. See MiniSoak. */
+        SOAK,
         REPLY, ALOUD, VOICE, THREAD, DISMISS,
         SEND_1, SEND_2, SEND_3, SPEAK, BACK,
         CONFIRM, CANCEL,
@@ -103,6 +105,22 @@ class Crown(
     private val fired = java.util.concurrent.ConcurrentLinkedQueue<Act>()
     private val slotAt = HashMap<Int, Vector3>()
     private var note: TextRun.Run? = null
+
+    /**
+     * WHO THIS IS WITH, and it does not expire.
+     *
+     * The addressee was announced once, by the same note line that shows
+     * "SENT" and "NOTHING TO SEND" — so it appeared for two seconds when the
+     * crown opened and was gone by the time anybody had dictated a word.
+     * Asked for in those terms: show the full name somewhere floating, so we
+     * can be sure who we are conversing with.
+     *
+     * A REUSABLE RUN, written on target change only. The name is arbitrary
+     * user text — emoji, kana, a turtle — so it cannot be a vocabulary of
+     * pre-built panels, and it must never be written per frame.
+     */
+    private var who: TextRun.Run? = null
+    private var whoSaid: String? = null
     private var noteUntil = 0L
     /**
      * THE DRAFT, SHOWN BEFORE IT IS SENT — and the word count with it.
@@ -180,12 +198,34 @@ class Crown(
      * aloud, no thread to open, no per-conversation voice to toggle), it stays
      * up without a card under it, and CONFIRM addresses this key.
      */
-    data class Target(val key: String, val name: String)
+    /**
+     * Who the crown is addressing.
+     *
+     * [channel] distinguishes a band from a person, which the key alone cannot
+     * do safely: a channel key is "#0" and a node key is hex, and telling them
+     * apart by shape is the kind of inference that works until somebody names
+     * something oddly. It also changes the WORD shown above the ring — you
+     * speak TO a person and ON a channel — and it changes which transmitter
+     * the send goes to.
+     */
+    data class Target(val key: String, val name: String, val channel: Boolean = false)
 
     var target: Target? = null
 
     /** True when the host has an unanswered message worth offering again. */
     var canResend: Boolean = false
+
+    /**
+     * Whether to offer the ten-packet soak.
+     *
+     * FAVOURITES ONLY, and that is a deliberate narrowing rather than a
+     * permission: ten full-length packets is real airtime on a shared band,
+     * and the only nodes worth spending it on are ones the operator has marked
+     * as theirs to care about. The transmitter enforces its own allow-list
+     * underneath this regardless — a favourite that is not on it is refused
+     * per message, which is the correct answer and one the run reports.
+     */
+    var canSoak: Boolean = false
 
     /** Whether this conversation reads itself aloud, for the toggle's label. */
     var voiceOn: Boolean = false
@@ -212,9 +252,11 @@ class Crown(
      */
     private fun vocabulary(): List<String> = listOf(
         context.getString(com.iotj.meshmore.xr.R.string.a_resend),
+        context.getString(com.iotj.meshmore.xr.R.string.a_soak),
         context.getString(com.iotj.meshmore.xr.R.string.a_reply),
         context.getString(com.iotj.meshmore.xr.R.string.a_aloud),
-        "VOICE: ON", "VOICE: OFF",
+        context.getString(com.iotj.meshmore.xr.R.string.a_voice_on),
+        context.getString(com.iotj.meshmore.xr.R.string.a_voice_off),
         context.getString(com.iotj.meshmore.xr.R.string.a_thread),
         context.getString(com.iotj.meshmore.xr.R.string.a_close),
         context.getString(com.iotj.meshmore.xr.R.string.a_speak),
@@ -226,26 +268,25 @@ class Crown(
     ) + quick
 
     private fun labels(): List<Pair<Act, String>> = when (level) {
-        Level.ACTIONS -> listOfNotNull(
-            Act.REPLY to context.getString(com.iotj.meshmore.xr.R.string.a_reply),
-            // PRESENT ONLY WHEN THERE IS SOMETHING TO RESEND. A row that is
-            // usually dead is a row people learn to skip, which costs it the
-            // one moment it matters — the same argument the suggestion row
-            // already makes for itself.
-            if (canResend) {
-                Act.RESEND to context.getString(com.iotj.meshmore.xr.R.string.a_resend)
-            } else {
-                null
-            },
-            Act.ALOUD to context.getString(com.iotj.meshmore.xr.R.string.a_aloud),
-            // STATE, WITH A COLON, not a bare word. "VOICE OFF" reads as a
-            // button that turns voice off; "VOICE: OFF" reads as the switch it
-            // is. The difference decides whether pinching it does what the
-            // wearer expected, which is the only thing a toggle label is for.
-            Act.VOICE to if (voiceOn) "VOICE: ON" else "VOICE: OFF",
-            Act.THREAD to context.getString(com.iotj.meshmore.xr.R.string.a_thread),
-            Act.DISMISS to context.getString(com.iotj.meshmore.xr.R.string.a_close),
-        )
+        Level.ACTIONS -> actionOrder(canSoak, canResend).map { act ->
+            act to when (act) {
+                Act.REPLY -> context.getString(com.iotj.meshmore.xr.R.string.a_reply)
+                Act.SOAK -> context.getString(com.iotj.meshmore.xr.R.string.a_soak)
+                Act.RESEND -> context.getString(com.iotj.meshmore.xr.R.string.a_resend)
+                Act.ALOUD -> context.getString(com.iotj.meshmore.xr.R.string.a_aloud)
+                // STATE, WITH A COLON, not a bare word. "VOICE OFF" reads as a
+                // button that turns voice off; "VOICE: OFF" reads as the switch
+                // it is. The difference decides whether pinching it does what
+                // the wearer expected, which is the only thing a toggle label
+                // is for.
+                Act.VOICE -> context.getString(
+                    if (voiceOn) com.iotj.meshmore.xr.R.string.a_voice_on
+                    else com.iotj.meshmore.xr.R.string.a_voice_off,
+                )
+                Act.THREAD -> context.getString(com.iotj.meshmore.xr.R.string.a_thread)
+                else -> context.getString(com.iotj.meshmore.xr.R.string.a_close)
+            }
+        }
         Level.COMPOSE -> quick.mapIndexed { i, q ->
             listOf(Act.SEND_1, Act.SEND_2, Act.SEND_3)[i] to q
         } + listOfNotNull(
@@ -334,6 +375,10 @@ class Crown(
         // left is worse than no reply button: on a mesh radio the wearer has no
         // other way to find out, and "did that send?" is not a question a
         // companion app should make people hold in their head.
+        who = TextRun.reusable(
+            session, context, WHO_WIDEST, com.iotj.meshmore.xr.L10n.cap(CAP) * 1.1f,
+            argb(theme.accent, 0.95f), "crown-who",
+        )?.also { it.entity.parent = root; it.entity.setEnabled(false); entities += it.entity }
         note = TextRun.reusable(
             session, context, NOTE_WIDEST, com.iotj.meshmore.xr.L10n.cap(CAP), argb(theme.text, 0.95f), "crown-note",
         )?.also { it.entity.parent = root; it.entity.setEnabled(false); entities += it.entity }
@@ -499,7 +544,13 @@ class Crown(
 
     /** What the draft line will say, so [applyWords] can tell when it changed. */
     private fun draftLine(): String =
-        (if (draft.isBlank() && dictating) "LISTENING" else draft) +
+        (
+            if (draft.isBlank() && dictating) {
+                context.getString(com.iotj.meshmore.xr.R.string.w_listening)
+            } else {
+                draft
+            }
+            ) +
             "/" + spoken + "/" + generated + "/" + full
 
     private var wordStamp: String = ""
@@ -515,7 +566,9 @@ class Crown(
     private val wordFor = linkedMapOf<String, Entity>()
 
     /** For the log: which screen is up, and whether it is addressed. */
-    fun state(): String = "$level open=$open to=${target?.name ?: "-"}"
+    fun state(): String =
+        "$level open=$open to=${target?.name ?: "-"} soak=$canSoak " +
+            "rows=[${labels().joinToString(" ") { it.first.name }}]"
 
     fun poll(): Act? = fired.poll()
 
@@ -636,6 +689,28 @@ class Crown(
             }
         }
         runCatching {
+            // ABOVE THE NOTE, and standing for as long as the crown does.
+            val t = target
+            val on2 = open && t != null
+            who?.entity?.setEnabled(on2)
+            if (on2 && t != null) {
+                // WHO, IN THE WEARER'S LANGUAGE. "ON " and "TO " were
+                // literals, so the one panel that says who you are about to
+                // transmit to spoke English on a Japanese build — and the
+                // word order differs: Japanese marks the target with a
+                // particle AFTER the name, which a prefix cannot express.
+                val label = context.getString(
+                    if (t.channel) com.iotj.meshmore.xr.R.string.w_on_chan
+                    else com.iotj.meshmore.xr.R.string.w_to_who,
+                    TypeTier.clip(t.name.uppercase(), WHO_CELLS),
+                )
+                if (label != whoSaid) {
+                    whoSaid = label
+                    who?.setText(label)
+                }
+                val wp = Vector3(cx, headY + WHO_UP, cz)
+                who?.entity?.setPose(Pose(wp, facing(wp, head)), Space.ACTIVITY)
+            }
             val on = nowMs < noteUntil
             note?.entity?.setEnabled(on)
             if (on) {
@@ -690,6 +765,7 @@ class Crown(
 
     fun clear() {
         items.clear(); slotAt.clear(); fired.clear(); note = null; draft0 = null
+        who = null; whoSaid = null
         open = false; level = Level.ACTIONS; noteUntil = 0L; focused = -1
         draft = ""; dictating = false; spoken = 0; full = false; generated = false
         suggestion = null
@@ -718,6 +794,34 @@ class Crown(
          * seventh would not be.
          */
         const val SLOTS = 6
+
+        /**
+         * WHICH ROWS THE ACTIONS SCREEN SHOWS, AND WHAT GIVES WAY.
+         *
+         * There are seven things this screen can offer and six places to put
+         * them, and the column cannot grow: a seventh row is 31 degrees of a
+         * 34-degree field. The overflow used to be silent — the placement loop
+         * takes `items.getOrNull(i)`, so a seventh label drew NOTHING, and the
+         * row it dropped was the last one, which is CLOSE. A wearer with a
+         * starred contact and an unanswered message would have found the menu
+         * with no way out of it.
+         *
+         * So the budget is spent on purpose. REPLY leads because it is why the
+         * menu opened. SOAK and RESEND come next and only appear when they
+         * would do something. THREAD is what gives way when both do, because
+         * the thread is also reachable from the inbox, and CLOSE is not
+         * reachable from anywhere else.
+         */
+        fun actionOrder(canSoak: Boolean, canResend: Boolean): List<Act> {
+            val rows = mutableListOf(Act.REPLY)
+            if (canSoak) rows += Act.SOAK
+            if (canResend) rows += Act.RESEND
+            rows += Act.ALOUD
+            rows += Act.VOICE
+            if (rows.size < SLOTS - 1) rows += Act.THREAD
+            rows += Act.DISMISS
+            return rows
+        }
         /** 1.9° where the card sits — the same reasoning as the card's own cap. */
         /**
          * 1.5° at [DIST] — over §4.1's 1.2° floor and the 1.30° house standard.
@@ -743,6 +847,10 @@ class Crown(
         const val TOP_DROP = -0.06f
         const val DRAFT_UP = 0.055f
         const val NOTE_UP = 0.16f
+        /** The addressee sits above the note, clear of it and of the ring. */
+        const val WHO_UP = 0.215f
+        const val WHO_WIDEST = "ON MMMMMMMMMMMMMMMMMM"
+        const val WHO_CELLS = 18
         const val CONE = 0.045f
         const val DEBOUNCE_MS = 350L
         const val NOTE_MS = 3500L

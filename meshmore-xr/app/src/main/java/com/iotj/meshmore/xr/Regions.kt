@@ -246,6 +246,29 @@ object Regions {
     }
 
     /**
+     * PRESETS THAT ARE EQUALLY RIGHT FOR THE SAME PLACE.
+     *
+     * [suggest] names ONE preset per box, but a country can ship several
+     * legal ones — and the region check compared ids, so a radio correctly on
+     * JAPAN (MESHCORE) in Fukuoka was told it was in the wrong region because
+     * the Japan box suggests ARIB T108 (2026-12-01). Within a group the choice
+     * is about who you want to reach, not about legality, so it is never a
+     * mismatch. Only presets on the same regulatory band belong together.
+     */
+    private val SAME_BAND = listOf(
+        setOf("jp_arib_t108", "jp_meshcore"),
+        setOf("us_canada", "us_arizona"),
+        setOf("eu_uk_long", "eu_uk_medium", "eu_uk_narrow"),
+    )
+
+    /** Is a radio on [set] correctly tuned for a place that suggests [here]? */
+    fun fits(set: Region?, here: Region): Boolean {
+        if (set == null) return false
+        if (set.id == here.id) return true
+        return SAME_BAND.any { set.id in it && here.id in it }
+    }
+
+    /**
      * The long form, on the ABOUT surface, wrapped to the 28-character row.
      *
      * Same substance as the SNS `deviceRegionDisclaimer`, because the two apps
