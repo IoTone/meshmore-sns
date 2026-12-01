@@ -34,6 +34,14 @@
       "note": "Bench radio B727FE05, 2026-08-16: reported 0.0/0.0 for a whole session while holding 350 contacts, 316 of them positioned. Operator confirmed the board carries no GPS. This is the device that taught us the empty ring needs an explanation."
     },
     {
+      "id": "t1000-e",
+      "name": "SEEED T1000-E",
+      "match": ["t1000-e", "t1000e"],
+      "caps": { "gps": true, "screen": false, "battery": true },
+      "confidence": "tested",
+      "note": "Bench radio, 2026-12-01: reports manufacturer 'Seeed Tracker T1000-E', fw v1.17.1-d929643, 350 contacts, 40 channels. Card tracker with GNSS and no screen, so BLE pairing uses the default PIN 123456. Its GPS needs sky; indoors it reports 0/0."
+    },
+    {
       "id": "heltec-v3",
       "name": "HELTEC LORA 32 V3",
       "match": ["heltec", "wifi lora 32"],

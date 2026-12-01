@@ -23,17 +23,17 @@ import kotlinx.coroutines.flow.asStateFlow
  * coordinates all parked in the unlocated arc because we had nothing to
  * measure *from*.
  *
- *   1. THE RADIO. Preferred whenever it has a fix: it is the thing actually on
- *      the mesh, and its position is what its own adverts claim.
- *   2. THE HEADSET. Fallback when the radio has none, and only if the user has
- *      turned it on. Off by default -- turning on location is the user's call,
- *      not a silent consequence of plugging in a GPS-less board.
- *   3. A STATED POSITION. `--es home "lat,lon"`. Always wins when given,
+ *   1. A STATED POSITION. `--es home "lat,lon"`. Always wins when given,
  *      because someone who typed coordinates meant them.
+ *   2. THE HEADSET, when the user has turned HEADSET LOCATION on and the
+ *      headset has a fix. Off by default -- turning on location is the user's
+ *      call, not a silent consequence of plugging in a GPS-less board.
+ *   3. THE RADIO. The default whenever it reports a position: it is the thing
+ *      actually on the mesh, and its position is what its own adverts claim.
  *
- * The headset is a *fallback*, never an override: if the radio has a fix we use
- * it even when device location is enabled and more precise, because the mesh's
- * own frame of reference is the radio's.
+ * The headset used to be a fallback only, never an override. That made the
+ * switch useless exactly when it was needed: a radio reporting a stale fix
+ * from another country still won. See [resolve].
  */
 class HereSource(private val context: Context) {
 
@@ -58,11 +58,19 @@ class HereSource(private val context: Context) {
      * launch override. Returns the winner and records which it was.
      */
     fun resolve(radio: MeshNodes.Here, stated: MeshNodes.Here?): MeshNodes.Here {
+        // HEADSET LOCATION ON MEANS THE HEADSET. It was a fallback only, so
+        // any radio position at all beat it — including a stale one. A
+        // T1000-E carried from Oregon to Fukuoka kept reporting its last
+        // Oregon fix indoors (SelfInfo carries no fix age), the region check
+        // called a correctly-set JAPAN radio wrong, and the switch the
+        // wearer reached for to correct it did nothing (2026-12-01). A switch
+        // the wearer turned on is a statement, like a stated position; with
+        // no headset fix the radio still answers.
+        val device = if (Settings.useDeviceLocation(context)) deviceFix() else null
         val chosen = when {
             stated != null && stated.known -> { source = "stated"; stated }
+            device != null && device.known -> { source = "headset"; device }
             radio.known -> { source = if (isOurEcho(radio)) "shared" else "radio"; radio }
-            Settings.useDeviceLocation(context) -> deviceFix()?.also { source = "headset" }
-                ?: MeshNodes.Here(null, null).also { source = "none" }
             else -> { source = "none"; MeshNodes.Here(null, null) }
         }
         _here.value = chosen
@@ -153,6 +161,7 @@ object Settings {
     private const val FILE = "meshmore-xr"
     private const val KEY_DEVICE_LOCATION = "use_device_location"
     private const val KEY_TABLE_ANCHOR = "table_anchor_uuid"
+    private const val KEY_HOME_RADIO = "home_radio_name"
 
     /**
      * THE TABLE THIS APP WAS LAST STOOD ON.
@@ -178,6 +187,38 @@ object Settings {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit().apply {
                 if (uuid == null) remove(KEY_TABLE_ANCHOR) else putString(KEY_TABLE_ANCHOR, uuid)
+            }.apply()
+    }
+
+    /**
+     * THE RADIO THIS APP LAST HELD A SESSION WITH.
+     *
+     * The scanner used to rank bonded first and loudest second, which is right
+     * exactly once: while an operator owns one radio. The moment they own two
+     * — a companion in a pocket and a node on a bench, which is the normal
+     * case and the case this project has had all along — "loudest bonded" is a
+     * coin toss decided by where somebody is standing.
+     *
+     * It bit on 2026-08-21. Reading D38F07AED563's inbox meant bonding to it,
+     * and from that moment the glasses had two bonded radios and picked
+     * between them by signal strength. The operator's companion is not
+     * whichever of their radios is nearest; it is the one they have been
+     * using, and use is the only evidence of it this app can gather without
+     * asking a question nobody wants to answer twice.
+     *
+     * Stored by BLE name rather than address because the name is what the scan
+     * reports, what the log prints and what the wearer would recognise. Null
+     * until the first successful session, which is when the old ranking is
+     * still the right one.
+     */
+    fun homeRadio(context: Context): String? =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString(KEY_HOME_RADIO, null)
+
+    fun setHomeRadio(context: Context, name: String?) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit().apply {
+                if (name == null) remove(KEY_HOME_RADIO) else putString(KEY_HOME_RADIO, name)
             }.apply()
     }
 
@@ -222,14 +263,63 @@ object Settings {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .getBoolean(KEY_ALERTS, false)
 
+    /**
+     * THE TWO PANEL SWITCHES, AS STATE RATHER THAN AS A STORED VALUE.
+     *
+     * Every other setting in this object is read at the moment something needs
+     * it, which is right for a value consulted by ordinary code. These two are
+     * different: they decide whether a Compose `SpatialPanel` exists, and
+     * Compose can only re-run a composition when it is watching something that
+     * CHANGED. A `getSharedPreferences` call inside a composable is an ordinary
+     * function call — nothing observes it — so the panel was composed once with
+     * whatever the flag said at the time and then stayed exactly as it was.
+     *
+     * That is why the alerts panel would not go away. Turning it off wrote the
+     * preference correctly, and the app agreed it was off everywhere the value
+     * is read as a value; the panel itself was never told, because nothing had
+     * subscribed to anything. It survived until the next recomposition happened
+     * to be triggered by something else entirely.
+     *
+     * So the two that gate a surface get a flow, and the preference remains the
+     * durable copy. [prime] seeds them at startup from what was stored.
+     */
+    private val _alertsOn = MutableStateFlow(false)
+    val alertsOn: StateFlow<Boolean> = _alertsOn.asStateFlow()
+
+    private val _diagOn = MutableStateFlow(false)
+    val diagOn: StateFlow<Boolean> = _diagOn.asStateFlow()
+
+    /**
+     * THE MANUAL, open or not.
+     *
+     * Session-only on purpose, unlike the other two. Alerts and diagnostics are
+     * instruments a wearer leaves running; documentation is something you open,
+     * read, and close — and a manual that was still standing in the room three
+     * launches later would be a surface nobody asked for, in front of the
+     * horizon, every time.
+     */
+    private val _docsOn = MutableStateFlow(false)
+    val docsOn: StateFlow<Boolean> = _docsOn.asStateFlow()
+
+    fun setDocs(on: Boolean) { _docsOn.value = on }
+    fun docs(): Boolean = _docsOn.value
+
+    /** Seed the panel flows from storage. Call once, at startup. */
+    fun prime(context: Context) {
+        _alertsOn.value = alerts(context)
+        _diagOn.value = diagnostics(context)
+    }
+
     fun setAlerts(context: Context, on: Boolean) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_ALERTS, on).apply()
+        _alertsOn.value = on
     }
 
     fun setDiagnostics(context: Context, on: Boolean) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_DIAGNOSTICS, on).apply()
+        _diagOn.value = on
     }
 
     /**

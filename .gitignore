@@ -31,3 +31,8 @@ replay_pid*.log
 
 # The xrvdc site template — its own repo (IoTone/xrvdc), never tracked here
 meshmore-xr-wwww/
+
+# Screen captures dropped at the repo root during XR capture sessions. 235 MB
+# of them as of 2026-10-09, and a video in git history is paid for by every
+# clone forever. Cuts that earn a place live in meshmore-xr/store/cut/.
+/demo*.mp4

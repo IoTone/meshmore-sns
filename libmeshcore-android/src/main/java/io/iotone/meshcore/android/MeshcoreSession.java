@@ -416,6 +416,67 @@ public final class MeshcoreSession {
      *
      * @param appTargetVer the app's protocol target version
      */
+    /**
+     * Asks the device for its CUSTOM VARIABLES
+     * ({@code CMD_GET_CUSTOM_VARS}, 0x28). The reply arrives as a
+     * {@code CustomVarsFrame} carrying a string-keyed map.
+     *
+     * <p>These are whatever the FIRMWARE chooses to expose, and they differ by
+     * board and by build — which is exactly why they are worth asking for
+     * rather than assuming. The SNS app has read two of them for a year
+     * ({@code gps}, {@code gps_interval}); nothing has ever enumerated the
+     * rest, so nobody knows what else a given radio is willing to be told.</p>
+     *
+     * <p>The immediate question is a buzzer: a T1000E beeps at every message
+     * with no way to stop it, and if a key for that exists it lives here,
+     * because {@code CMD_SET_OTHER_PARAMS} carries only four fields and none
+     * of them is sound.</p>
+     *
+     * <p>No-op when not {@link SessionState#READY}.</p>
+     */
+    /**
+     * Asks the device for its clock ({@code CMD_GET_DEVICE_TIME}). The reply
+     * arrives as a {@code CurrentTimeFrame} of Unix seconds.
+     *
+     * <p>WHY THIS MATTERS MORE THAN IT SOUNDS. Every contact in the store
+     * carries a last-heard timestamp written by the RADIO's clock, and the app
+     * ages the whole mesh against the PHONE's. On the operator's own store, 82
+     * of 350 contacts once read as "heard just now" because their timestamps
+     * were in the future — which the horizon now discards as junk (see
+     * MeshNodes.CLOCK_SLOP_SEC). That was a workaround for a cause nobody had
+     * measured, because nothing could ask the radio what time it thought it
+     * was.</p>
+     *
+     * <p>No-op when not {@link SessionState#READY}.</p>
+     */
+    public void deviceTime() {
+        if (state.get() != SessionState.READY) return;
+        send(MeshcoreFrameCodec.getDeviceTime());
+    }
+
+    /**
+     * Sets the device clock ({@code CMD_SET_DEVICE_TIME}), in Unix seconds.
+     *
+     * <p>A WRITE TO SOMEBODY ELSE'S HARDWARE, so it is never automatic. A
+     * radio's clock stamps every message it relays and every contact it
+     * stores; correcting it is right when it is wrong and rude when it is not,
+     * and only the operator knows which. Callers are expected to have measured
+     * the skew first and to be acting on it deliberately.</p>
+     *
+     * <p>No-op when not {@link SessionState#READY}.</p>
+     *
+     * @param unixSeconds the time to write
+     */
+    public void setDeviceTime(long unixSeconds) {
+        if (state.get() != SessionState.READY) return;
+        send(MeshcoreFrameCodec.setDeviceTime(unixSeconds));
+    }
+
+    public void customVars() {
+        if (state.get() != SessionState.READY) return;
+        send(MeshcoreFrameCodec.getCustomVars());
+    }
+
     public void deviceQuery(int appTargetVer) {
         if (state.get() != SessionState.READY) return;
         send(MeshcoreFrameCodec.deviceQuery(appTargetVer));
