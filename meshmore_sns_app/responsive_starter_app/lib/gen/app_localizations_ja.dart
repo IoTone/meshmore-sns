@@ -581,7 +581,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get aboutAttributions =>
-      'MeshCore ドキュメント（MIT）、GeoNames 都市データ（CC-BY 4.0）、Natural Earth（パブリックドメイン）、OpenStreetMap 地図データ（ODbL）、Saira・JetBrains Mono フォント（OFL）を含みます。';
+      'MeshCore ドキュメント（MIT）、OpenStreetMap 地図データ（ODbL）、Saira・JetBrains Mono フォント（OFL）を含みます。';
 
   @override
   String get personalizationHeading => 'プロフィール & パーソナライズ';
@@ -905,9 +905,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gridNeedsFix => 'この表示には自分の位置が必要です。GPS 取得待ち（スマートフォンまたはデバイス）。';
 
   @override
-  String get gridViewFabric => 'カバレッジ';
-
-  @override
   String get gridViewElevation => '高度';
 
   @override
@@ -968,24 +965,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get elevationRefMtFuji => '富士山';
 
   @override
-  String fabricCoverageCount(int n) {
-    return 'メッシュ調査 · $n セル';
-  }
-
-  @override
-  String get fabricResetTooltip => '調査結果をリセット';
-
-  @override
-  String get fabricResetTitle => 'メッシュ調査結果をリセットしますか？';
-
-  @override
-  String get fabricResetBody =>
-      '記録済みのセルをすべて削除します。移動と近隣ノードの観測に応じて新しい記録が再び埋まっていきます。';
-
-  @override
-  String get fabricResetApply => 'リセット';
-
-  @override
   String get streetMapRecenter => '現在地に戻す';
 
   @override
@@ -994,18 +973,12 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get mapHideTiles => '地図タイルを非表示';
-
-  @override
-  String get mapShowTiles => '地図タイルを表示';
-
-  @override
   String deviceRegionLoadedOffline(String label) {
     return '$label を読み込みました — デバイス接続時に「適用」してください。';
   }
 
   @override
-  String get globePaused => '一時停止';
+  String get mapFrozenBadge => '一時停止';
 
   @override
   String get voiceOfflineBadge => 'オフライン';
@@ -2034,7 +2007,19 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String snsCellsStatus(int active, int hot) {
-    return '$active セル · $hot ホット';
+    String _temp0 = intl.Intl.pluralLogic(
+      active,
+      locale: localeName,
+      other: '$active セル',
+      one: '1 セル',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      hot,
+      locale: localeName,
+      other: '$hot ホット',
+      one: '1 ホット',
+    );
+    return '$_temp0 · $_temp1';
   }
 
   @override
@@ -2120,28 +2105,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get meshTreeLegendInteract => 'ノードをタップで詳細、「中央に戻す」で表示を戻します。';
-
-  @override
-  String get fabricLegendTitle => 'メッシュ調査';
-
-  @override
-  String get fabricLegendDesc =>
-      'メッシュが観測された場所の永続的な記録。各長方形は小さな地理セル（約 220 m × 220 m）で、デバイスがこの位置と接続したときにログ。';
-
-  @override
-  String get fabricLegendCell => '塗りつぶしセル — ここで一度はメッシュが届いた。';
-
-  @override
-  String get fabricLegendRecency => '明るいほど新しい: 1時間以内、1日以内、1週間以内、それ以上。';
-
-  @override
-  String get fabricLegendMarker => '塗りつぶしたピンは、いま範囲内にいるノードです。タップで詳細。';
-
-  @override
-  String get fabricLegendSelf => '原色のピンはあなた。';
-
-  @override
-  String get fabricLegendReset => '新しい地域に移動するときは、オーバーフローメニューからサーベイをリセット。';
 
   @override
   String get nodeDetailHopsKv => 'ホップ数';
@@ -5346,15 +5309,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get treeArrowShort => '矢印 · 経路';
 
   @override
-  String get fabricCellShort => 'セル · 受信した場所';
-
-  @override
-  String get fabricRecencyShort => '明るいほど新しい';
-
-  @override
-  String get fabricMarkerShort => 'ピン · 現在のピア';
-
-  @override
   String get snsHotShort => '赤 · 現在混雑';
 
   @override
@@ -5386,9 +5340,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gridPurposeRadial => '各ノードまでの距離と、最後に聞こえた時刻。';
-
-  @override
-  String get gridPurposeCoverage => 'メッシュが応答した場所をセルごとに。';
 
   @override
   String get gridPurposeWeather => '温度・湿度・気圧（報告するノードのみ）。';
@@ -5618,19 +5569,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get elevationNotADistance => '点は横並びで、距離の順ではありません。';
-
-  @override
-  String fabricNewestCell(Object ago) {
-    return '最新のセルは$ago';
-  }
-
-  @override
-  String get fabricNothingYet => 'まだ記録はありません。メッシュを受信するとセルが埋まります。';
-
-  @override
-  String fabricAgoDays(Object d) {
-    return '$d日前';
-  }
 
   @override
   String get meshbookEmptyDetail => 'このチャンネルの発言が記録されます。対象は直近24時間です。';
@@ -6118,4 +6056,138 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get diagnosticsAlertUnavailable => '接続がないため、何も送信していません。';
+
+  @override
+  String get voiceTitle => 'ボイスメモ';
+
+  @override
+  String get voiceLimit => '20秒で自動的に停止します。';
+
+  @override
+  String get voiceRecord => '録音';
+
+  @override
+  String get voiceStop => '停止';
+
+  @override
+  String get voiceDiscard => '破棄';
+
+  @override
+  String get voiceStoppedAtLimit => '20秒で停止しました。';
+
+  @override
+  String get voiceNoMicrophone => 'マイクを利用できないため録音できません。';
+
+  @override
+  String get voiceNoCodec => 'このビルドには音声コーデックがありません。';
+
+  @override
+  String voiceCost(int datagrams, int seconds, String mode) {
+    return '$datagrams パケット、$mode で約 $seconds 秒の送信時間。';
+  }
+
+  @override
+  String voiceRecording(int seconds, int bytes, int datagrams) {
+    return '録音中 $seconds 秒、$bytes バイト、約 $datagrams パケット。';
+  }
+
+  @override
+  String get voiceNoteSend => '音声を送信';
+
+  @override
+  String get voiceNotePreview => '試聴';
+
+  @override
+  String get voiceNotePlaying => '再生中';
+
+  @override
+  String get voiceModeTitle => '音声モード';
+
+  @override
+  String get voiceModeNarrow => 'ナロー';
+
+  @override
+  String get voiceModeStandard => 'スタンダード';
+
+  @override
+  String get voiceNotesTitle => 'ボイスメモ';
+
+  @override
+  String get voiceNotesEmpty => 'ボイスメモはまだありません。録音してから送信してください。';
+
+  @override
+  String voiceNotesCount(int count) {
+    return 'ボイスメモ ($count)';
+  }
+
+  @override
+  String get voiceNoteDecodeFailed => 'このボイスメモは復号できません。';
+
+  @override
+  String get voiceNoteTooShort => '短すぎて復号できません。';
+
+  @override
+  String get mediaStalledTableFull =>
+      '無線機のパケット表が満杯のままになったため、送信を中止しました。以降は何も送信していません。';
+
+  @override
+  String get mediaStalledAirtime =>
+      'この1時間の送信時間の上限に達したため、送信を中止しました。時間枠が戻れば再試行できます。';
+
+  @override
+  String get voiceNotesSession => 'アプリを閉じるまでこの端末に保持されます。履歴には保存されません。';
+
+  @override
+  String get gridRangeAuto => '自動';
+
+  @override
+  String get mapCoverageShow => 'カバレッジ表示';
+
+  @override
+  String get mapCoverageHide => 'カバレッジ表示を隠す';
+
+  @override
+  String get heatEmpty => 'この1時間、この範囲で交信は聞こえていません。';
+
+  @override
+  String get elevationEmpty => 'まだ誰も高度を報告していません。センサーを持つ相手に問い合わせるか、広告を待ってください。';
+
+  @override
+  String get mapDensityShow => 'セルごとのノード密度';
+
+  @override
+  String get mapDensityHide => 'ノード密度を隠す';
+
+  @override
+  String mapDensityCellTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'この区画に $count ノード',
+      one: 'この区画に 1 ノード',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mapDensityCellArea => '各区画は一辺 250 m で、どのセルも同じ面積です。';
+
+  @override
+  String get mapDensityCellOpen => 'このノードを開く';
+
+  @override
+  String get bootFailedTitle => 'Meshmore SNS を起動できませんでした。';
+
+  @override
+  String get bootTryAgain => '再試行';
+
+  @override
+  String notifGroupBody(int count, String body) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 件',
+    );
+    return '$_temp0 · $body';
+  }
 }

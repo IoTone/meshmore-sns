@@ -609,7 +609,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutAttributions =>
-      'Includes MeshCore documentation (MIT), GeoNames cities (CC-BY 4.0), Natural Earth (public domain), OpenStreetMap map data (ODbL), and the Saira & JetBrains Mono fonts (OFL).';
+      'Includes MeshCore documentation (MIT), OpenStreetMap map data (ODbL), and the Saira & JetBrains Mono fonts (OFL).';
 
   @override
   String get personalizationHeading => 'Profile & personalization';
@@ -958,9 +958,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'This view needs your own position. Waiting for a GPS fix (phone or device).';
 
   @override
-  String get gridViewFabric => 'Coverage';
-
-  @override
   String get gridViewElevation => 'Altitude';
 
   @override
@@ -1026,24 +1023,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get elevationRefMtFuji => 'Mt Fuji';
 
   @override
-  String fabricCoverageCount(int n) {
-    return 'MESH SURVEY · $n CELLS';
-  }
-
-  @override
-  String get fabricResetTooltip => 'Reset coverage';
-
-  @override
-  String get fabricResetTitle => 'Reset mesh-coverage survey?';
-
-  @override
-  String get fabricResetBody =>
-      'Drops every recorded cell. New observations will start filling the map again as you move and the mesh reports nearby nodes.';
-
-  @override
-  String get fabricResetApply => 'Reset';
-
-  @override
   String get streetMapRecenter => 'Re-centre on me';
 
   @override
@@ -1052,18 +1031,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mapHideTiles => 'Hide map tiles';
-
-  @override
-  String get mapShowTiles => 'Show map tiles';
-
-  @override
   String deviceRegionLoadedOffline(String label) {
     return '$label loaded — Apply when a device is connected.';
   }
 
   @override
-  String get globePaused => 'PAUSED';
+  String get mapFrozenBadge => 'PAUSED';
 
   @override
   String get voiceOfflineBadge => 'OFFLINE';
@@ -2126,7 +2099,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String snsCellsStatus(int active, int hot) {
-    return '$active cells · $hot hot';
+    String _temp0 = intl.Intl.pluralLogic(
+      active,
+      locale: localeName,
+      other: '$active cells',
+      one: '1 cell',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      hot,
+      locale: localeName,
+      other: '$hot hot',
+      one: '1 hot',
+    );
+    return '$_temp0 · $_temp1';
   }
 
   @override
@@ -2224,32 +2209,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get meshTreeLegendInteract =>
       'Tap a node for details, or Recenter to reset the view.';
-
-  @override
-  String get fabricLegendTitle => 'MESH SURVEY';
-
-  @override
-  String get fabricLegendDesc =>
-      'A persistent record of where the mesh has been observed. Each rectangle is a small geographic cell (~220 m × 220 m) the device logged on contact with this location.';
-
-  @override
-  String get fabricLegendCell =>
-      'Filled cell — the mesh reached here at some point.';
-
-  @override
-  String get fabricLegendRecency =>
-      'Brighter is more recent: under an hour, under a day, under a week, older.';
-
-  @override
-  String get fabricLegendMarker =>
-      'Filled pins are the nodes in range now. Tap one for details.';
-
-  @override
-  String get fabricLegendSelf => 'The primary-coloured pin is you.';
-
-  @override
-  String get fabricLegendReset =>
-      'Reset the survey from the overflow menu when you move to a new area.';
 
   @override
   String get nodeDetailHopsKv => 'hops';
@@ -5575,15 +5534,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get treeArrowShort => 'Arrow · route out';
 
   @override
-  String get fabricCellShort => 'Cell · mesh heard here';
-
-  @override
-  String get fabricRecencyShort => 'Brighter · more recent';
-
-  @override
-  String get fabricMarkerShort => 'Pin · peer now';
-
-  @override
   String get snsHotShort => 'Red · busy now';
 
   @override
@@ -5616,10 +5566,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get gridPurposeRadial =>
       'How far each node is, and how long ago it was heard.';
-
-  @override
-  String get gridPurposeCoverage =>
-      'Where the mesh has answered, cell by cell.';
 
   @override
   String get gridPurposeWeather =>
@@ -5858,20 +5804,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get elevationNotADistance =>
       'Dots line up side to side, not by distance.';
-
-  @override
-  String fabricNewestCell(Object ago) {
-    return 'newest cell $ago';
-  }
-
-  @override
-  String get fabricNothingYet =>
-      'nothing recorded yet — cells fill as you hear the mesh';
-
-  @override
-  String fabricAgoDays(Object d) {
-    return '${d}d ago';
-  }
 
   @override
   String get meshbookEmptyDetail =>
@@ -6381,4 +6313,143 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get diagnosticsAlertUnavailable =>
       'No usable link, so nothing was sent.';
+
+  @override
+  String get voiceTitle => 'Voice note';
+
+  @override
+  String get voiceLimit => '20 seconds, then it stops by itself.';
+
+  @override
+  String get voiceRecord => 'Record';
+
+  @override
+  String get voiceStop => 'Stop';
+
+  @override
+  String get voiceDiscard => 'Discard';
+
+  @override
+  String get voiceStoppedAtLimit => 'Stopped at 20 seconds.';
+
+  @override
+  String get voiceNoMicrophone =>
+      'The microphone is not available, so nothing can be recorded.';
+
+  @override
+  String get voiceNoCodec => 'This build has no speech codec.';
+
+  @override
+  String voiceCost(int datagrams, int seconds, String mode) {
+    return '$datagrams packets, about $seconds s of airtime at $mode.';
+  }
+
+  @override
+  String voiceRecording(int seconds, int bytes, int datagrams) {
+    return 'Recording $seconds s, $bytes B, about $datagrams packets.';
+  }
+
+  @override
+  String get voiceNoteSend => 'Send voice';
+
+  @override
+  String get voiceNotePreview => 'Preview';
+
+  @override
+  String get voiceNotePlaying => 'Playing';
+
+  @override
+  String get voiceModeTitle => 'Voice mode';
+
+  @override
+  String get voiceModeNarrow => 'Narrow';
+
+  @override
+  String get voiceModeStandard => 'Standard';
+
+  @override
+  String get voiceNotesTitle => 'Voice notes';
+
+  @override
+  String get voiceNotesEmpty => 'No voice notes yet. Record one, then send it.';
+
+  @override
+  String voiceNotesCount(int count) {
+    return 'Voice notes ($count)';
+  }
+
+  @override
+  String get voiceNoteDecodeFailed => 'This voice note cannot be decoded.';
+
+  @override
+  String get voiceNoteTooShort => 'Too short to decode.';
+
+  @override
+  String get mediaStalledTableFull =>
+      'The radio\'s packet table stayed full, so the send stopped. Nothing further was put on air.';
+
+  @override
+  String get mediaStalledAirtime =>
+      'This hour\'s airtime budget refused the send, so it stopped. It can be tried again after the window rolls over.';
+
+  @override
+  String get voiceNotesSession =>
+      'Kept on this phone until the app closes. A note is not saved to history.';
+
+  @override
+  String get gridRangeAuto => 'Auto';
+
+  @override
+  String get mapCoverageShow => 'Coverage shading';
+
+  @override
+  String get mapCoverageHide => 'Hide coverage shading';
+
+  @override
+  String get heatEmpty => 'No chatter overheard here in the last hour.';
+
+  @override
+  String get elevationEmpty =>
+      'Nobody has reported an altitude yet. Ask a peer that carries a sensor, or wait for one to advertise.';
+
+  @override
+  String get mapDensityShow => 'Node density per cell';
+
+  @override
+  String get mapDensityHide => 'Hide node density';
+
+  @override
+  String mapDensityCellTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nodes in this square',
+      one: '1 node in this square',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mapDensityCellArea =>
+      'Each square is 250 m across, so every cell covers the same area.';
+
+  @override
+  String get mapDensityCellOpen => 'Open this node';
+
+  @override
+  String get bootFailedTitle => 'Meshmore SNS could not start.';
+
+  @override
+  String get bootTryAgain => 'Try again';
+
+  @override
+  String notifGroupBody(int count, String body) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages',
+      one: '1 message',
+    );
+    return '$_temp0 · $body';
+  }
 }

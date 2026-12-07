@@ -129,12 +129,25 @@ dependencies:
   vector_map_tiles: ^8.0.0
   vector_tile_renderer: ^5.2.1
   flutter_local_notifications: ^22.3.3
-  # Exact, not a caret: the package's build hook downloads prebuilt libavif,
-  # dav1d and libaom archives named `native-v0.2.0` and verifies each against
-  # `archiveSha256`/`librarySha256` in its own manifest. A patch release would
-  # be a different native binary, so it has to be a deliberate change here.
+  # Exact, not a caret: the package's build hook resolves one prebuilt library
+  # per ABI and verifies it against `librarySha256` in its own manifest. A patch
+  # release would be a different native binary, so it has to be a deliberate
+  # change here. The version is overridden below rather than patched in place.
   avif_native: 0.2.0
   image_picker: ^1.2.4
+  record: ^7.1.2
+  ffi: ^2.2.0
+
+# Meshmore: the image codec is rebuilt from the same libavif/libaom/dav1d pins
+# as upstream 0.2.0, with the 16 KB page-size linker flags Play requires (D11.9).
+# Upstream's prebuilt archives are 4 KB aligned. The vendored copy differs from
+# the published package in exactly two ways -- `tool/native/build_unix.sh` passes
+# `-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384`, and
+# `native/manifest.json` names our own libraries by `path` instead of a download
+# URL -- so the hook, the Dart API and the licence files are upstream's.
+dependency_overrides:
+  avif_native:
+    path: ../third_party/avif_native
 
 dev_dependencies:
   flutter_test:
@@ -147,6 +160,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^5.0.0
+  ffigen: ^23.0.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -180,15 +194,13 @@ flutter:
       - assets/audio/hyperlocal/
       - assets/audio/drpop/
       - assets/audio/recon/
-      # R27 globe view — Natural Earth 110m land polygons (public
-      # domain). ~97 KB after coord-trim to 4 decimals. Loaded once
-      # at GlobeView startup.
-      - assets/data/world-110m.geojson
-      # R25 Stage 2 — packed GeoNames cities15000 dataset (~33 k
-      # cities, ~810 KB). CC-BY 4.0 (attribute geonames.org in About).
-      # Built offline via tool/pack_cities.dart; re-run when the
-      # GeoNames source refreshes.
+      # R25 Stage 2 — packed GeoNames cities15000 dataset (~33 k cities,
+      # ~810 KB). CC-BY 4.0 (attribute geonames.org in About). Read by the
+      # chat's "looks like a place" line via `lib/sns/city_gazetteer.dart`,
+      # and rebuilt offline by `tool/pack_cities.dart`.
       - assets/data/cities15000.bin
+      # The globe's Natural Earth land polygons left on 2026-11-10 with the
+      # view that loaded them: 97 KB of APK read by nothing.
       # Per-device power reference for battery-life estimation
       # (capacity, OCV curve, typical current draw). Offline-first:
       # baked into the binary like the region presets; bump the app
@@ -207,6 +219,16 @@ flutter:
   # Mono is the NERV-concept telemetry/numeric face (slashed-zero via
   # FontFeature). Both are *variable* fonts — fontWeight maps to the
   # wght axis at runtime. OFL; attributed in About. ~670 KB total.
+  #
+  # 2026-11-09: the monospace face is now *the preset's own*, the way the
+  # owner's LDMUX project does it — a theme that changes the mono face is a
+  # theme that changes the advance of every column, so the face is bundled
+  # rather than asked for. Four faces were added for the presets that come
+  # from LDMUX (Fira Mono, Source Code Pro, Geist Mono, Cascadia Code); the
+  # five David concepts keep JetBrains Mono. Each new family ships its
+  # regular and bold static cuts from Google Fonts (`ofl/*`), so one file per
+  # weight and no axis interpolation at runtime. All SIL OFL 1.1, attributed
+  # in About; ~1.8 MB added.
   fonts:
     - family: Saira
       fonts:
@@ -214,6 +236,30 @@ flutter:
     - family: JetBrains Mono
       fonts:
         - asset: assets/fonts/JetBrainsMono.ttf
+    - family: Fira Mono
+      fonts:
+        - asset: assets/fonts/fira_mono_regular.ttf
+          weight: 400
+        - asset: assets/fonts/fira_mono_bold.ttf
+          weight: 700
+    - family: Source Code Pro
+      fonts:
+        - asset: assets/fonts/source_code_pro_regular.ttf
+          weight: 400
+        - asset: assets/fonts/source_code_pro_bold.ttf
+          weight: 700
+    - family: Geist Mono
+      fonts:
+        - asset: assets/fonts/geist_mono_regular.ttf
+          weight: 400
+        - asset: assets/fonts/geist_mono_bold.ttf
+          weight: 700
+    - family: Cascadia Code
+      fonts:
+        - asset: assets/fonts/cascadia_code_regular.ttf
+          weight: 400
+        - asset: assets/fonts/cascadia_code_bold.ttf
+          weight: 700
   #   - images/a_dot_burr.jpeg
   #   - images/a_dot_ham.jpeg
 

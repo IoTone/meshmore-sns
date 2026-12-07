@@ -1133,7 +1133,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutAttributions.
   ///
   /// In en, this message translates to:
-  /// **'Includes MeshCore documentation (MIT), GeoNames cities (CC-BY 4.0), Natural Earth (public domain), OpenStreetMap map data (ODbL), and the Saira & JetBrains Mono fonts (OFL).'**
+  /// **'Includes MeshCore documentation (MIT), OpenStreetMap map data (ODbL), and the Saira & JetBrains Mono fonts (OFL).'**
   String get aboutAttributions;
 
   /// No description provided for @personalizationHeading.
@@ -1748,12 +1748,6 @@ abstract class AppLocalizations {
   /// **'This view needs your own position. Waiting for a GPS fix (phone or device).'**
   String get gridNeedsFix;
 
-  /// No description provided for @gridViewFabric.
-  ///
-  /// In en, this message translates to:
-  /// **'Coverage'**
-  String get gridViewFabric;
-
   /// No description provided for @gridViewElevation.
   ///
   /// In en, this message translates to:
@@ -1868,36 +1862,6 @@ abstract class AppLocalizations {
   /// **'Mt Fuji'**
   String get elevationRefMtFuji;
 
-  /// No description provided for @fabricCoverageCount.
-  ///
-  /// In en, this message translates to:
-  /// **'MESH SURVEY · {n} CELLS'**
-  String fabricCoverageCount(int n);
-
-  /// No description provided for @fabricResetTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset coverage'**
-  String get fabricResetTooltip;
-
-  /// No description provided for @fabricResetTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset mesh-coverage survey?'**
-  String get fabricResetTitle;
-
-  /// No description provided for @fabricResetBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Drops every recorded cell. New observations will start filling the map again as you move and the mesh reports nearby nodes.'**
-  String get fabricResetBody;
-
-  /// No description provided for @fabricResetApply.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset'**
-  String get fabricResetApply;
-
   /// No description provided for @streetMapRecenter.
   ///
   /// In en, this message translates to:
@@ -1910,29 +1874,17 @@ abstract class AppLocalizations {
   /// **'This pack covers zoom {min} to {max}. Coarser tiles stand in outside that range.'**
   String mapPackZoomOutside(int min, int max);
 
-  /// No description provided for @mapHideTiles.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide map tiles'**
-  String get mapHideTiles;
-
-  /// No description provided for @mapShowTiles.
-  ///
-  /// In en, this message translates to:
-  /// **'Show map tiles'**
-  String get mapShowTiles;
-
   /// No description provided for @deviceRegionLoadedOffline.
   ///
   /// In en, this message translates to:
   /// **'{label} loaded — Apply when a device is connected.'**
   String deviceRegionLoadedOffline(String label);
 
-  /// No description provided for @globePaused.
+  /// No description provided for @mapFrozenBadge.
   ///
   /// In en, this message translates to:
   /// **'PAUSED'**
-  String get globePaused;
+  String get mapFrozenBadge;
 
   /// No description provided for @voiceOfflineBadge.
   ///
@@ -3623,7 +3575,7 @@ abstract class AppLocalizations {
   /// No description provided for @snsCellsStatus.
   ///
   /// In en, this message translates to:
-  /// **'{active} cells · {hot} hot'**
+  /// **'{active, plural, =1{1 cell} other{{active} cells}} · {hot, plural, =1{1 hot} other{{hot} hot}}'**
   String snsCellsStatus(int active, int hot);
 
   /// No description provided for @snsFrameMetro.
@@ -3781,48 +3733,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap a node for details, or Recenter to reset the view.'**
   String get meshTreeLegendInteract;
-
-  /// No description provided for @fabricLegendTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'MESH SURVEY'**
-  String get fabricLegendTitle;
-
-  /// No description provided for @fabricLegendDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'A persistent record of where the mesh has been observed. Each rectangle is a small geographic cell (~220 m × 220 m) the device logged on contact with this location.'**
-  String get fabricLegendDesc;
-
-  /// No description provided for @fabricLegendCell.
-  ///
-  /// In en, this message translates to:
-  /// **'Filled cell — the mesh reached here at some point.'**
-  String get fabricLegendCell;
-
-  /// No description provided for @fabricLegendRecency.
-  ///
-  /// In en, this message translates to:
-  /// **'Brighter is more recent: under an hour, under a day, under a week, older.'**
-  String get fabricLegendRecency;
-
-  /// No description provided for @fabricLegendMarker.
-  ///
-  /// In en, this message translates to:
-  /// **'Filled pins are the nodes in range now. Tap one for details.'**
-  String get fabricLegendMarker;
-
-  /// No description provided for @fabricLegendSelf.
-  ///
-  /// In en, this message translates to:
-  /// **'The primary-coloured pin is you.'**
-  String get fabricLegendSelf;
-
-  /// No description provided for @fabricLegendReset.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset the survey from the overflow menu when you move to a new area.'**
-  String get fabricLegendReset;
 
   /// No description provided for @nodeDetailHopsKv.
   ///
@@ -9346,24 +9256,6 @@ abstract class AppLocalizations {
   /// **'Arrow · route out'**
   String get treeArrowShort;
 
-  /// No description provided for @fabricCellShort.
-  ///
-  /// In en, this message translates to:
-  /// **'Cell · mesh heard here'**
-  String get fabricCellShort;
-
-  /// No description provided for @fabricRecencyShort.
-  ///
-  /// In en, this message translates to:
-  /// **'Brighter · more recent'**
-  String get fabricRecencyShort;
-
-  /// No description provided for @fabricMarkerShort.
-  ///
-  /// In en, this message translates to:
-  /// **'Pin · peer now'**
-  String get fabricMarkerShort;
-
   /// No description provided for @snsHotShort.
   ///
   /// In en, this message translates to:
@@ -9429,12 +9321,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'How far each node is, and how long ago it was heard.'**
   String get gridPurposeRadial;
-
-  /// No description provided for @gridPurposeCoverage.
-  ///
-  /// In en, this message translates to:
-  /// **'Where the mesh has answered, cell by cell.'**
-  String get gridPurposeCoverage;
 
   /// No description provided for @gridPurposeWeather.
   ///
@@ -9807,24 +9693,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dots line up side to side, not by distance.'**
   String get elevationNotADistance;
-
-  /// No description provided for @fabricNewestCell.
-  ///
-  /// In en, this message translates to:
-  /// **'newest cell {ago}'**
-  String fabricNewestCell(Object ago);
-
-  /// No description provided for @fabricNothingYet.
-  ///
-  /// In en, this message translates to:
-  /// **'nothing recorded yet — cells fill as you hear the mesh'**
-  String get fabricNothingYet;
-
-  /// No description provided for @fabricAgoDays.
-  ///
-  /// In en, this message translates to:
-  /// **'{d}d ago'**
-  String fabricAgoDays(Object d);
 
   /// No description provided for @meshbookEmptyDetail.
   ///
@@ -10665,6 +10533,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No usable link, so nothing was sent.'**
   String get diagnosticsAlertUnavailable;
+
+  /// No description provided for @voiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice note'**
+  String get voiceTitle;
+
+  /// No description provided for @voiceLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'20 seconds, then it stops by itself.'**
+  String get voiceLimit;
+
+  /// No description provided for @voiceRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Record'**
+  String get voiceRecord;
+
+  /// No description provided for @voiceStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get voiceStop;
+
+  /// No description provided for @voiceDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get voiceDiscard;
+
+  /// No description provided for @voiceStoppedAtLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped at 20 seconds.'**
+  String get voiceStoppedAtLimit;
+
+  /// No description provided for @voiceNoMicrophone.
+  ///
+  /// In en, this message translates to:
+  /// **'The microphone is not available, so nothing can be recorded.'**
+  String get voiceNoMicrophone;
+
+  /// No description provided for @voiceNoCodec.
+  ///
+  /// In en, this message translates to:
+  /// **'This build has no speech codec.'**
+  String get voiceNoCodec;
+
+  /// No description provided for @voiceCost.
+  ///
+  /// In en, this message translates to:
+  /// **'{datagrams} packets, about {seconds} s of airtime at {mode}.'**
+  String voiceCost(int datagrams, int seconds, String mode);
+
+  /// No description provided for @voiceRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording {seconds} s, {bytes} B, about {datagrams} packets.'**
+  String voiceRecording(int seconds, int bytes, int datagrams);
+
+  /// No description provided for @voiceNoteSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send voice'**
+  String get voiceNoteSend;
+
+  /// No description provided for @voiceNotePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get voiceNotePreview;
+
+  /// No description provided for @voiceNotePlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing'**
+  String get voiceNotePlaying;
+
+  /// No description provided for @voiceModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice mode'**
+  String get voiceModeTitle;
+
+  /// No description provided for @voiceModeNarrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Narrow'**
+  String get voiceModeNarrow;
+
+  /// No description provided for @voiceModeStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get voiceModeStandard;
+
+  /// No description provided for @voiceNotesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice notes'**
+  String get voiceNotesTitle;
+
+  /// No description provided for @voiceNotesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No voice notes yet. Record one, then send it.'**
+  String get voiceNotesEmpty;
+
+  /// No description provided for @voiceNotesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice notes ({count})'**
+  String voiceNotesCount(int count);
+
+  /// No description provided for @voiceNoteDecodeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This voice note cannot be decoded.'**
+  String get voiceNoteDecodeFailed;
+
+  /// No description provided for @voiceNoteTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Too short to decode.'**
+  String get voiceNoteTooShort;
+
+  /// No description provided for @mediaStalledTableFull.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio\'s packet table stayed full, so the send stopped. Nothing further was put on air.'**
+  String get mediaStalledTableFull;
+
+  /// No description provided for @mediaStalledAirtime.
+  ///
+  /// In en, this message translates to:
+  /// **'This hour\'s airtime budget refused the send, so it stopped. It can be tried again after the window rolls over.'**
+  String get mediaStalledAirtime;
+
+  /// No description provided for @voiceNotesSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept on this phone until the app closes. A note is not saved to history.'**
+  String get voiceNotesSession;
+
+  /// No description provided for @gridRangeAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get gridRangeAuto;
+
+  /// No description provided for @mapCoverageShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Coverage shading'**
+  String get mapCoverageShow;
+
+  /// No description provided for @mapCoverageHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide coverage shading'**
+  String get mapCoverageHide;
+
+  /// No description provided for @heatEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No chatter overheard here in the last hour.'**
+  String get heatEmpty;
+
+  /// No description provided for @elevationEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody has reported an altitude yet. Ask a peer that carries a sensor, or wait for one to advertise.'**
+  String get elevationEmpty;
+
+  /// No description provided for @mapDensityShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Node density per cell'**
+  String get mapDensityShow;
+
+  /// No description provided for @mapDensityHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide node density'**
+  String get mapDensityHide;
+
+  /// No description provided for @mapDensityCellTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 node in this square} other{{count} nodes in this square}}'**
+  String mapDensityCellTitle(int count);
+
+  /// No description provided for @mapDensityCellArea.
+  ///
+  /// In en, this message translates to:
+  /// **'Each square is 250 m across, so every cell covers the same area.'**
+  String get mapDensityCellArea;
+
+  /// No description provided for @mapDensityCellOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this node'**
+  String get mapDensityCellOpen;
+
+  /// No description provided for @bootFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Meshmore SNS could not start.'**
+  String get bootFailedTitle;
+
+  /// No description provided for @bootTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get bootTryAgain;
+
+  /// No description provided for @notifGroupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 message} other{{count} messages}} · {body}'**
+  String notifGroupBody(int count, String body);
 }
 
 class _AppLocalizationsDelegate
