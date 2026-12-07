@@ -91,6 +91,54 @@ void main() {
     });
   }
 
+  // The hop strip is a readout plus a control, and the readout now carries a
+  // count: "≤3 hops · 12 routed". It used to sit in a fixed 96 dp box, which
+  // clipped that to nothing useful, so the label now takes a share of the strip
+  // and the slider keeps the rest. A readout may never eat the control.
+  for (final (double width, double scale) in <(double, double)>[
+    (320, 2.0),
+    (320, 1.3),
+    (411, 2.0),
+  ]) {
+    testWidgets('the hop strip keeps a draggable slider at ${width}dp ${scale}x',
+        (WidgetTester t) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      await t.binding.setSurfaceSize(Size(width, 720));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final FakeMeshcoreTransport fake = FakeMeshcoreTransport(connected: true);
+      final MeshcoreController mc = MeshcoreController(
+        transportFactory: () async => fake,
+        connection:
+            MeshcoreConnection(handshakeTimeout: const Duration(seconds: 5)),
+      );
+      await t.pumpWidget(host(const MeshTreeView(), mc, scale));
+      await mc.connect();
+      fake.emit(selfInfoFrame());
+      fake.emit(advertFrame(name: 'A', firstPubByte: 0x81));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 200));
+
+      final Rect slider = t.getRect(find.byType(Slider));
+      expect(slider.width, greaterThanOrEqualTo(120),
+          reason: 'the label squeezed the slider to ${slider.width} dp at '
+              '${width}dp / ${scale}x');
+      // And the label is actually on screen rather than clipped away.
+      final Iterable<Text> labels = t
+          .widgetList<Text>(find.byType(Text))
+          .where((Text w) => (w.data ?? '').contains('hops') ||
+              (w.data ?? '') == 'Flood / All' ||
+              (w.data ?? '') == 'Direct');
+      expect(labels, isNotEmpty, reason: 'the strip names its stop');
+      for (final Text w in labels) {
+        final Rect r = t.getRect(find.text(w.data!).first);
+        expect(r.width, greaterThan(0));
+      }
+      mc.dispose();
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 2));
+    });
+  }
+
   testWidgets('the mesh tree keeps Recenter clear of the hop slider',
       (WidgetTester t) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -109,18 +157,32 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 200));
 
-    final Finder recenter = find.byTooltip('Recenter');
     final Finder slider = find.byType(Slider);
     expect(slider, findsOneWidget, reason: 'the hop slider is on the strip');
+
+    // Recenter only exists once the view has been taken off auto-fit, so pan
+    // first — that is also the state in which it used to be painted under the
+    // slider.
+    // The tree runs a force-simulation ticker, so `pumpAndSettle` never
+    // settles here: pump fixed frames instead.
+    final Offset centre = t.getCenter(find.byType(InteractiveViewer));
+    await t.dragFrom(centre, const Offset(-80, -60));
+    for (int i = 0; i < 8; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+
+    final Finder recenter = find.text('Recenter');
     if (recenter.evaluate().isNotEmpty) {
+      // Every grid view's reset lives in the top-right corner: the heat map had
+      // it there and the tree did not, which is how the two came to differ. It
+      // used to sit above the hop strip, after both were found sharing
+      // `bottom: 12`.
       final Rect r = t.getRect(recenter);
-      final Rect s = t.getRect(slider);
-      final bool overlaps = r.left < s.right &&
-          r.right > s.left &&
-          r.top < s.bottom &&
-          r.bottom > s.top;
-      expect(overlaps, isFalse,
-          reason: 'Recenter is painted under the slider, so it cannot be tapped');
+      final Rect strip = t.getRect(slider);
+      expect(r.bottom, lessThan(strip.top),
+          reason: 'Recenter must never touch the hop strip');
+      expect(r.center.dx, greaterThan(180),
+          reason: 'and it lives on the right-hand side, with the others');
     }
     mc.dispose();
     await t.pumpWidget(const SizedBox());

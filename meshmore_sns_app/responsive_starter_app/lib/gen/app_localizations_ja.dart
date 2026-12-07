@@ -204,7 +204,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dashboardLocationConfigure => '設定';
 
   @override
-  String get statusLinked => '接続中';
+  String get statusLinked => '接続済み';
 
   @override
   String get statusSyncing => '同期中…';
@@ -225,7 +225,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get statusConnecting => '接続中…';
 
   @override
-  String get linkChipLinked => '接続';
+  String get linkChipLinked => '接続済み';
 
   @override
   String get linkChipSync => '同期';
@@ -248,10 +248,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get actionConnect => '接続';
+  String get actionConnect => '接続する';
 
   @override
-  String get actionRetry => '再送';
+  String get actionRetry => '再試行';
+
+  @override
+  String get actionRetrySend => '再送';
 
   @override
   String get dashboardDevice => 'デバイス';
@@ -263,7 +266,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get deviceMgrNoPair => 'デバイス未ペアリング';
 
   @override
-  String get deviceMgrStateConnected => '接続中';
+  String get deviceMgrStateConnected => '接続済み';
 
   @override
   String get deviceMgrStateConnecting => '接続中…';
@@ -2053,6 +2056,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get meshTreeEmpty => 'コンタクト同期を待機中 — ツリーは各コンタクトの outPath から構築されます。';
 
   @override
+  String meshTreeFilteredEmpty(int n, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$n ホップ以内に経路が分かっている相手はいません。経路不明の相手が $count 台います。「Flood / All」で表示されます。',
+      one: '$n ホップ以内に経路が分かっている相手はいません。経路不明の相手が 1 台います。「Flood / All」で表示されます。',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get meshTreeHopsDirect => '直接';
 
   @override
@@ -2062,6 +2077,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String meshTreeHopsN(int n) {
     return '≤$n ホップ';
   }
+
+  @override
+  String meshTreeHopsRouted(int count) {
+    return '経路あり $count 件';
+  }
+
+  @override
+  String get meshTreeHopsNoRoutes => '経路なし';
 
   @override
   String get meshTreeRecenter => '中央に戻す';
@@ -2657,7 +2680,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get radioHealthReading => '取得中…';
 
   @override
-  String get radioHealthUnread => '「読む」を押してください';
+  String get radioHealthUnread => 'まだ読み取っていません。';
 
   @override
   String radioHealthNoise(String dbm) {
@@ -2985,7 +3008,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get toolsStop => '停止';
 
   @override
-  String get toolsCopyReport => 'レポートをコピー';
+  String get toolsCopyReport => '結果をコピー';
 
   @override
   String get toolsCopied => 'クリップボードにコピーしました';
@@ -3693,10 +3716,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get selfTestCopy => 'レポートをコピー';
+  String get selfTestCopy => '結果をコピー';
 
   @override
-  String get selfTestCopied => 'レポートをコピーしました';
+  String get selfTestCopied => '結果をコピーしました';
 
   @override
   String get selfCheckReach => '地図サーバーに接続';
@@ -3870,9 +3893,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get diagnosticsScanConnect => 'スキャンして接続';
-
-  @override
   String get diagnosticsForgetShort => '解除';
 
   @override
@@ -3964,19 +3984,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diagnosticsSoakEmpty => 'スコープが未設定です';
 
   @override
-  String get diagnosticsCopySoak => 'ソークレポートをコピー';
+  String get diagnosticsCopySoak => 'ソーク結果をコピー';
 
   @override
-  String get diagnosticsSoakCopied => 'ソークレポートをコピーしました';
+  String get diagnosticsSoakCopied => 'ソーク結果をコピーしました';
 
   @override
   String get nodesClearSearch => '検索をクリア';
 
   @override
   String get networksTitle => 'ネットワーク';
-
-  @override
-  String get networksTileSubtitle => '複数の無線機で共有する無線設定';
 
   @override
   String get networksEmpty => 'ネットワークはまだありません。ネットワークとは、無線機同士で合わせる無線設定のことです。';
@@ -4104,7 +4121,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get placeCreateTitle => '場所を立てる';
 
   @override
-  String get placeCreateAction => '報告';
+  String get placeCreateAction => 'タグ付け';
 
   @override
   String get placeLabelField => 'ここは何ですか?';
@@ -4131,7 +4148,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get placePrecision1000 => '約1 km';
 
   @override
-  String get placeSent => '報告しました。期限が来ると自動で消えます。';
+  String get placeSent => 'タグ付けしました。期限が来ると自動で消えます。';
 
   @override
   String placeBudgetRefused(int n, String time) {
@@ -4139,7 +4156,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get placeNoIdentity => '先に無線機に接続してください。場所はあなたとして報告されます。';
+  String get placeNoIdentity => '先に無線機に接続してください。場所はあなたの名前でタグ付けされます。';
 
   @override
   String get placeLabelEmpty => '場所には短い言葉が必要です。';
@@ -4160,7 +4177,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String placeReportedBy(String name, String time) {
-    return '$name が $time に報告';
+    return '$name が $time にタグ付け';
   }
 
   @override
@@ -4223,7 +4240,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get placeHistoryTitle => '場所';
 
   @override
-  String get placeHistoryEmpty => 'まだ場所はありません。地図を長押しして報告できます。';
+  String get placeHistoryEmpty => 'まだ場所はありません。地図を長押しするとタグ付けできます。';
 
   @override
   String get placeStateLive => '有効';
@@ -4232,7 +4249,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get placeStateExpired => '期限切れ';
 
   @override
-  String get placeSearchHint => 'ラベルまたは報告者で検索';
+  String get placeSearchHint => 'ラベルまたはタグ付けした人で検索';
 
   @override
   String get placeWithinAny => '残り時間の指定なし';
@@ -4481,7 +4498,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get degradedNoLocation =>
-      '位置情報が無効のため、距離・方位・プレイス報告の基準がありません。それ以外は動作します。';
+      '位置情報が無効のため、距離・方位・場所のタグの基準がありません。それ以外は動作します。';
 
   @override
   String get degradedMapOffline =>
@@ -4776,7 +4793,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mediaPhotoSemantics => 'メッシュで受信した写真';
 
   @override
-  String get placePhotoNotFetched => '写真は未取得です。報告自体は完全で、写真は任意であり届かないこともあります。';
+  String get placePhotoNotFetched => '写真は未取得です。項目自体は完全で、写真は任意であり届かないこともあります。';
 
   @override
   String get placePhotoMayNotArrive => '写真は届かないことがあります。テキストは届きます。';
@@ -5103,10 +5120,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get blockedKeysUnblockedUnnamed => 'ブロックを解除しました。メッセージが再び表示されます。';
 
   @override
-  String get reportAction => '報告…';
+  String get reportAction => '書き出し…';
 
   @override
-  String get reportSheetTitle => 'このメッセージを報告';
+  String get reportSheetTitle => 'このメッセージを書き出す';
 
   @override
   String get reportObservationLabel => '何を見ましたか？（任意）';
@@ -5117,17 +5134,17 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String reportBundleWritten(String path) {
-    return 'レポートを $path に保存しました';
+    return '$path に保存しました';
   }
 
   @override
-  String get reportShareBundle => 'レポートを共有';
+  String get reportShareBundle => 'ファイルを共有';
 
   @override
-  String get reportCopyBundle => 'レポートをコピー';
+  String get reportCopyBundle => 'ファイルをコピー';
 
   @override
-  String get reportCopied => 'レポートをコピーしました。';
+  String get reportCopied => 'コピーしました。';
 
   @override
   String get blockedKeysNotPersisted =>
@@ -5138,7 +5155,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '保存された一覧を読み取れなかったため、現在は何もブロックしていません。壊れたファイルのコピーは保存され、新しいブロックは通常どおり保存されます。';
 
   @override
-  String get reportActionSub => '送信先を選べるよう、端末にファイルを作成します。自動送信はしません。';
+  String get reportActionSub => '送信先を選べるよう、端末にファイルを作成します。アプリの外には出ません。';
 
   @override
   String sosDestinationContactsLimit(int count) {
@@ -5198,7 +5215,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get mapReportPlace => '場所を報告';
+  String get mapReportPlace => '場所をタグ付け';
 
   @override
   String get settingsAppGroupRadio => '無線';
@@ -5499,13 +5516,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get placeSuggestReport => '場所を報告';
+  String get placeSuggestReport => '場所をタグ付け';
 
   @override
   String get placeSuggestDismiss => '閉じる';
 
   @override
-  String get placeSuggestNeedsLocation => '場所を報告するには位置情報をオンにしてください。';
+  String get placeSuggestNeedsLocation => '場所をタグ付けするには位置情報をオンにしてください。';
 
   @override
   String get mapCompassLegend => '矢印はこの端末の方位磁針です。';
@@ -6181,6 +6198,17 @@ class AppLocalizationsJa extends AppLocalizations {
       other: '$count 件',
     );
     return '$_temp0 · $body';
+  }
+
+  @override
+  String notifUnreadDigest(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '未読メッセージ $count 件',
+      one: '未読メッセージ 1 件',
+    );
+    return '$_temp0';
   }
 
   @override

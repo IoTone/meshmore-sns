@@ -9,6 +9,7 @@ import '../../gen/app_localizations.dart';
 import '../../meshcore/discovered_node.dart';
 import '../../meshcore/meshcore_controller.dart';
 import '../../meshcore/own_location.dart';
+import '../../maps/compass.dart';
 import '../../theme/mm_skin.dart';
 import '../../theme/theme_controller.dart';
 import '../../theme/viz_palette.dart';
@@ -43,8 +44,18 @@ class _HyperlocalDashboardState extends State<HyperlocalDashboard>
     duration: const Duration(seconds: 4),
   );
 
+  /// Which way the phone points, so the dial's top is the phone's own facing.
+  final CompassHeading _compass = CompassHeading();
+
+  @override
+  void initState() {
+    super.initState();
+    _compass.start();
+  }
+
   @override
   void dispose() {
+    _compass.dispose();
     _sweep.dispose();
     super.dispose();
   }
@@ -135,7 +146,10 @@ class _HyperlocalDashboardState extends State<HyperlocalDashboard>
                                     fg: skin.color.fg,
                                     fgMuted: skin.color.fgMuted,
                                     monoFamily: skin.type.monoFamily,
+                                    type: skin.type,
                                     northLabel: 'N',
+                                    headingDegrees: _compass.heading,
+                                    northMarker: VizPalette.north,
                                   ),
                                 ),
                               ),
@@ -176,8 +190,20 @@ class _HyperlocalDashboardState extends State<HyperlocalDashboard>
     }
     _PositionedBlip? best;
     double bestD = 28; // max tap slop, logical px
+    // The blips are drawn on the turned dial, so a tap has to be measured
+    // against where the peer *appears*. Comparing against the laid-out
+    // position meant a turn moved every dot away from its own hit area.
+    final double? h = _compass.heading;
+    final double turn = -(h ?? 0) * math.pi / 180;
     for (final _PositionedBlip b in blips) {
-      final double d = (p - b.offset).distance;
+      Offset at = b.offset;
+      if (h != null) {
+        final Offset d = b.offset - center;
+        at = center +
+            Offset(d.dx * math.cos(turn) - d.dy * math.sin(turn),
+                d.dx * math.sin(turn) + d.dy * math.cos(turn));
+      }
+      final double d = (p - at).distance;
       if (d < bestD) {
         bestD = d;
         best = b;
@@ -244,7 +270,10 @@ class _HyperlocalDashboardState extends State<HyperlocalDashboard>
       final double angle =
           bearing[n.pubKeyHex] ?? (_hashUnit(n.pubKeyHex, 7) * 2 * math.pi);
       final double r = frac * maxR;
-      // angle: 0 = North (up), clockwise.
+      // angle: 0 = North (up), clockwise. The turn towards the phone's own
+      // facing happens in the painter, not here: this layout is memoised and
+      // recomputing it per frame cost more than the whole dial.
+      // 
       final Offset pos = Offset(
         center.dx + r * math.sin(angle),
         center.dy - r * math.cos(angle),
@@ -292,8 +321,12 @@ class _PositionedBlip {
 
 /// A name callout being laid out: [y] is mutated by the declutter pass.
 class _LabelSlot {
-  _LabelSlot({required this.blip, required this.y, required this.tp});
+  _LabelSlot({required this.blip, required this.at, required this.y, required this.tp});
   final _PositionedBlip blip;
+
+  /// Where the blip appears on the turned dial, which is where its leader
+  /// line must start.
+  final Offset at;
   double y;
   final TextPainter tp;
 }
@@ -311,7 +344,10 @@ class _RadarPainter extends CustomPainter {
     required this.fg,
     required this.fgMuted,
     required this.monoFamily,
+    required this.type,
     required this.northLabel,
+    required this.headingDegrees,
+    required this.northMarker,
   });
 
   final Offset center;
@@ -327,7 +363,34 @@ class _RadarPainter extends CustomPainter {
   final Color fg;
   final Color fgMuted;
   final String monoFamily;
+
+  /// The skin's type roles. A painter has no [BuildContext], so the sizes come
+  /// in rather than being reached for: the callouts used a literal 11.5 and the
+  /// north letter a literal 10, which meant the radar's own text ignored both
+  /// the in-app font size and the system one while everything around it grew.
+  final MmType type;
   final String northLabel;
+
+  /// Which way the phone points, or null when nothing knows. The dial turns so
+  /// its top is the phone's own facing and the red marker says where north is;
+  /// with no heading it stays north-up, which is the only claim it can make.
+  final double? headingDegrees;
+
+  /// The red the north marker is drawn in: the skin's own alert colour, so the
+  /// marker is red on every skin without a literal.
+  final Color northMarker;
+
+  /// A point in dial space: the blips are laid out by true bearing, and the
+  /// dial's top is the phone's own facing.
+  Offset _turn(Offset o) {
+    final double? h = headingDegrees;
+    if (h == null) return o;
+    final double t = -h * math.pi / 180;
+    final Offset d = o - center;
+    return center +
+        Offset(d.dx * math.cos(t) - d.dy * math.sin(t),
+            d.dx * math.sin(t) + d.dy * math.cos(t));
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -374,18 +437,32 @@ class _RadarPainter extends CustomPainter {
           lead);
     }
 
-    // North marker.
-    _label(canvas, northLabel, Offset(center.dx, center.dy - maxR - 12),
-        fgMuted, 10, center: true);
+    // North, as a red marker that moves with the dial. A letter fixed at the
+    // top would keep saying north after the dial turned.
+    final double northAt = CompassHeading.northMarkerDegrees(headingDegrees);
+    paintNorthMarker(canvas, center, maxR - 2,
+        markerDegrees: northAt, color: northMarker);
+    final double na = northAt * math.pi / 180;
+    _label(
+        canvas,
+        northLabel,
+        Offset(
+          center.dx + (maxR + 4) * math.sin(na),
+          center.dy - (maxR + 4) * math.cos(na),
+        ),
+        northMarker,
+        radarLabelSizes(type).north,
+        center: true);
 
     // Blips (dots only — in-range names are drawn as decluttered
     // callouts in the gutter outside the rings, below).
     for (final _PositionedBlip b in blips) {
+      final Offset at = _turn(b.offset);
       if (b.inRange) {
-        canvas.drawCircle(b.offset, 9,
+        canvas.drawCircle(at, 9,
             Paint()..color = b.color.withValues(alpha: 0.18));
       }
-      canvas.drawCircle(b.offset, b.inRange ? 4.5 : 3.5,
+      canvas.drawCircle(at, b.inRange ? 4.5 : 3.5,
           Paint()..color = b.color);
     }
 
@@ -406,8 +483,8 @@ class _RadarPainter extends CustomPainter {
   /// lines back to their blips. Split into left/right columns and pushed
   /// vertically apart so they never overlap each other or the radar.
   void _drawCallouts(Canvas canvas, Size size) {
-    const double fontSize = 11.5;
-    const double minGap = 15;
+    final double fontSize = radarLabelSizes(type).callout;
+    final double minGap = 15;
     final double top = 10, bottom = size.height - 10;
     final double gutter = (size.width / 2 - maxR - 8).clamp(34, 96);
 
@@ -415,13 +492,21 @@ class _RadarPainter extends CustomPainter {
     final List<_LabelSlot> right = <_LabelSlot>[];
     for (final _PositionedBlip b in blips) {
       if (!b.inRange) continue;
+      // Measured, not estimated: `layout(maxWidth:)` with a single line and an
+      // ellipsis puts the cut exactly where the gutter ends, at whatever size
+      // the skin is currently drawing. The old `_fit` guessed from an average
+      // character width, which is wrong for every glyph that is not average and
+      // wrong by the whole scale factor once the text grew.
       final TextPainter tp = _textPainter(
-          _fit(b.node.name.isEmpty ? b.node.shortId : b.node.name,
-              gutter, fontSize),
-          fontSize);
-      final bool isRight = b.offset.dx >= center.dx;
-      (isRight ? right : left)
-          .add(_LabelSlot(blip: b, y: b.offset.dy, tp: tp));
+        b.node.name.isEmpty ? b.node.shortId : b.node.name,
+        fontSize,
+        maxWidth: gutter,
+      );
+      // The column is decided by where the blip *appears*, not where it sits
+      // in the unrotated layout, or a label would cross the dial after a turn.
+      final Offset at = _turn(b.offset);
+      final bool isRight = at.dx >= center.dx;
+      (isRight ? right : left).add(_LabelSlot(blip: b, at: at, y: at.dy, tp: tp));
     }
     _declutter(left, top, bottom, minGap);
     _declutter(right, top, bottom, minGap);
@@ -431,12 +516,12 @@ class _RadarPainter extends CustomPainter {
       ..color = fgMuted.withValues(alpha: 0.5);
     for (final _LabelSlot s in right) {
       final double lx = center.dx + maxR + 6;
-      canvas.drawLine(s.blip.offset, Offset(lx, s.y), leader);
+      canvas.drawLine(s.at, Offset(lx, s.y), leader);
       s.tp.paint(canvas, Offset(lx + 3, s.y - s.tp.height / 2));
     }
     for (final _LabelSlot s in left) {
       final double lx = center.dx - maxR - 6;
-      canvas.drawLine(s.blip.offset, Offset(lx, s.y), leader);
+      canvas.drawLine(s.at, Offset(lx, s.y), leader);
       s.tp.paint(canvas, Offset(lx - 3 - s.tp.width, s.y - s.tp.height / 2));
     }
   }
@@ -465,26 +550,19 @@ class _RadarPainter extends CustomPainter {
     }
   }
 
-  /// Truncate [name] (with an ellipsis) to roughly fit [maxWidth] at the
-  /// mono face — cheap char-width estimate, no per-frame measuring loop.
-  String _fit(String name, double maxWidth, double fontSize) {
-    final int maxChars = (maxWidth / (fontSize * 0.62)).floor();
-    if (maxChars <= 1) return '…';
-    if (name.length <= maxChars) return name;
-    return '${name.substring(0, maxChars - 1)}…';
-  }
-
-  TextPainter _textPainter(String text, double size) => TextPainter(
-        text: TextSpan(
-          text: text,
-          style: TextStyle(
-              color: fg,
-              fontSize: size,
-              fontFamily: monoFamily,
-              fontWeight: FontWeight.w500),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
+  /// One line, ellipsised at [maxWidth] by the real text engine.
+  ///
+  /// The layout is bounded rather than estimated, so the cut lands on the
+  /// gutter's edge at the size the skin is drawing right now — the case the
+  /// character-count estimate got wrong as soon as the text scale changed.
+  TextPainter _textPainter(String text, double size, {double? maxWidth}) =>
+      radarCalloutPainter(
+        text: text,
+        size: size,
+        maxWidth: maxWidth,
+        monoFamily: monoFamily,
+        color: fg,
+      );
 
   void _label(Canvas canvas, String text, Offset at, Color color,
       double size,
@@ -671,3 +749,43 @@ class _StatusRail extends StatelessWidget {
     );
   }
 }
+
+/// One callout line, ellipsised at [maxWidth].
+///
+/// A top-level function rather than a method so the two properties that matter
+/// can be asserted without a canvas: the size it draws at is the size it was
+/// given, and a name too long for the gutter is cut by the text engine at the
+/// gutter's edge rather than by a character-count guess. The guess is what the
+/// radar used until 2026-11-11, and it was wrong by the whole scale factor as
+/// soon as the text grew.
+@visibleForTesting
+TextPainter radarCalloutPainter({
+  required String text,
+  required double size,
+  required String monoFamily,
+  required Color color,
+  double? maxWidth,
+}) =>
+    TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+            color: color,
+            fontSize: size,
+            fontFamily: monoFamily,
+            fontWeight: FontWeight.w500),
+      ),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+      ellipsis: '\u2026',
+    )..layout(maxWidth: maxWidth ?? double.infinity);
+
+/// The two sizes the dial draws its own text at, taken from the skin.
+///
+/// A function rather than two fields so the rule is assertable: the radar's
+/// labels come from the same scale as everything else and never from a literal,
+/// which is what they did until 2026-11-11 (11.5 for a name, 10 for the north
+/// letter), leaving the dial as the one surface that ignored the font setting.
+@visibleForTesting
+({double callout, double north}) radarLabelSizes(MmType type) =>
+    (callout: type.sizeSm, north: type.sizeMicro);

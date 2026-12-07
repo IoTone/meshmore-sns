@@ -545,7 +545,7 @@ abstract class AppLocalizations {
   /// No description provided for @actionConnect.
   ///
   /// In en, this message translates to:
-  /// **'CONNECT'**
+  /// **'Connect'**
   String get actionConnect;
 
   /// No description provided for @actionRetry.
@@ -553,6 +553,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry'**
   String get actionRetry;
+
+  /// No description provided for @actionRetrySend.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get actionRetrySend;
 
   /// No description provided for @dashboardDevice.
   ///
@@ -3632,6 +3638,12 @@ abstract class AppLocalizations {
   /// **'Waiting for contact sync — the tree is built from each contact\'s outPath.'**
   String get meshTreeEmpty;
 
+  /// Shown instead of the no-peers notice when a hop limit is what emptied the tree.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{None of your peers has a learned route within {n} hops. 1 is heard without one — Flood / All shows it.} other{None of your peers has a learned route within {n} hops. {count} are heard without one — Flood / All shows them.}}'**
+  String meshTreeFilteredEmpty(int n, int count);
+
   /// No description provided for @meshTreeHopsDirect.
   ///
   /// In en, this message translates to:
@@ -3649,6 +3661,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'≤{n} hops'**
   String meshTreeHopsN(int n);
+
+  /// How many peers the hop limit actually reached, shown after the stop name.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} routed'**
+  String meshTreeHopsRouted(int count);
+
+  /// Shown instead of a count when the radio has learned no routes at all, so a depth limit cannot reach any peer.
+  ///
+  /// In en, this message translates to:
+  /// **'no routes'**
+  String get meshTreeHopsNoRoutes;
 
   /// No description provided for @meshTreeRecenter.
   ///
@@ -4703,7 +4727,7 @@ abstract class AppLocalizations {
   /// No description provided for @radioHealthUnread.
   ///
   /// In en, this message translates to:
-  /// **'Tap Read'**
+  /// **'No reading yet.'**
   String get radioHealthUnread;
 
   /// No description provided for @radioHealthNoise.
@@ -5297,7 +5321,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolsCopyReport.
   ///
   /// In en, this message translates to:
-  /// **'Copy report'**
+  /// **'Copy results'**
   String get toolsCopyReport;
 
   /// No description provided for @toolsCopied.
@@ -6557,13 +6581,13 @@ abstract class AppLocalizations {
   /// No description provided for @selfTestCopy.
   ///
   /// In en, this message translates to:
-  /// **'Copy report'**
+  /// **'Copy results'**
   String get selfTestCopy;
 
   /// No description provided for @selfTestCopied.
   ///
   /// In en, this message translates to:
-  /// **'Report copied'**
+  /// **'Results copied'**
   String get selfTestCopied;
 
   /// No description provided for @selfCheckReach.
@@ -6855,12 +6879,6 @@ abstract class AppLocalizations {
   String diagnosticsFramingLine(
       String truncated, String trailing, Object empty);
 
-  /// No description provided for @diagnosticsScanConnect.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan & connect'**
-  String get diagnosticsScanConnect;
-
   /// No description provided for @diagnosticsForgetShort.
   ///
   /// In en, this message translates to:
@@ -7026,13 +7044,13 @@ abstract class AppLocalizations {
   /// No description provided for @diagnosticsCopySoak.
   ///
   /// In en, this message translates to:
-  /// **'Copy soak report'**
+  /// **'Copy soak results'**
   String get diagnosticsCopySoak;
 
   /// No description provided for @diagnosticsSoakCopied.
   ///
   /// In en, this message translates to:
-  /// **'Soak report copied'**
+  /// **'Soak results copied'**
   String get diagnosticsSoakCopied;
 
   /// No description provided for @nodesClearSearch.
@@ -7046,12 +7064,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Networks'**
   String get networksTitle;
-
-  /// No description provided for @networksTileSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Radio settings shared by a group of radios'**
-  String get networksTileSubtitle;
 
   /// No description provided for @networksEmpty.
   ///
@@ -7267,7 +7279,7 @@ abstract class AppLocalizations {
   /// No description provided for @placeCreateAction.
   ///
   /// In en, this message translates to:
-  /// **'Report'**
+  /// **'Tag'**
   String get placeCreateAction;
 
   /// No description provided for @placeLabelField.
@@ -7321,7 +7333,7 @@ abstract class AppLocalizations {
   /// No description provided for @placeSent.
   ///
   /// In en, this message translates to:
-  /// **'Place reported. It expires on its own.'**
+  /// **'Place tagged. It expires on its own.'**
   String get placeSent;
 
   /// No description provided for @placeBudgetRefused.
@@ -7333,7 +7345,7 @@ abstract class AppLocalizations {
   /// No description provided for @placeNoIdentity.
   ///
   /// In en, this message translates to:
-  /// **'Connect a radio first: a place is reported as you.'**
+  /// **'Connect a radio first: a place is tagged as you.'**
   String get placeNoIdentity;
 
   /// No description provided for @placeLabelEmpty.
@@ -7369,7 +7381,7 @@ abstract class AppLocalizations {
   /// No description provided for @placeReportedBy.
   ///
   /// In en, this message translates to:
-  /// **'Reported by {name}, {time}'**
+  /// **'Tagged by {name}, {time}'**
   String placeReportedBy(String name, String time);
 
   /// No description provided for @placeTimeUnknown.
@@ -7477,7 +7489,7 @@ abstract class AppLocalizations {
   /// No description provided for @placeHistoryEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No places yet. Long-press the map to report one.'**
+  /// **'No places yet. Long-press the map to tag one.'**
   String get placeHistoryEmpty;
 
   /// No description provided for @placeStateLive.
@@ -7495,7 +7507,7 @@ abstract class AppLocalizations {
   /// No description provided for @placeSearchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search label or reporter'**
+  /// **'Search label or who tagged it'**
   String get placeSearchHint;
 
   /// No description provided for @placeWithinAny.
@@ -7891,7 +7903,7 @@ abstract class AppLocalizations {
   /// No description provided for @degradedNoLocation.
   ///
   /// In en, this message translates to:
-  /// **'Location is off, so distances, bearings and place reports have no fix. Everything else works.'**
+  /// **'Location is off, so distances, bearings and place tags have no fix. Everything else works.'**
   String get degradedNoLocation;
 
   /// No description provided for @degradedMapOffline.
@@ -8383,7 +8395,7 @@ abstract class AppLocalizations {
   /// No description provided for @placePhotoNotFetched.
   ///
   /// In en, this message translates to:
-  /// **'Photo not fetched. The report itself is complete; the picture is optional and may never arrive.'**
+  /// **'Photo not fetched. The entry itself is complete; the picture is optional and may never arrive.'**
   String get placePhotoNotFetched;
 
   /// No description provided for @placePhotoMayNotArrive.
@@ -8893,13 +8905,13 @@ abstract class AppLocalizations {
   /// No description provided for @reportAction.
   ///
   /// In en, this message translates to:
-  /// **'Report…'**
+  /// **'Export…'**
   String get reportAction;
 
   /// No description provided for @reportSheetTitle.
   ///
   /// In en, this message translates to:
-  /// **'Report this message'**
+  /// **'Export this message'**
   String get reportSheetTitle;
 
   /// No description provided for @reportObservationLabel.
@@ -8917,25 +8929,25 @@ abstract class AppLocalizations {
   /// No description provided for @reportBundleWritten.
   ///
   /// In en, this message translates to:
-  /// **'Report saved to {path}'**
+  /// **'Saved to {path}'**
   String reportBundleWritten(String path);
 
   /// No description provided for @reportShareBundle.
   ///
   /// In en, this message translates to:
-  /// **'Share the report'**
+  /// **'Share the file'**
   String get reportShareBundle;
 
   /// No description provided for @reportCopyBundle.
   ///
   /// In en, this message translates to:
-  /// **'Copy the report'**
+  /// **'Copy the file'**
   String get reportCopyBundle;
 
   /// No description provided for @reportCopied.
   ///
   /// In en, this message translates to:
-  /// **'Report copied.'**
+  /// **'Copied.'**
   String get reportCopied;
 
   /// No description provided for @blockedKeysNotPersisted.
@@ -8953,7 +8965,7 @@ abstract class AppLocalizations {
   /// No description provided for @reportActionSub.
   ///
   /// In en, this message translates to:
-  /// **'Writes a file on this device for you to send. Nothing is transmitted.'**
+  /// **'Writes a file on this device for you to send. Nothing leaves the app.'**
   String get reportActionSub;
 
   /// No description provided for @sosDestinationContactsLimit.
@@ -9055,7 +9067,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapReportPlace.
   ///
   /// In en, this message translates to:
-  /// **'Report a place'**
+  /// **'Tag a place'**
   String get mapReportPlace;
 
   /// No description provided for @settingsAppGroupRadio.
@@ -9577,7 +9589,7 @@ abstract class AppLocalizations {
   /// No description provided for @placeSuggestReport.
   ///
   /// In en, this message translates to:
-  /// **'Report place'**
+  /// **'Tag place'**
   String get placeSuggestReport;
 
   /// No description provided for @placeSuggestDismiss.
@@ -9589,7 +9601,7 @@ abstract class AppLocalizations {
   /// No description provided for @placeSuggestNeedsLocation.
   ///
   /// In en, this message translates to:
-  /// **'Turn on location to report a place.'**
+  /// **'Turn on location to tag a place.'**
   String get placeSuggestNeedsLocation;
 
   /// No description provided for @mapCompassLegend.
@@ -10737,6 +10749,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 message} other{{count} messages}} · {body}'**
   String notifGroupBody(int count, String body);
+
+  /// The body of the one line standing for a queue of messages the app did not announce one by one.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 unread message} other{{count} unread messages}}'**
+  String notifUnreadDigest(int count);
 
   /// No description provided for @mapDensityCellSize.
   ///

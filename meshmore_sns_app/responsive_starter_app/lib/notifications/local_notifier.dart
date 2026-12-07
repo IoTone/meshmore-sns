@@ -66,6 +66,14 @@ NotifierHealth healthFrom({
   );
 }
 
+/// Whether opening [opened] should also clear the batch line.
+///
+/// Pure, because the call it guards is a platform cancel and the rule is what
+/// can be wrong: a batch standing for `ch:2` must not survive the user opening
+/// `ch:2`, and must not be cleared by opening `ch:5`.
+bool digestClearedBy({required String opened, required String digestPayload}) =>
+    opened.isNotEmpty && opened == digestPayload;
+
 class LocalNotifier implements Notifier {
   LocalNotifier({FlutterLocalNotificationsPlugin? plugin})
       : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
@@ -115,10 +123,19 @@ class LocalNotifier implements Notifier {
   /// The summary's own id, outside the per-message range the controller picks.
   static const int summaryId = 0;
 
+  /// The batch line's own id, so a growing catch-up queue rewrites one entry
+  /// instead of stacking a second, a third and a twelfth.
+  static const int digestId = 1;
+
   /// Payloads posted, oldest first, bounded: the summary routes to the newest
   /// and the count only has to be plausible.
   final List<String> _recentPayloads = <String>[];
   static const int _recentMax = 20;
+
+  /// The thread the batch line routes to, so opening that thread clears it the
+  /// same way it clears the messages' own entries. Empty when no batch line is
+  /// showing.
+  String _digestPayload = '';
 
   /// Notification ids still on screen, per tap payload, so a thread that is
   /// opened can clear exactly its own notifications and leave the rest.
@@ -225,6 +242,43 @@ class LocalNotifier implements Notifier {
     );
     _rememberPayload(n.payload);
     await _postSummary(n);
+  }
+
+  /// The batch line: one entry for a queue, replaced in place as it grows.
+  ///
+  /// `onlyAlertOnce` is what makes a burst behave: the first post alerts, and
+  /// every later count inside the same catch-up window rewrites the same id, so
+  /// a dozen queued messages are one sound and one entry reading "12 unread
+  /// messages" rather than twelve of each.
+  ///
+  /// It does not post a group summary of its own. The entry already stands for
+  /// the whole queue, and a summary counted beside it would state the same
+  /// number twice.
+  @override
+  Future<void> showDigest(MessageDigest d) async {
+    final ({String name, String description}) ch = _channels[d.channelId]!;
+    await _plugin.show(
+      id: digestId,
+      title: d.title,
+      body: d.body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          d.channelId,
+          ch.name,
+          channelDescription: ch.description,
+          importance: Importance.high,
+          priority: Priority.high,
+          category: AndroidNotificationCategory.message,
+          onlyAlertOnce: true,
+          autoCancel: true,
+          fullScreenIntent: false,
+          groupKey: _groupKey,
+        ),
+        iOS: const DarwinNotificationDetails(),
+      ),
+      payload: d.payload,
+    );
+    _digestPayload = d.payload;
   }
 
   /// Two bundles ship, so anything but Japanese is English.
@@ -346,6 +400,13 @@ class LocalNotifier implements Notifier {
 
   @override
   Future<void> cancelFor(String payload) async {
+    // A batch line stands for the messages whose thread this is, so opening
+    // that thread clears it. Without this it stayed on the lock screen after
+    // the user had read every message it counted.
+    if (digestClearedBy(opened: payload, digestPayload: _digestPayload)) {
+      _digestPayload = '';
+      await _plugin.cancel(id: digestId);
+    }
     final Set<int>? ids = _live.remove(payload);
     if (ids == null) return;
     for (final int id in ids) {
