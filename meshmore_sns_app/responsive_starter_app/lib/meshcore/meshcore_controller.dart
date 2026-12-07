@@ -15,6 +15,8 @@ import 'city_lookup.dart';
 import 'default_channel_store.dart';
 import 'device_power_specs.dart';
 import 'ble_connector.dart';
+import 'channel_datagram.dart';
+import 'command_ledger.dart';
 import 'chat_message.dart';
 import 'chat_store.dart';
 import 'discovered_node.dart';
@@ -60,16 +62,10 @@ String deviceErrorReason(int? code) => switch (code) {
 /// scans/connects over BLE, but tests inject a fake transport so the
 /// whole controller path is `flutter test`-covered without hardware.
 /// Which reply the firmware gives for a send (verified against
-/// `MyMesh.cpp`): channel text and self-advert → `ok`; DM, status and
-/// telemetry requests, trace → `sent`.
-enum _Expect { ok, sent }
-
-class _PendingSend {
-  const _PendingSend(this.id, this.expect);
-  final String id;
-  final _Expect expect;
-}
-
+/// `MyMesh.cpp`): channel text, raw data, channel datagrams and the
+/// self-advert are answered with a bare OK/ERR; a DM, a status request, a
+/// telemetry request and a trace are answered with `RESP_CODE_SENT`.
+/// [CommandAnswer] carries that distinction into the ledger.
 class MeshcoreController extends ChangeNotifier {
   MeshcoreController({
     Future<MeshcoreTransport> Function()? transportFactory,
@@ -79,10 +75,12 @@ class MeshcoreController extends ChangeNotifier {
     BackgroundKeepalive? backgroundKeepalive,
     LocationService? locationService,
     Duration? deliveryTimeoutOverride,
+    Duration? channelDataTimeout,
     Duration? telemetryPollInterval,
     Duration? selfInfoPollInterval,
     PlaceInferenceEngine? placeInferenceEngine,
   })  : _deliveryTimeoutOverride = deliveryTimeoutOverride,
+        _channelDataTimeoutOverride = channelDataTimeout,
         _selfInfoPollInterval =
             selfInfoPollInterval ?? const Duration(seconds: 60),
         _telemPollIntervalOverride = telemetryPollInterval,
@@ -164,11 +162,20 @@ class MeshcoreController extends ChangeNotifier {
         }
       } else if (s == MeshcoreConnectionState.reconnecting ||
           s == MeshcoreConnectionState.failed) {
+        // The link the commands were sent over is gone, so the radio's
+        // answers cannot be attributed to them any more. Failing them here
+        // would be wrong (a reconnect may still deliver), so they keep
+        // their own watchdogs and the queue is cleared so the *next* OK is
+        // not credited to a command that may never be answered.
+        _ledger.reset();
         _maybeScheduleReconnect();
       }
     });
     _inboundSub = _connection.inbound.listen((MeshcoreInbound f) {
       _lastFrame = f;
+      // A command that has waited past the ledger's timeout cannot hold the
+      // head of the answer order any more.
+      _expireCommands();
       _trackDeviceClock(f);
       _trackBattery(f);
       _trackDeviceInfo(f);
@@ -184,6 +191,7 @@ class MeshcoreController extends ChangeNotifier {
       _maybeDrain(f);
       _ingestNode(f);
       _ingestChat(f);
+      _ingestChannelData(f);
       _trackMessageHeat(f);
       _trackPlaceInference(f);
       _trackDelivery(f);
@@ -480,6 +488,7 @@ class MeshcoreController extends ChangeNotifier {
   MeshcoreConnectionState _state = MeshcoreConnectionState.disconnected;
   MeshcoreInbound? _lastFrame;
   String? _error;
+  BleMtuTooSmall? _mtuRefusal;
   bool _connecting = false;
   bool _manualDisconnect = false;
   bool _gaveUp = false;
@@ -791,6 +800,28 @@ class MeshcoreController extends ChangeNotifier {
   bool get isConnecting => _connecting;
   bool get isReady => _state == MeshcoreConnectionState.ready;
 
+  /// The link's negotiated ATT MTU, when the transport reports one.
+  ///
+  /// A link below [MeshcoreBle.requiredMtu] cannot carry the firmware's
+  /// largest frame in one notification. [BleConnector] refuses such a link on
+  /// Android, so this is normally the value of a link that is good enough —
+  /// shown because it is the number that explains a lost frame when one goes
+  /// missing anyway.
+  int? get mtu => _connection.mtu;
+
+  /// Set when the last connect attempt was refused for a too-small MTU.
+  /// Typed rather than a string so the screen can say it in the user's
+  /// language, with the number the link actually got.
+  BleMtuTooSmall? get mtuRefusal => _mtuRefusal;
+
+  /// Notifications that ended mid-frame (see [MeshcoreConnection
+  /// .truncatedFrames]).
+  int get truncatedFrames => _connection.truncatedFrames;
+
+  /// Frames that decoded with bytes left over (see [MeshcoreConnection
+  /// .trailingBytesFrames]).
+  int get trailingBytesFrames => _connection.trailingBytesFrames;
+
   /// Number of reconnect attempts since the last successful link.
   int get reconnectAttempt => _reconnectAttempt;
 
@@ -832,6 +863,7 @@ class MeshcoreController extends ChangeNotifier {
       _reconnectGen++;
     }
     _error = null;
+    _mtuRefusal = null;
     notifyListeners();
     Object? failure;
     try {
@@ -844,14 +876,20 @@ class MeshcoreController extends ChangeNotifier {
       // delivered asynchronously and would still read `failed`.
     } catch (e) {
       failure = e;
+      // An MTU refusal is not a link fault and not retryable by backoff: the
+      // same radio will negotiate the same MTU. Keep it typed so the screen
+      // can explain it, and do not let the reconnect policy spin on it.
+      _mtuRefusal = e is BleMtuTooSmall ? e : null;
       _error = e.toString();
       _state = MeshcoreConnectionState.failed;
     }
     _connecting = false;
     notifyListeners();
     // Transport acquisition failed (the connection stream never sees
-    // this, so drive the backoff from here).
-    if (failure != null) _maybeScheduleReconnect();
+    // this, so drive the backoff from here). An MTU refusal is the one
+    // failure backoff cannot fix: the same radio negotiates the same value,
+    // so retrying is only five more identical failures.
+    if (failure != null && _mtuRefusal == null) _maybeScheduleReconnect();
   }
 
   /// Send a raw command frame (e.g. from [MeshcoreFrameCodec]).
@@ -863,12 +901,12 @@ class MeshcoreController extends ChangeNotifier {
   /// replies here; the controller keeps processing them as usual.
   Stream<MeshcoreInbound> get inboundFrames => _connection.inbound;
 
-  /// Marker id in [_pending] for a tool request that will be answered
+  /// Marker id in [_ledger] for a tool request that will be answered
   /// by RESP_CODE_SENT. Without it, that SENT would be taken as the
   /// confirmation of whichever chat message is oldest in flight.
   static const String _toolSendMarker = '\u0000tool';
 
-  /// Marker id in [_pending] for a self-advert, which the firmware
+  /// Marker id in [_ledger] for a self-advert, which the firmware
   /// answers with RESP_CODE_OK (`MyMesh.cpp` CMD_SEND_SELF_ADVERT).
   /// Without it that OK would confirm a channel message that is still
   /// waiting for its own OK.
@@ -879,7 +917,7 @@ class MeshcoreController extends ChangeNotifier {
   /// delivery tracking. If the radio answers ERR instead, call
   /// [abandonToolRequest].
   Future<void> sendToolRequest(Uint8List frame) async {
-    _pending.add(const _PendingSend(_toolSendMarker, _Expect.sent));
+    _registerMarker(_toolSendMarker, CommandAnswer.sent);
     try {
       await send(frame);
     } catch (_) {
@@ -892,7 +930,98 @@ class MeshcoreController extends ChangeNotifier {
   /// drop its marker so the next SENT goes to the right message.
   void abandonToolRequest() => _dropPending(_toolSendMarker);
 
-  /// Marker id in [_pending] for a raw-data send (`CMD_SEND_RAW_DATA`),
+  /// Marker id in [_ledger] for a channel datagram (`CMD_SEND_CHANNEL_DATA`),
+  /// which the firmware answers with a bare OK/ERR (`MyMesh.cpp:1158-1189`).
+  static const String _channelDataMarker = '\u0000chdata';
+
+  /// The datagram send currently waiting for its OK/ERR, if any. Sends are
+  /// serialised ([_channelDataTail]) because the answer carries no tag.
+  Completer<MeshcoreInbound>? _channelDataAnswer;
+  Future<void> _channelDataTail = Future<void>.value();
+
+  /// How long a datagram send waits for the radio's answer. Overridable so
+  /// tests do not spend five seconds proving a timeout.
+  final Duration? _channelDataTimeoutOverride;
+
+  static const Duration _channelDataTimeout = Duration(seconds: 5);
+
+  /// Send [blob] on [channelIdx] as a channel datagram (`0x3E`).
+  ///
+  /// The blob is a payload for whatever layer owns [dataType]; this method
+  /// only carries it. Sends are serialised: the radio's answer has no tag,
+  /// so two in flight could not be told apart.
+  Future<ChannelDataSendResult> sendChannelData({
+    required int channelIdx,
+    required int dataType,
+    required List<int> blob,
+    int pathLen = kPathLenFlood,
+    List<int> path = const <int>[],
+  }) {
+    final Future<ChannelDataSendResult> result =
+        _channelDataTail.then((_) => _sendChannelData(
+              channelIdx: channelIdx,
+              dataType: dataType,
+              blob: blob,
+              pathLen: pathLen,
+              path: path,
+            ));
+    _channelDataTail = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  Future<ChannelDataSendResult> _sendChannelData({
+    required int channelIdx,
+    required int dataType,
+    required List<int> blob,
+    required int pathLen,
+    required List<int> path,
+  }) async {
+    if (!isReady) {
+      return const ChannelDataSendResult(ChannelDataSendStatus.notReady);
+    }
+    final Uint8List frame;
+    try {
+      frame = MeshcoreFrameCodec.sendChannelData(
+        channelIdx: channelIdx,
+        dataType: dataType,
+        blob: blob,
+        pathLen: pathLen,
+        path: path,
+      );
+    } on ChannelDataException catch (e) {
+      return ChannelDataSendResult(
+        ChannelDataSendStatus.refusedLocally,
+        refusal: e.refusal,
+      );
+    }
+    final Completer<MeshcoreInbound> answer = Completer<MeshcoreInbound>();
+    _channelDataAnswer = answer;
+    _registerMarker(_channelDataMarker, CommandAnswer.ok);
+    try {
+      await send(frame);
+      final MeshcoreInbound reply = await answer.future
+          .timeout(_channelDataTimeoutOverride ?? _channelDataTimeout);
+      if (reply is OkFrame) {
+        return const ChannelDataSendResult(ChannelDataSendStatus.accepted);
+      }
+      return ChannelDataSendResult(
+        ChannelDataSendStatus.refusedByRadio,
+        errorCode: (reply as ErrorFrame).code,
+      );
+    } on TimeoutException {
+      _dropPending(_channelDataMarker);
+      // The frame was written, so the radio may have transmitted it.
+      return const ChannelDataSendResult(ChannelDataSendStatus.noAnswer);
+    } catch (_) {
+      _dropPending(_channelDataMarker);
+      _emitTaskError('sendChannelData');
+      return const ChannelDataSendResult(ChannelDataSendStatus.notReady);
+    } finally {
+      if (identical(_channelDataAnswer, answer)) _channelDataAnswer = null;
+    }
+  }
+
+  /// Marker id in [_ledger] for a raw-data send (`CMD_SEND_RAW_DATA`),
   /// which the firmware answers with a bare OK or ERR, never SENT
   /// (`MyMesh.cpp` CMD_SEND_RAW_DATA: `writeOKFrame()` / `writeErrFrame()`).
   /// Without it that OK would confirm a channel message still waiting for
@@ -903,7 +1032,7 @@ class MeshcoreController extends ChangeNotifier {
   /// credited to a chat message. The caller reads the answer from
   /// [inboundFrames]; if none arrives, call [abandonRawSend].
   Future<void> sendRawCommand(Uint8List frame) async {
-    _pending.add(const _PendingSend(_rawSendMarker, _Expect.ok));
+    _registerMarker(_rawSendMarker, CommandAnswer.ok);
     try {
       await send(frame);
     } catch (_) {
@@ -1348,14 +1477,44 @@ class MeshcoreController extends ChangeNotifier {
   int get deliveryRevision => _deliveryRevision;
   int _deliveryRevision = 0;
 
-  /// Sends awaiting the device's reply, oldest first. Each entry says
+  /// Commands awaiting the device's reply, oldest first. Each entry says
   /// which reply it expects, because the firmware does not answer every
-  /// send the same way (see [_Expect]).
-  final List<_PendingSend> _pending = <_PendingSend>[];
+  /// command the same way; [CommandLedger] decides which entry a reply
+  /// belongs to and refuses to credit one out of order.
+  final CommandLedger _ledger = CommandLedger(
+    timeout: const Duration(seconds: 20),
+  );
 
-  void _dropPending(String id) {
-    final int i = _pending.indexWhere((_PendingSend p) => p.id == id);
-    if (i >= 0) _pending.removeAt(i);
+  /// Replies that arrived with nothing at the head to take them: a late
+  /// answer to a command that had timed out, a duplicate, or an answer to a
+  /// command this app never registered. Each one used to be credited to
+  /// whatever happened to be waiting.
+  int get unclaimedReplies => _ledger.unclaimed;
+
+  /// Commands that reached the ledger's timeout without an answer.
+  int get unansweredCommands => _ledger.unanswered;
+
+  void _dropPending(String id) => _ledger.drop(id);
+
+  /// Fail every command that has waited past the ledger's timeout, so a
+  /// silent radio cannot hold the head of the queue and misroute the next
+  /// reply. A marker (tool, raw, advert) has no message to fail; its
+  /// removal is the whole effect.
+  void _expireCommands() {
+    for (final String id in _ledger.expire()) {
+      if (id == _toolSendMarker ||
+          id == _advertSendMarker ||
+          id == _rawSendMarker ||
+          id == _channelDataMarker) {
+        continue;
+      }
+      _failOutgoing(id, 'no answer from the radio');
+    }
+  }
+
+  void _completeChannelData(MeshcoreInbound reply) {
+    final Completer<MeshcoreInbound>? c = _channelDataAnswer;
+    if (c != null && !c.isCompleted) c.complete(reply);
   }
 
   /// Fail a message that is still in flight, with a reason. Monotonic:
@@ -1402,8 +1561,18 @@ class MeshcoreController extends ChangeNotifier {
     return null;
   }
 
-  void _registerOutgoing(ChatMessage m, _Expect expect) {
-    _pending.add(_PendingSend(m.id, expect));
+  /// A command that is not a chat message (a tool request, a raw send, a
+  /// self-advert) still has to hold its place in the answer order, or the
+  /// next reply lands on whatever is waiting. Re-registering an id that is
+  /// already in flight is a no-op: the old entry still owns its answer.
+  void _registerMarker(String id, CommandAnswer answer) {
+    if (_ledger.isPending(id)) return;
+    _ledger.register(id, answer);
+  }
+
+  void _registerOutgoing(ChatMessage m, CommandAnswer expect) {
+    if (_ledger.isPending(m.id)) _ledger.drop(m.id);
+    _ledger.register(m.id, expect);
     _deliveryTimers[m.id]?.cancel();
     _deliveryTimers[m.id] =
         Timer(_deliveryTimeoutOverride ?? _confirmWatchdog, () {
@@ -1443,23 +1612,24 @@ class MeshcoreController extends ChangeNotifier {
     return DateTime.now().millisecondsSinceEpoch - ts <= _recentAckTtlMs;
   }
 
-  /// Consume the oldest pending send that expects [kind]. The wire
-  /// carries no correlation tag for OK or ERR, so within one kind this
-  /// is strictly oldest-first; sends are serialised over BLE, so the
-  /// device answers in the order we sent. Entries of the other kind are
-  /// never touched.
-  _PendingSend? _takePending(_Expect kind) {
-    final int i = _pending.indexWhere((_PendingSend p) => p.expect == kind);
-    return i < 0 ? null : _pending.removeAt(i);
-  }
+  /// Take [answer] if it belongs to the command at the head of the queue.
+  ///
+  /// The wire carries no correlation tag, so order is the only evidence
+  /// there is. A reply for the other kind is therefore *not* skipped past
+  /// the head: the ledger counts it as unclaimed and the caller gets null.
+  CommandEntry? _takePending(CommandAnswer answer) => _ledger.claim(answer);
 
   void _trackDelivery(MeshcoreInbound f) {
     if (f is OkFrame) {
-      // Channel text (and self-advert) are acknowledged with a bare OK.
-      final _PendingSend? p = _takePending(_Expect.ok);
-      if (p == null ||
-          p.id == _advertSendMarker ||
-          p.id == _rawSendMarker) {
+      // Channel text, raw data, channel datagrams and the self-advert are
+      // acknowledged with a bare OK.
+      final CommandEntry? p = _takePending(CommandAnswer.ok);
+      if (p == null) return;
+      if (p.id == _channelDataMarker) {
+        _completeChannelData(f);
+        return;
+      }
+      if (p.id == _advertSendMarker || p.id == _rawSendMarker) {
         return;
       }
       final ChatMessage? m = _messageById(p.id);
@@ -1470,11 +1640,17 @@ class MeshcoreController extends ChangeNotifier {
       _deliveryRevision++;
       _persistChat();
     } else if (f is ErrorFrame) {
-      // ERR answers the oldest command still in flight. A probe whose
-      // ERR is expected (see [_squelchNextDeviceError]) is not a send.
-      if (_squelchNextDeviceError > 0 || _pending.isEmpty) return;
-      final _PendingSend p = _pending.first;
-      _pending.removeAt(0);
+      // ERR answers the command at the head, whatever kind it is: an ERR
+      // for a raw send must not fail a chat message that happens to be
+      // older. A probe whose ERR is expected (see [_squelchNextDeviceError])
+      // is not a send.
+      if (_squelchNextDeviceError > 0) return;
+      final CommandEntry? p = _ledger.takeHead();
+      if (p == null) return;
+      if (p.id == _channelDataMarker) {
+        _completeChannelData(f);
+        return;
+      }
       if (p.id == _toolSendMarker ||
           p.id == _advertSendMarker ||
           p.id == _rawSendMarker) {
@@ -1483,7 +1659,7 @@ class MeshcoreController extends ChangeNotifier {
       _failOutgoing(p.id, deviceErrorReason(f.code),
           from: const <MessageDelivery>{MessageDelivery.sending});
     } else if (f is MsgSentFrame) {
-      final _PendingSend? p = _takePending(_Expect.sent);
+      final CommandEntry? p = _takePending(CommandAnswer.sent);
       if (p == null) return;
       final String id = p.id;
       if (id == _toolSendMarker) return; // a tool's request, not a message
@@ -1825,7 +2001,7 @@ class MeshcoreController extends ChangeNotifier {
       delivery: MessageDelivery.sending,
     );
     _addMessage(m);
-    _registerOutgoing(m, _Expect.sent);
+    _registerOutgoing(m, CommandAnswer.sent);
     notifyListeners();
     try {
       await send(MeshcoreFrameCodec.sendTextMessage(
@@ -1863,7 +2039,7 @@ class MeshcoreController extends ChangeNotifier {
       ..delivery = MessageDelivery.sending
       ..failReason = null
       ..expectedAck = null;
-    _registerOutgoing(m, dm ? _Expect.sent : _Expect.ok);
+    _registerOutgoing(m, dm ? CommandAnswer.sent : CommandAnswer.ok);
     _deliveryRevision++;
     _persistChat();
     notifyListeners();
@@ -2185,6 +2361,54 @@ class MeshcoreController extends ChangeNotifier {
       }
     }
     return best;
+  }
+
+  // --- Channel datagrams (`CMD_SEND_CHANNEL_DATA` / `0x1B`) ---
+  //
+  // The frame has decoded for a while; nothing consumed it. Every media and
+  // place payload will arrive this way, and the data type is the only thing
+  // that says which layer owns the bytes. The firmware forwards a type it
+  // does not know (`MyMesh.cpp:592-625`), so an unrecognised type is kept
+  // and counted rather than dropped: a dropped datagram looks exactly like
+  // one that never arrived.
+
+  static const int _channelDatagramCap = 32;
+  final List<ChannelDatagram> _channelDatagrams = <ChannelDatagram>[];
+  final StreamController<ChannelDatagram> _channelDatagramStream =
+      StreamController<ChannelDatagram>.broadcast();
+  int _channelDatagramsUnrecognised = 0;
+
+  /// Recent channel datagrams, oldest first, capped at
+  /// [_channelDatagramCap].
+  List<ChannelDatagram> get channelDatagrams =>
+      List<ChannelDatagram>.unmodifiable(_channelDatagrams);
+
+  /// Every channel datagram as it arrives, for the layers that own a type.
+  Stream<ChannelDatagram> get channelDatagramStream =>
+      _channelDatagramStream.stream;
+
+  /// Datagrams whose type this build does not interpret. They are still
+  /// delivered; the count exists so diagnostics can show that a payload
+  /// arrived and was not understood, instead of the two cases looking alike.
+  int get channelDatagramsUnrecognised => _channelDatagramsUnrecognised;
+
+  void _ingestChannelData(MeshcoreInbound f) {
+    if (f is! ChannelDataFrame) return;
+    final ChannelDatagram d = ChannelDatagram(
+      channelIndex: f.channelIndex,
+      dataType: f.dataType,
+      blob: f.data,
+      rxVia: f.via,
+      snrDb: f.snrDb,
+      pathLen: f.pathLen,
+      receivedAt: DateTime.now(),
+    );
+    if (d.dataType != kChannelDataTypeDev) _channelDatagramsUnrecognised++;
+    _channelDatagrams.add(d);
+    if (_channelDatagrams.length > _channelDatagramCap) {
+      _channelDatagrams.removeAt(0);
+    }
+    if (!_channelDatagramStream.isClosed) _channelDatagramStream.add(d);
   }
 
   void _trackMessageHeat(MeshcoreInbound f) {
@@ -3176,7 +3400,7 @@ class MeshcoreController extends ChangeNotifier {
       delivery: MessageDelivery.sending,
     );
     _addMessage(m);
-    _registerOutgoing(m, _Expect.ok);
+    _registerOutgoing(m, CommandAnswer.ok);
     notifyListeners();
     try {
       await send(MeshcoreFrameCodec.sendChannelTextMessage(
@@ -3709,7 +3933,7 @@ class MeshcoreController extends ChangeNotifier {
   Future<void> sendSelfAdvert({bool flood = true}) async {
     // The firmware answers with OK; register it so that OK is not
     // credited to a channel message waiting for its own.
-    _pending.add(const _PendingSend(_advertSendMarker, _Expect.ok));
+    _registerMarker(_advertSendMarker, CommandAnswer.ok);
     try {
       await send(MeshcoreFrameCodec.sendSelfAdvert(flood: flood));
     } catch (_) {
@@ -3975,6 +4199,7 @@ class MeshcoreController extends ChangeNotifier {
     unawaited(_incomingDm.close());
     unawaited(_taskErrors.close());
     unawaited(_adverts.close());
+    unawaited(_channelDatagramStream.close());
     unawaited(_transport?.close());
     unawaited(_connection.dispose());
     super.dispose();

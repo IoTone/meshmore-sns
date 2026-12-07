@@ -85,6 +85,16 @@ actual MTU. (`(build)` — no read-back exists today.)
 
 *Check:* fake transport reports MTU 23; the composer disables send and the banner reads the number.
 
+*Built 2026-11-05 (R111):* enforced one step earlier — a link that negotiated below 179 is **refused at open**
+(`lib/meshcore/ble_connector.dart`, before the TX subscribe). Nothing is sent on a link that cannot carry a whole
+frame, so the composer-disabled state the check describes cannot arise. The number is named in Diagnostics
+(`diagnosticsMtuLine`, `diagnosticsMtuRefusedLine`) and the refusal is typed (`BleMtuTooSmall`) so no reconnect
+attempt is spent on it. Undecodable notifications are counted instead of dropped: truncated and trailing-bytes
+frames each have a counter (`MeshcoreConnection.truncatedFrames`, `.trailingBytesFrames`, shown by
+`diagnosticsFramingLine`). Not done here: a link that stays up and silently truncates every large frame is
+reported, not repaired — reassembly has no firmware path that produces split frames (an ATT notification is
+atomic), so it would be speculative work.
+
 **APP-A3.** Reconnect MUST be governed by `reconnect_policy.dart` and MUST be bounded: a documented
 maximum attempt count, exponential backoff with jitter, and a user-visible "reconnect now" action after
 the bound is hit. It MUST NOT spin at a fixed interval.
@@ -105,6 +115,11 @@ either be decoded or counted as an unknown type — not ignored. (`(build)` for 
 *Check:* the fake transport emits a frame with an unknown type byte; the counter increments and nothing
 throws.
 
+*Built 2026-11-05 (R111):* the `DecodeFailure` path is now consumed — truncated frames and trailing-bytes frames are
+counted per kind and shown in Diagnostics. An unknown opcode was never dropped: it is an `UnsupportedFrame` carrying its bytes,
+so nothing is lost there. Counting **by type byte** is not built (the counters are structural); `0x91`'s own decode
+is W3 and will land with it.
+
 **APP-A8.** A channel tag MUST be normalized to the canonical `#`-prefixed form **before** the key is derived, or the
 app MUST refuse the tag and say why. `channelPskFromHashtag` hashes the string it is given, so `emergency` and
 `#emergency` derive **different** keys — and only the prefixed form matches the ecosystem convention
@@ -115,6 +130,12 @@ tag is. Two people who both type "emergency" land on a channel nobody else can j
 *Check:* entering `emergency` and `#emergency` produces the same key, or the second is refused with a message naming
 the canonical form; a unit test asserts `channelPskFromHashtag('#emergency')` equals keymind's
 `EMERGENCY_CHANNEL_SECRET` bytes and that the unprefixed input is normalized to the same value.
+
+*Built 2026-11-05 (R110):* normalised, not refused — `canonicalHashtag` trims and prefixes, and every derivation and
+the weak-tag warning go through it. Tests: `channel_crypto_test.dart` (both typed forms equal the `#test` KAT,
+canonical form trims, case preserved) and `channels_screen_test.dart` (a bare tag writes `#emergency` to the slot).
+The cross-check against a fork's hardcoded `#emergency` bytes is dropped: one product's constant is not the
+authority for the key, and the published derivation is.
 
 **APP-A6.** The protocol package is codec-complete for 21 commands with no UI. Nine MUST have one, because a
 codec-complete command with no surface is how a protocol rots: flood scope set/get and scope key (D8.1 needs
@@ -517,6 +538,11 @@ refusals MUST all resolve through it. A raw code MUST NOT reach the user, and a 
 
 *Check:* a test that every `ERR_CODE_*` the codec can decode has a catalogue entry; a grep test that no screen
 interpolates a numeric code into user text.
+
+*Gap found 2026-11-05 (W1/D4):* `BleConnectException` messages are hardcoded English
+(`lib/meshcore/ble_connector.dart`, ten call sites) and are shown to the user through `mc.error`. The new MTU refusal
+is typed (`BleMtuTooSmall`) and localized, precisely so it does not add an eleventh. Converting the ten is this row's
+work, not W1's.
 
 **APP-N3.** One time model. The app MUST distinguish three clocks and never mix them: the phone's wall clock, the
 radio's clock (which can be unset or wrong), and a message's own timestamp. A radio clock that is unset MUST be

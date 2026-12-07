@@ -1275,10 +1275,40 @@ While Meshcore protocol is open source, the client is not open source.  We want 
 ### Revision log
 
 Entries from here down are change records, not requirements. The block
-R88–R109 is newest first. Older entries below it were appended where they
+R88–R112 is newest first. Older entries below it were appended where they
 were written, so their numbering is not monotonic. A few records live in
 the sibling specs: R93 in `meshmore-sns-maps-spec.md`, R60 in
 `meshmore-sns-tools-spec.md`, R79 in `meshmore_sns_app/STATUS.md`.
+
+- R112: **the datagram's profile byte is read out.** The channel-datagram receive frame carries a
+  byte that the mainline firmware writes as 0 and a two-profile radio fills with the profile the packet
+  arrived on. The decoder now names it (`RxVia`), and Diagnostics states it with the channel and the
+  application data type — the byte only means something while a second profile is on, so "unreported" is
+  the honest reading on a single-profile radio. The datagram has no application consumer yet; that is the
+  `0x3E`/blob work, not this.
+- R111: **the link says what it negotiated, and a link that cannot carry a frame is refused.** One BLE
+  notification is one protocol frame, so a notification below the firmware's 176-byte `MAX_FRAME_SIZE`
+  plus the 3-byte ATT overhead cannot carry it; the app now reads the negotiated MTU before subscribing,
+  refuses below **179** with a typed failure carrying the number, and spends no reconnect attempt on it
+  (the same radio negotiates the same value). Diagnostics prints the MTU, the refusal in the user's
+  language, and two counters for frames the decoder could not finish — truncated, and trailing bytes —
+  which used to be dropped in silence by a `DecodeFailure` nothing consumed.
+
+- R110: **a channel tag has one canonical form.** The key is a hash of the
+  literal name, so `emergency` and `#emergency` derived two different keys for
+  what a person means as one channel, and only the prefixed form matches the
+  key everyone else derives (`docs/companion_protocol.md`, Channel Management:
+  a hashtag channel is the first 16 bytes of `sha256("#test")`). The
+  weak-tag check stripped the `#` and the derivation did not, so the two
+  halves of one form disagreed. `MeshcoreChannelCrypto.canonicalHashtag`
+  trims and prefixes, both the hash and the PSK use it, the screen's warning
+  reads the same canonical string, and a tag typed without `#` saves the
+  canonical name to the slot. Case is untouched: the firmware hashes the bytes
+  it is given, so `#Emergency` really is a different channel. Consequence
+  recorded, not silently fixed: a slot written before this change holds a key
+  derived from the bare form, the tag was never stored, so nothing can
+  re-derive it — such a slot keeps working among the nodes that joined it and
+  is not the public `#name` channel.
 
 - R109: **the swipe between views is the shell's again, gated per pan
   surface.** R95 removed body paging in every skin; the app's owner then

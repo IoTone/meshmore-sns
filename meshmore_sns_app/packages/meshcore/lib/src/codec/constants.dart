@@ -52,6 +52,25 @@ abstract final class MeshcoreBle {
   /// Device → App (the app SUBSCRIBES for response/push notifications).
   static const String txCharacteristicUuid =
       '6E400003-B5A3-F393-E0A9-E50E24DCCA9E';
+
+  /// Largest frame the firmware sends in one notification: `MAX_FRAME_SIZE`
+  /// (`src/helpers/BaseSerialInterface.h:5`). Its BLE interface asks the
+  /// phone for an ATT MTU of exactly this (`setMTU(MAX_FRAME_SIZE)`,
+  /// `src/helpers/esp32/SerialBLEInterface.cpp:29`), which is three bytes
+  /// short of what a notification of that size needs.
+  static const int maxFrameSize = 176;
+
+  /// ATT overhead of one notification: an attribute handle (2) and the
+  /// opcode (1). The payload is `mtu - 3`.
+  static const int notificationOverhead = 3;
+
+  /// The ATT MTU a link needs for any protocol frame to cross whole:
+  /// `176 + 3` = 179. Below it the largest frames cannot fit in one
+  /// notification, so frames are lost at the radio's own notify, not split
+  /// (an ATT notification is atomic). A link that negotiated less is still
+  /// usable for short frames, so the app reports the number instead of
+  /// pretending the radio is broken.
+  static const int requiredMtu = maxFrameSize + notificationOverhead;
 }
 
 /// Common protocol field sizes (from firmware, pinned commit).
@@ -199,6 +218,75 @@ const int kPayloadTypeTrace = 0x09;
 /// Path-length byte: bits0-5 hop count, bits6-7 hash-size code.
 const int kPathHopMask = 0x3F;
 const int kPathHashSizeShift = 6;
+
+/// Hash-size code that the firmware reserves and refuses
+/// (`Packet::isValidPathLen`: `if (hash_size == 4) return false`,
+/// `src/Packet.cpp:17-22`).
+const int kPathHashSizeReservedCode = 3;
+
+/// `DATA_TYPE_RESERVED` — the channel-datagram type the firmware refuses
+/// with `ERR_CODE_ILLEGAL_ARG` (`src/helpers/TxtDataHelpers.h:9`,
+/// `MyMesh.cpp:1180`).
+const int kChannelDataTypeReserved = 0x0000;
+
+/// `DATA_TYPE_DEV` — the one value the firmware names for apps building
+/// on channel datagrams (`src/helpers/TxtDataHelpers.h:10`).
+///
+/// The receive path does not filter by type: `onChannelDataRecv` copies
+/// whatever `data_type` arrived into the push
+/// (`MyMesh.cpp:592-625`), so an unlisted value is forwarded rather than
+/// dropped. Only two values carry firmware meaning — this one and
+/// [kChannelDataTypeReserved] — and the app builds on this one until a
+/// numeric allocation exists.
+const int kChannelDataTypeDev = 0xFFFF;
+
+/// Byte budgets for `CMD_SEND_CHANNEL_DATA` (0x3E), derived from the
+/// firmware's own stack of caps rather than from arithmetic on a version.
+///
+/// The phone's frame carries the datagram in its payload, and the radio
+/// re-wraps it: `MAX_FRAME_SIZE` (176) bounds the frame, and the group
+/// datagram inside it spends `CIPHER_BLOCK_SIZE` (16) on the cipher block
+/// plus 3 bytes on the type/length header the radio writes
+/// (`MAX_GROUP_DATA_LENGTH = MAX_PACKET_PAYLOAD - CIPHER_BLOCK_SIZE - 3`,
+/// `src/MeshCore.h:20-21`).
+abstract final class ChannelDataLimits {
+  /// Bytes before the blob: opcode, channel index, `path_len`, and the
+  /// 2-byte data type.
+  static const int headerBytes = 1 + 1 + 1 + 2;
+
+  /// `MAX_GROUP_DATA_LENGTH` — the radio's cap on type + length + blob,
+  /// `src/MeshCore.h:21`: `184 - 16 - 3 = 165`.
+  static const int groupDataLength = 165;
+
+  /// The 3 bytes the radio spends inside [groupDataLength] on the data
+  /// type and the blob length (`BaseChatMesh.cpp:518-522`).
+  static const int innerHeaderBytes = 3;
+
+  /// Largest blob a caller may hand over: `165 - 3 = 162`. Above this the
+  /// radio's `sendGroupData` refuses, and it reports the refusal as
+  /// `ERR_CODE_TABLE_FULL`, which is indistinguishable from a full packet
+  /// table. The client refuses first so the caller gets the true reason.
+  static const int maxBlob = groupDataLength - innerHeaderBytes;
+
+  /// `MAX_CHANNEL_DATA_LENGTH` — the firmware's own frame-payload cap,
+  /// `MAX_FRAME_SIZE - 9` (`MyMesh.cpp:101`). It admits 167 bytes of type
+  /// plus blob, five more than the datagram can actually carry, so the
+  /// radio's answer for that band is `TABLE_FULL` rather than
+  /// `ILLEGAL_ARG`.
+  static const int firmwareFramePayloadMax = 167;
+
+  /// Largest blob for a send whose frame also carries path bytes:
+  /// `176 - 5 - pathBytes`, capped by [maxBlob].
+  static int blobMaxForPath(int pathBytes) {
+    final int byFrame = MeshcoreBle.maxFrameSize - headerBytes - pathBytes;
+    return byFrame < maxBlob ? byFrame : maxBlob;
+  }
+
+  /// Bytes of on-air data one datagram costs, for an airtime estimate: the
+  /// frame without its opcode, because the radio re-wraps the payload in
+  /// its own packet header and path.
+  static int airtimeBytesFor(int blobBytes) => headerBytes - 1 + blobBytes;
+}
 
 /// --- Well-known PUBLIC channel (`docs/qr_codes.md`, pinned commit). ---
 /// `meshcore://channel/add?name=Public&secret=8b3387e9c5cdea6ac9e5edbaa115cd72`
@@ -450,6 +538,21 @@ extension type const MeshcoreCommand(int code) {
   /// `PUSH_CODE_BINARY_RESPONSE` (0x8C). `MyMesh.cpp:1557`.
   static const MeshcoreCommand sendAnonReq = MeshcoreCommand(0x39);
 
+  /// `CMD_EXEC_LOCAL_OTA_CONTROL` (0x4A) — one bounded local TempRadio or
+  /// OTA command, only in a companion built with the OTA CLI.
+  static const MeshcoreCommand execLocalOtaControl = MeshcoreCommand(0x4A);
+
+  /// `CMD_BLE_MOTA_SOURCE` (0x4B) — query, start or stop an nRF52 full
+  /// companion's Bluetooth-backed LoRa mOTA source.
+  static const MeshcoreCommand bleMotaSource = MeshcoreCommand(0x4B);
+
+  /// `CMD_RUN_CLI_COMMAND` (0x42) — the local CLI, protocol v14+.
+  ///
+  /// The body is CLI text and the reply arrives as `RESP_CODE_CLI_REPLY`
+  /// frames. The app never sends this as free text: it is reachable only
+  /// through the typed whitelist in `cli_command.dart`.
+  static const MeshcoreCommand runCliCommand = MeshcoreCommand(0x42);
+
   /// `CMD_SET_AUTOADD_CONFIG` (58): `3A [flags] [max_hops]?` → OK.
   /// `MyMesh.cpp:1981`.
   static const MeshcoreCommand setAutoAddConfig = MeshcoreCommand(0x3A);
@@ -545,6 +648,17 @@ extension type const MeshcoreResponse(int code) {
 
   /// `PUSH_CODE_CONTACTS_FULL` (0x90) — bare code. `MyMesh.cpp:348`.
   static const MeshcoreResponse contactsFull = MeshcoreResponse(0x90);
+
+  /// `PUSH_CODE_ONE_KEY_DM_REJECTED` (0x91) — `[91][sender pub_key 32]`.
+  ///
+  /// A stranger's first message reaches a companion that requires a signed
+  /// introduction, and the radio refuses it before the app ever queues it.
+  /// Without this frame the message simply vanishes from the app's point of
+  /// view; with it the app can say who was refused. One key, never a name:
+  /// the radio verifies the refusal against the introduction it received
+  /// before it emits this (`MyMesh.cpp:2602-2611`).
+  static const MeshcoreResponse oneKeyDmRejected = MeshcoreResponse(0x91);
+
 
   /// `PUSH_CODE_PATH_UPDATED` (0x81) — `[81][pub_key 32]`. Carries ONLY the
   /// key: the app must re-read the contact to learn the new path

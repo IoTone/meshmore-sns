@@ -38,15 +38,16 @@ The state column answers one question: can work start? `TODO` means yes, the des
 | Feature | State | Ruling or document |
 | --- | --- | --- |
 | `0x3E CMD_SEND_CHANNEL_DATA` encoder | TODO — **unblocked** | The single highest-leverage missing line; gates every channel media format. Unblocked by D8.22: any first blob byte is safe, the type comes from the `0xFFxx` dev band |
-| `0x1B` inbound channel-datagram decode | BUILT | Frame decoded and tested, **no consumer** in the dispatch |
-| Channel tag → key normalization | **DEFECT** | APP-A8: `channelPskFromHashtag` hashes the string as typed, so `emergency` and `#emergency` derive different keys, and only the prefixed form matches the ecosystem convention. The weak-tag check on the same screen strips `#` while the derivation does not (`channels_screen.dart:345-352` vs `:378`) |
-| `0x42 CMD_RUN_CLI_COMMAND` | TODO | Dual-purpose: CLI when `len >= 2`, FEM-gain GET when `len == 1`. Product call whether to surface |
+| `0x1B` inbound channel-datagram decode | BUILT | Frame decoded and tested; the profile byte is now `RxVia` (R112) and Diagnostics reads it out (channel, radio, data type). The datagram itself still has no application consumer — that is W3 |
+| Channel tag → key normalization | BUILT | R110: `MeshcoreChannelCrypto.canonicalHashtag` trims and `#`-prefixes before the hash and the PSK derivation, the weak-tag warning reads the same canonical string, and a bare tag saves the canonical name to the slot. Case stays case-sensitive because the firmware hashes literal bytes. Slots written before the fix keep their old key and are not the public `#name` channel — recorded, not migrated, because the tag was never stored. Tests: both typed forms equal the `#test` KAT |
+| `0x42 CMD_RUN_CLI_COMMAND` | BUILT (whitelist only) | `cli_command.dart`: a closed set of typed commands (buzzer, vibration) with named refusals for shell syntax, `remote`, unmodelled commands and bad arguments. No raw text path, no screen yet — D8.24's `notify.<selector>` rule still needs its grammar read from firmware |
 | `0x19 CMD_SEND_RAW_DATA` raw send | BUILT | `lib/meshcore/mesh_sender.dart` (send, OK/ERR outcome, per-contact record budget) over `MeshCarryCodec.sendRawData`; tests `test/meshcore/mesh_sender_test.dart` |
 | `0x41` raw packet / `0x32` binary request | BUILT in the codec, no caller | `MeshCarryCodec.sendRawPacket` / `sendBinaryReq` encode and are vector-tested; nothing in the app calls them yet |
-| `0x91` one-key DM rejected | TODO | 1 + 32 bytes, keymind only; without it a refused stranger's message vanishes |
-| `0x4A`/`0x4B` firmware OTA control | TODO | A phone can drive a companion's own OTA; needs a row, a screen and the queue-drain handling |
-| Golden vectors | BUILT twice | Same `m1`–`m5` + `interop/SCHEMA.md` in the Dart package and `libmeshcore`. Open: ownership and which is the reference |
-| Capability negotiation | TODO | Probe commands, never compare version strings; convention in the app-name tail |
+| `0x91` one-key DM rejected | BUILT (decode) | `OneKeyRejectedFrame`, 1 + 32 bytes (`MyMesh.cpp:2602-2611`); truncated and trailing-byte frames are named failures. No UI surface yet |
+| `0x4A`/`0x4B` firmware OTA control | SPECIFIED — status only, gate built | Commands modelled and a named start refusal (`firmware_ota.dart`): an install consumes the offline queue to `OTA_RETAINED_OFFLINE_FRAMES` (`MyMesh.cpp:607-611`), which the app cannot yet re-sync. A screen remains |
+| Golden vectors | BUILT twice | Same `m1`–`m6` + `interop/SCHEMA.md` in the Dart package and `libmeshcore`. Open: ownership and which is the reference |
+| Conformance ceilings | BUILT | `packages/meshcore/test/conformance_test.dart`: 160 B channel text (refused at the encoder, `ChannelTextLimits`), 162 B datagram blob, 176 B frame (refused at `MeshcoreConnection.sendCommand`), 177 B queue slot as the bound text must stay under; each with a boundary test and the firmware line. Also the packed `path_len` matrix, the airtime arithmetic, and an encoder-inventory ratchet (three encoders still unexercised: `getAllowedRepeatFreq`, `getDefaultFloodScope`, `removeContact`) |
+| Capability negotiation | BUILT (model) | `capability.dart`: per-radio, learned by reply, probe or `ERR_CODE_UNSUPPORTED_CMD`; unlearned is `unknown` and refused. A source-scan test forbids any version constant in the decision. Probes are not yet wired to a screen |
 | Path-hash width from `path_len` | BUILT | Width in bits 7–6, hops 5–0 |
 
 ## 2. Messenger
@@ -77,7 +78,7 @@ The state column answers one question: can work start? `TODO` means yes, the des
 | --- | --- | --- |
 | Two-profile radio2 control | TODO | Measured contract exists: 96–99 % primary vs 96–100 % secondary; the app must say what it costs |
 | Staged commit + single-use revert | SPECIFIED | Four params as one transaction; previous set to disk first; no dead-man timer |
-| BLE MTU check | TODO | Read at connect; **refuse below 179** |
+| BLE MTU check | BUILT | R111: read at open (before subscribe), refused below **179** = `MAX_FRAME_SIZE` 176 + 3 bytes of notification overhead, and the refusal is typed with the negotiated number so the screen says it (`BleMtuTooSmall`, `MeshcoreBle.requiredMtu`). Not retried: the same radio negotiates the same value |
 | Capability refusal wording | TODO | The app must explain what the firmware cannot do |
 | Firmware OTA from the app | SPECIFIED | D8.19: status only this phase; no install start until the queue-drain handling exists, because OTA consumes the offline queue to `OTA_RETAINED_OFFLINE_FRAMES`. Full mOTA source flow (`0x4B`) deferred |
 | Identity replacement | SPECIFIED | D8.7: a changed radio key is a new radio; offer one-tap carry-over of tags, favourites and blocks; history stays with the radio it came from |

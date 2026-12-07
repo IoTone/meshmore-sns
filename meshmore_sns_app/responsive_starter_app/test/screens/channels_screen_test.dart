@@ -1,5 +1,7 @@
 // Copyright (c) 2026 IoTone, Inc.
 // SPDX-License-Identifier: MIT
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,8 @@ import 'package:meshmore_sns_app/l10n/locale_controller.dart';
 import 'package:meshmore_sns_app/bot/bot_controller.dart';
 import 'package:meshmore_sns_app/meshcore/meshcore_controller.dart';
 import 'package:meshmore_sns_app/screens/channels_screen.dart';
+import 'package:meshmore_sns_app/theme/mm_skin.dart';
+import 'package:meshmore_sns_app/theme/mm_tokens.dart';
 
 import '../meshcore/fake_transport.dart';
 import 'package:meshcore/meshcore.dart';
@@ -82,6 +86,37 @@ void main() {
     mc.dispose();
   });
 
+  testWidgets('a tag typed without # saves the canonical name and key',
+      (WidgetTester t) async {
+    await t.binding.setSurfaceSize(const Size(900, 1600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final FakeMeshcoreTransport fake =
+        FakeMeshcoreTransport(connected: true);
+    final MeshcoreController mc = await _ready(fake);
+    await t.pumpWidget(_host(mc));
+    fake.emit(channelInfoFrame(idx: 0, name: 'Public'));
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Set').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('#tag'));
+    await t.pumpAndSettle();
+    // No leading #: the firmware's hashtag channel is sha256("#name"), so
+    // the screen must canonicalise rather than derive a second key.
+    await t.enterText(
+        find.widgetWithText(TextField, 'e.g. #mygroup'), 'emergency');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+
+    // The name the radio is given is the canonical one, so the slot reads
+    // back as the channel whose key it actually holds.
+    expect(find.text('#emergency'), findsOneWidget);
+    final Uint8List setChannel = fake.sent
+        .firstWhere((Uint8List f) => f.isNotEmpty && f[0] == 0x20);
+    expect(setChannel, containsAllInOrder('#emergency'.codeUnits));
+    mc.dispose();
+  });
+
   testWidgets('tapping a configured slot sets it active', (t) async {
     await t.binding.setSurfaceSize(const Size(900, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -97,5 +132,47 @@ void main() {
     await t.pumpAndSettle();
     expect(mc.activeChannel, 1);
     mc.dispose();
+  });
+
+  testWidgets('W2 the channel screen takes its text sizes from the ladder',
+      (t) async {
+    // Fourteen size literals became roles here: the two help blocks are
+    // sizeBody (12), the slot's DEFAULT badge is sizeMicro (10), key
+    // readouts are sizeSm/sizeBody in the mono face. Under SEELE the scale
+    // is 1.0, so the header help and the badge keep the numbers they had.
+    final FakeMeshcoreTransport fake = FakeMeshcoreTransport(connected: true);
+    final MeshcoreController ctrl = await _ready(fake);
+    final MmType type = mmSkinFor(MmThemePreset.seele).type;
+    await t.binding.setSurfaceSize(const Size(900, 1600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(_host(ctrl));
+    await t.pump();
+
+    Text find1(String key) => t.widget<Text>(find.text(key));
+    expect(find1('Slot 0 is the shared public channel. A private group needs '
+                    'the same slot, name and PSK on every node.')
+                .style
+                ?.fontSize,
+        type.sizeBody);
+    expect(
+        find1('Slot 0 is the shared public channel. A private group needs '
+                    'the same slot, name and PSK on every node.')
+                .style
+                ?.fontSize,
+        12);
+    // The encryption panel is the second guaranteed block: 12 -> sizeBody
+    // with the mono face on the key readouts it carries.
+    expect(
+        find1("Slot 0's key is public. Other slots use AES-128 with the PSK you set.")
+            .style
+            ?.fontSize,
+        type.sizeBody);
+    expect(
+        find1("Slot 0's key is public. Other slots use AES-128 with the PSK you set.")
+            .style
+            ?.fontSize,
+        12);
+
+    ctrl.dispose();
   });
 }
