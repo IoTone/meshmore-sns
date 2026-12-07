@@ -848,7 +848,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nodesUnfavTooltip => 'お気に入りから削除';
 
   @override
-  String get gridTitle => '調査';
+  String get gridTitle => 'ハイパーローカルグリッド';
 
   @override
   String get gridShowLegend => '凡例を表示';
@@ -920,9 +920,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gridViewRadial => 'ラジアル';
-
-  @override
-  String get gridViewGlobe => 'グローブ';
 
   @override
   String get gridViewPicker => '表示';
@@ -4708,9 +4705,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get checkinTitle => 'チェックイン';
 
   @override
-  String get checkinEntryTooltip => 'チェックイン';
-
-  @override
   String get checkinIntro => '期限付きの1通のみ。期限切れはこのアプリが判断します。無線側にタイマーはありません。';
 
   @override
@@ -5325,12 +5319,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gridLegendSignalOnly => '中抜き · 位置なし';
 
   @override
-  String get gridOpenMap => '地図を開く';
-
-  @override
-  String get gridMoreViews => 'その他の表示';
-
-  @override
   String get gridLegendMore => '凡例の全文';
 
   @override
@@ -5422,9 +5410,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gridPurposeWeather => '温度・湿度・気圧（報告するノードのみ）。';
-
-  @override
-  String get gridPurposeGlobe => '同じ位置を地球儀で。距離がひと目で分かります。';
 
   @override
   String get gridPurposeTree => 'ノード同士の経路（広告されたルートより）。';
@@ -5601,4 +5586,36 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mapCompassLegend => '矢印はこの端末の方位磁針です。';
+
+  @override
+  String get diagnosticsPosition => 'アプリが見ている位置';
+
+  @override
+  String diagnosticsPositionRadio(Object lat, Object lon) {
+    return '無線機 $lat, $lon';
+  }
+
+  @override
+  String diagnosticsPositionPolicy(Object policy) {
+    return '位置広告の方針 $policy';
+  }
+
+  @override
+  String diagnosticsPositionPhone(Object source) {
+    return 'スマートフォンの測位 $source';
+  }
+
+  @override
+  String get diagnosticsPositionNone => 'なし';
+
+  @override
+  String get sosWordsOptional => '任意 — 空にすると既定の文言で送信します。';
+
+  @override
+  String sosHoldSummary(Object channel) {
+    return '長押しで、上の文言を名前と位置とともに $channel へ送信します。';
+  }
+
+  @override
+  String get sosUseDefaults => '既定に戻す';
 }

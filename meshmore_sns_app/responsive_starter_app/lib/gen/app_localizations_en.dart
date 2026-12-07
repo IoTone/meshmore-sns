@@ -894,7 +894,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nodesUnfavTooltip => 'Remove from favourites';
 
   @override
-  String get gridTitle => 'Survey';
+  String get gridTitle => 'Hyperlocal grid';
 
   @override
   String get gridShowLegend => 'Show legend';
@@ -972,9 +972,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gridViewRadial => 'Radial';
-
-  @override
-  String get gridViewGlobe => 'Globe';
 
   @override
   String get gridViewPicker => 'View';
@@ -4891,9 +4888,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get checkinTitle => 'Check-in';
 
   @override
-  String get checkinEntryTooltip => 'Check-in';
-
-  @override
   String get checkinIntro =>
       'One message with a deadline. The app marks it overdue here; the radio keeps no timer.';
 
@@ -5542,12 +5536,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gridLegendSignalOnly => 'Hollow · no position';
 
   @override
-  String get gridOpenMap => 'Open the map';
-
-  @override
-  String get gridMoreViews => 'More views';
-
-  @override
   String get gridLegendMore => 'Full legend';
 
   @override
@@ -5642,10 +5630,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get gridPurposeWeather =>
       'Temperature, humidity and pressure, from nodes that report them.';
-
-  @override
-  String get gridPurposeGlobe =>
-      'The same positions on a globe, for distance at a glance.';
 
   @override
   String get gridPurposeTree =>
@@ -5828,4 +5812,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mapCompassLegend => 'The arrow is this phone\'s compass.';
+
+  @override
+  String get diagnosticsPosition => 'Position, as the app sees it';
+
+  @override
+  String diagnosticsPositionRadio(Object lat, Object lon) {
+    return 'radio $lat, $lon';
+  }
+
+  @override
+  String diagnosticsPositionPolicy(Object policy) {
+    return 'advert policy $policy';
+  }
+
+  @override
+  String diagnosticsPositionPhone(Object source) {
+    return 'phone fix $source';
+  }
+
+  @override
+  String get diagnosticsPositionNone => 'none';
+
+  @override
+  String get sosWordsOptional =>
+      'Optional — the default is used if you clear it.';
+
+  @override
+  String sosHoldSummary(Object channel) {
+    return 'Hold to send the words above to $channel, with your name and position.';
+  }
+
+  @override
+  String get sosUseDefaults => 'Use defaults';
 }

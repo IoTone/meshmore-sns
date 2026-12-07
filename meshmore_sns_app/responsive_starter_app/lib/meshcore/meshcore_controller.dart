@@ -3,11 +3,13 @@
 import 'dart:async';
 
 import '../util/mesh_log.dart';
+import '../util/prefs.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:meshcore/meshcore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'failure.dart';
 
 import 'airtime.dart';
@@ -128,10 +130,11 @@ class MeshcoreController extends ChangeNotifier {
         // device-sourced timestamp (contact last-heard, message
         // times) is in an unset clock, so "in range" and ordering
         // are meaningless. Standard companion-app behaviour.
-        _syncDeviceTime();
-        // Also READ the device clock: if SET_DEVICE_TIME is rejected
-        // (some firmware returns ERR), we still learn the offset and
-        // judge "in range" against the device's own clock.
+        // READ the device clock first, and write it only if the reply shows
+        // the device behind. The firmware only moves its clock forward
+        // (`MyMesh.cpp:1247-1257`), so writing blind refuses on every radio
+        // that kept time across a reboot — a refused command the app then had
+        // to explain away in the activity feed.
         _requestDeviceTime();
         _requestDeviceInfo();
         // Know whether this is still the radio the app has been talking to.
@@ -160,6 +163,13 @@ class MeshcoreController extends ChangeNotifier {
         // (heard contacts/adverts + received messages). This one IS a
         // backlog: it is history, not traffic arriving now.
         _drainStart(backlog: true);
+        // The radio never pushes its stored contact table: it streams it only
+        // in answer to `CMD_GET_CONTACTS`, and `END_OF_CONTACTS` carries the
+        // most recent `lastmod` so the next request can ask for changes only
+        // (`MyMesh.cpp:2209-2232`). Without this the app connected to a radio
+        // holding twenty contacts, showed "0 known", and filled the list only
+        // if the user happened to open the device-contacts screen.
+        unawaited(_syncContactsOnConnect());
         // Keep the process alive in the background so the link +
         // drain survive Doze (Android only; no-op elsewhere).
         if (_bgKeepaliveEnabled) unawaited(_startKeepalive());
@@ -202,6 +212,8 @@ class MeshcoreController extends ChangeNotifier {
         // now. Report it as silent rather than let the caller wait out the
         // timeout for an answer that cannot come.
         _completeRadioConfig(const RadioAnswer.silent());
+        // The next connection asks for the contact table again.
+        _contactsSyncRequested = false;
         _maybeScheduleReconnect();
       }
     });
@@ -240,6 +252,7 @@ class MeshcoreController extends ChangeNotifier {
     });
     _historyRestored = _loadChatHistory();
     unawaited(_loadDropped());
+    unawaited(_loadContactsSince());
     unawaited(_meshbook.load().then((_) => notifyListeners()));
     _loadBackgroundPref();
     _loadDefaultChannel();
@@ -1633,10 +1646,46 @@ class MeshcoreController extends ChangeNotifier {
     _pushEvent(ev);
   }
 
+  /// Kinds that describe a state rather than an occurrence. The radio reports
+  /// its battery and its own info on a timer, and a node advertises every so
+  /// often, so the same event arrives unchanged again and again.
+  static const Set<MeshEventKind> _stateKinds = <MeshEventKind>{
+    MeshEventKind.battery,
+    MeshEventKind.selfInfo,
+    MeshEventKind.deviceInfo,
+    MeshEventKind.deviceClockSynced,
+    MeshEventKind.advert,
+    MeshEventKind.contact,
+  };
+
   /// Append an event to the rolling RECENT-feed buffer.
+  ///
+  /// A repeated state refreshes the row that already says it instead of
+  /// appending a twin. On the bench the feed read "battery 4.03V",
+  /// "self-info · WIOld", "battery 4.03V", "self-info · WIOld" … — one line
+  /// per poll interval, which taught a reader to skip the feed. A state that
+  /// CHANGES is still a new row, because that is the part worth reading.
+  /// Messages and faults always append: two identical messages are two
+  /// messages, and a repeated fault is a repeated fault.
   void _pushEvent(MeshEvent ev) {
+    if (_events.isNotEmpty && _stateKinds.contains(ev.kind)) {
+      final MeshEvent last = _events.last;
+      if (last.kind == ev.kind && _sameArgs(last.args, ev.args)) {
+        _events[_events.length - 1] =
+            MeshEvent(kind: ev.kind, args: ev.args, at: ev.at);
+        return;
+      }
+    }
     _events.add(ev);
     if (_events.length > _eventsCap) _events.removeAt(0);
+  }
+
+  static bool _sameArgs(Map<String, String> a, Map<String, String> b) {
+    if (a.length != b.length) return false;
+    for (final MapEntry<String, String> e in a.entries) {
+      if (b[e.key] != e.value) return false;
+    }
+    return true;
   }
 
   String _hex(List<int> b) =>
@@ -3050,8 +3099,18 @@ class MeshcoreController extends ChangeNotifier {
   /// timestamps (contact `lastAdvertTimestamp`, message times) are
   /// comparable to "now" — fixes nodes showing "known" but never
   /// "in range". Best-effort.
+  ///
+  /// The firmware only moves its clock forward (`MyMesh.cpp:1247-1257`,
+  /// `CMD_SET_DEVICE_TIME`: `secs >= curr` else `ERR_CODE_ILLEGAL_ARG`). A
+  /// radio whose clock already leads the phone therefore refuses every write,
+  /// which is a normal state after a reboot onto a device that kept time, not
+  /// a fault. The ERR is expected, so it is squelched exactly like a probing
+  /// `setCustomVar`; without this every connect ended with "device error (code
+  /// illegal argument)" in the activity feed, which reads as a fault and is
+  /// the kind of noise that teaches a user to ignore the feed.
   void _syncDeviceTime() {
     final int nowUnix = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    _squelchNextDeviceError++;
     unawaited(
         send(MeshcoreFrameCodec.setDeviceTime(nowUnix)).catchError((_) {}));
   }
@@ -3067,10 +3126,22 @@ class MeshcoreController extends ChangeNotifier {
         send(MeshcoreFrameCodec.getDeviceTime()).catchError((_) {}));
   }
 
+  /// True once this session has offered the phone's clock to the device.
+  /// One offer is enough: the write either moved the device forward or the
+  /// firmware refused it for being behind, and repeating it would only
+  /// produce the same answer and the same noise.
+  bool _clockOffered = false;
+
   void _trackDeviceClock(MeshcoreInbound f) {
     if (f is! CurrentTimeFrame || f.unixSeconds <= 0) return;
     final int phoneNow = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     _deviceClockOffsetSec = phoneNow - f.unixSeconds;
+    // The device is a couple of seconds behind: offer the phone's clock. A
+    // device that is ahead is left alone, because the firmware would refuse.
+    if (!_clockOffered && _deviceClockOffsetSec > 2) {
+      _clockOffered = true;
+      _syncDeviceTime();
+    }
     // Re-derive freshness for contacts that arrived before we knew
     // the offset (GET_CONTACTS reply can precede CURR_TIME).
     for (final DiscoveredNode n in _nodes.values) {
@@ -4254,8 +4325,8 @@ class MeshcoreController extends ChangeNotifier {
   }
 
   /// Ask the radio for its synced contact list (`CMD_GET_CONTACTS`).
-  Future<void> requestContacts() =>
-      send(MeshcoreFrameCodec.getContacts());
+  Future<void> requestContacts({int? since}) =>
+      send(MeshcoreFrameCodec.getContacts(since: since));
 
   // --- Device-contacts probe (diagnostic) ---------------------------
   // The app's `_contacts` hides keys the user superseded, and the
@@ -4313,6 +4384,42 @@ class MeshcoreController extends ChangeNotifier {
     }
   }
 
+  /// The `lastmod` the radio reported when it last finished streaming its
+  /// contact table. Sent back as `since` so a reconnect asks for changes
+  /// rather than the whole table.
+  int _contactsSince = 0;
+  bool _contactsSyncRequested = false;
+
+  /// The incremental-sync token, for the test that proves a reconnect asks for
+  /// changes rather than the whole table.
+  @visibleForTesting
+  int get contactsSinceForTest => _contactsSince;
+  static const String _kContactsSince = 'mm.contacts.since';
+
+  Future<void> _persistContactsSince(int lastmod) async {
+    final SharedPreferences p = await SharedPreferences.getInstance();
+    await Prefs.setInt(p, _kContactsSince, lastmod);
+  }
+
+  Future<void> _loadContactsSince() async {
+    final SharedPreferences p = await SharedPreferences.getInstance();
+    _contactsSince = p.getInt(_kContactsSince) ?? 0;
+  }
+
+  /// Ask for the table once per connection, incrementally when we know the
+  /// radio's last `lastmod`.
+  Future<void> _syncContactsOnConnect() async {
+    if (!isReady || _contactsSyncRequested) return;
+    _contactsSyncRequested = true;
+    try {
+      await requestContacts(since: _contactsSince == 0 ? null : _contactsSince);
+    } catch (_) {
+      // A refused or unsent request is not fatal: the device-contacts screen
+      // can ask again, and the next connect retries.
+      _contactsSyncRequested = false;
+    }
+  }
+
   void _trackContactProbe(MeshcoreInbound f) {
     if (f is ContactsStartFrame) {
       _deviceContactCount = f.count;
@@ -4324,6 +4431,14 @@ class MeshcoreController extends ChangeNotifier {
       _probing = false;
       final Completer<void>? done = _contactSyncDone;
       if (done != null && !done.isCompleted) done.complete();
+      // The radio states the newest `lastmod` it sent, so the next request can
+      // be incremental. Persisted, because a reconnect after a restart is the
+      // common case and re-streaming the whole table costs BLE seconds.
+      final int lastmod = f.mostRecentLastMod;
+      if (lastmod > _contactsSince) {
+        _contactsSince = lastmod;
+        unawaited(_persistContactsSince(lastmod));
+      }
     }
   }
 

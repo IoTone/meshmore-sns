@@ -1637,7 +1637,7 @@ abstract class AppLocalizations {
   /// No description provided for @gridTitle.
   ///
   /// In en, this message translates to:
-  /// **'Survey'**
+  /// **'Hyperlocal grid'**
   String get gridTitle;
 
   /// No description provided for @gridShowLegend.
@@ -1777,12 +1777,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Radial'**
   String get gridViewRadial;
-
-  /// No description provided for @gridViewGlobe.
-  ///
-  /// In en, this message translates to:
-  /// **'Globe'**
-  String get gridViewGlobe;
 
   /// No description provided for @gridViewPicker.
   ///
@@ -8308,12 +8302,6 @@ abstract class AppLocalizations {
   /// **'Check-in'**
   String get checkinTitle;
 
-  /// No description provided for @checkinEntryTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Check-in'**
-  String get checkinEntryTooltip;
-
   /// No description provided for @checkinIntro.
   ///
   /// In en, this message translates to:
@@ -9316,18 +9304,6 @@ abstract class AppLocalizations {
   /// **'Hollow · no position'**
   String get gridLegendSignalOnly;
 
-  /// No description provided for @gridOpenMap.
-  ///
-  /// In en, this message translates to:
-  /// **'Open the map'**
-  String get gridOpenMap;
-
-  /// No description provided for @gridMoreViews.
-  ///
-  /// In en, this message translates to:
-  /// **'More views'**
-  String get gridMoreViews;
-
   /// No description provided for @gridLegendMore.
   ///
   /// In en, this message translates to:
@@ -9513,12 +9489,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Temperature, humidity and pressure, from nodes that report them.'**
   String get gridPurposeWeather;
-
-  /// No description provided for @gridPurposeGlobe.
-  ///
-  /// In en, this message translates to:
-  /// **'The same positions on a globe, for distance at a glance.'**
-  String get gridPurposeGlobe;
 
   /// No description provided for @gridPurposeTree.
   ///
@@ -9807,6 +9777,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The arrow is this phone\'s compass.'**
   String get mapCompassLegend;
+
+  /// No description provided for @diagnosticsPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Position, as the app sees it'**
+  String get diagnosticsPosition;
+
+  /// No description provided for @diagnosticsPositionRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'radio {lat}, {lon}'**
+  String diagnosticsPositionRadio(Object lat, Object lon);
+
+  /// No description provided for @diagnosticsPositionPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'advert policy {policy}'**
+  String diagnosticsPositionPolicy(Object policy);
+
+  /// No description provided for @diagnosticsPositionPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'phone fix {source}'**
+  String diagnosticsPositionPhone(Object source);
+
+  /// No description provided for @diagnosticsPositionNone.
+  ///
+  /// In en, this message translates to:
+  /// **'none'**
+  String get diagnosticsPositionNone;
+
+  /// No description provided for @sosWordsOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional — the default is used if you clear it.'**
+  String get sosWordsOptional;
+
+  /// No description provided for @sosHoldSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to send the words above to {channel}, with your name and position.'**
+  String sosHoldSummary(Object channel);
+
+  /// No description provided for @sosUseDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Use defaults'**
+  String get sosUseDefaults;
 }
 
 class _AppLocalizationsDelegate
