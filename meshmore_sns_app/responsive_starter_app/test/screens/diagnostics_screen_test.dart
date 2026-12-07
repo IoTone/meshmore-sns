@@ -93,10 +93,36 @@ void main() {
 
     final int before = fake.sent.length; // APP_START already sent
     await openDeveloper(t);
+    // The developer half is a scrolling section: reach the button rather than
+    // assuming it fits, which stopped being true when the section grew.
+    await t.ensureVisible(find.text("Read the radio's clock"));
+    await t.pumpAndSettle();
     await t.tap(find.text("Read the radio's clock"));
     await t.pumpAndSettle();
     expect(fake.sent.length, greaterThan(before));
     expect(find.text('Sent get-time'), findsOneWidget);
+    ctrl.dispose();
+  });
+
+  testWidgets('the raw-record tool sits in the developer section',
+      (WidgetTester t) async {
+    // D10.1 kept the raw send; this is its caller, and it belongs behind the
+    // developer fold rather than beside the one action the page leads with.
+    final (MeshcoreController ctrl, FakeMeshcoreTransport fake) =
+        await pump(t);
+    await t.tap(find.text('Scan & connect'));
+    await t.pumpAndSettle();
+    fake.emit(selfInfoFrame());
+    await t.pumpAndSettle();
+
+    expect(find.text('Send a raw record'), findsNothing,
+        reason: 'folded away by default');
+    await openDeveloper(t);
+    await t.ensureVisible(find.text('Send a raw record'));
+    await t.pumpAndSettle();
+    expect(find.text('Send a raw record'), findsOneWidget);
+    expect(find.textContaining('No contact has a direct route yet'),
+        findsOneWidget);
     ctrl.dispose();
   });
 
