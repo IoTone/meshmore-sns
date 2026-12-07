@@ -465,6 +465,7 @@
     }
   },
   "gridLegendSelf": "Centre marker = you. Cross-hair = N-S / E-W guide.",
+  "gridLegendNorth": "North is up: the top of the circle is true north, not the direction the phone is facing.",
   "gridLegendDot": "A dot is a node we have heard. Brighter means more recent; it fades out over a day.",
   "gridLegendKnown": "A slow growing halo is a node we have messaged directly.",
   "gridLegendFavourite": "Rapid blink in alt-colour = a favourited node.",
@@ -650,8 +651,6 @@
   },
   "gridEmpty": "No nodes in range yet.\n\nA node appears once it announces itself.",
   "gridStatusOffline": "Not connected — Settings → Diagnostics & connect",
-  "gridSwipeModeTooltip": "Swipe mode: swipe left/right for other screens. Tap to pan and zoom this map",
-  "gridPanModeTooltip": "Pan & zoom mode: drags move the map. Tap to swipe between screens again",
   "gridStatusCounts": "{visible} shown · {known} known · {favs, plural, =0{0 contacts} =1{1 contact} other{{favs} contacts}}",
   "@gridStatusCounts": {
     "placeholders": {
@@ -967,7 +966,6 @@
   },
   "dmSend": "Send DM",
   "actionRetrySub": "Send this message again",
-  "actionReply": "Reply",
   "actionCopy": "Copy",
   "actionDeleteLocal": "Delete locally",
   "actionDeleteLocalSub": "Removes this row from your history only — over-the-air messages cannot be recalled.",
@@ -1194,7 +1192,7 @@
   "wxMicroclimatesHeader": "MICROCLIMATES (by place)",
   "wxMicroclimateNearby": "nearby",
   "wxMeasured": "measured",
-  "wxAmbientEmpty": "No weather chatter on this channel yet.",
+  "wxAmbientEmpty": "No measured weather report on this channel in the last 24 h. A number and a unit is a report; \"rain later\" is not.",
   "wxMentionsShort": "{count} mentions",
   "@wxMentionsShort": {
     "placeholders": {
@@ -3829,20 +3827,6 @@
   "gridPurposeTree": "How nodes reach each other, from the routes they advertise.",
   "gridPurposeSnsCells": "Where messages came from, cooling over the last hour.",
   "gridPurposeElevation": "How high each node is, against landmarks.",
-  "meshTreeCounts": "{shown} shown · {input} in · {total} total",
-  "@meshTreeCounts": {
-    "placeholders": {
-      "shown": {
-        "type": "String"
-      },
-      "input": {
-        "type": "String"
-      },
-      "total": {
-        "type": "String"
-      }
-    }
-  },
   "mapNoPositionYet": "Your position is not known yet.",
   "mapNoPositionFind": "Find me",
   "mapNoPositionAsking": "Finding you...",
@@ -3992,7 +3976,7 @@
   "sosHoldSummary": "Hold to send the words above to {channel}, with your name and position.",
   "sosUseDefaults": "Use defaults",
   "wxMicroclimateFromChat": "Read from this channel's messages; newest {ago}.",
-  "wxMicroclimateFromChatNoMessages": "Nothing yet: this reads what people write in this channel.",
+  "wxMicroclimateFromChatNoMessages": "Nothing measured yet: this reads reports people write in this channel, and only ones with a number and a unit.",
   "elevationAskNodes": "Ask nodes for altitude",
   "elevationAsking": "Asking…",
   "elevationNotADistance": "Dots line up side to side, not by distance.",
@@ -4373,7 +4357,14 @@
       }
     }
   },
-  "mapDensityCellArea": "Each square is 250 m across, so every cell covers the same area.",
+  "mapDensityCellArea": "{size} squares, so every cell covers the same ground area.",
+  "@mapDensityCellArea": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "mapDensityCellOpen": "Open this node",
   "bootFailedTitle": "Meshmore SNS could not start.",
   "bootTryAgain": "Try again",
@@ -4387,5 +4378,27 @@
         "type": "String"
       }
     }
-  }
+  },
+  "mapDensityCellSize": "Cells {size}",
+  "@mapDensityCellSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "actionReplyMention": "Reply to {name}",
+  "@actionReplyMention": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "actionReplyMentionSub": "Addresses them by name, the way MeshCore clients read a reply.",
+  "actionQuote": "Quote this message",
+  "actionQuoteSub": "Puts their words in the box; nothing names them.",
+  "actionReplyNoName": "Reply",
+  "actionReplyNoNameSub": "No sender name on this message, so there is nobody to address.",
+  "chatActionsNoRadio": "No radio: a reply or quote waits in the box until one is connected."
 }

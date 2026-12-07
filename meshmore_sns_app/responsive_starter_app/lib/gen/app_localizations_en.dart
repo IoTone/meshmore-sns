@@ -922,6 +922,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Centre marker = you. Cross-hair = N-S / E-W guide.';
 
   @override
+  String get gridLegendNorth =>
+      'North is up: the top of the circle is true north, not the direction the phone is facing.';
+
+  @override
   String get gridLegendDot =>
       'A dot is a node we have heard. Brighter means more recent; it fades out over a day.';
 
@@ -1182,14 +1186,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get gridStatusOffline =>
       'Not connected — Settings → Diagnostics & connect';
-
-  @override
-  String get gridSwipeModeTooltip =>
-      'Swipe mode: swipe left/right for other screens. Tap to pan and zoom this map';
-
-  @override
-  String get gridPanModeTooltip =>
-      'Pan & zoom mode: drags move the map. Tap to swipe between screens again';
 
   @override
   String gridStatusCounts(int visible, int known, int favs) {
@@ -1589,9 +1585,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionRetrySub => 'Send this message again';
 
   @override
-  String get actionReply => 'Reply';
-
-  @override
   String get actionCopy => 'Copy';
 
   @override
@@ -1930,7 +1923,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wxMeasured => 'measured';
 
   @override
-  String get wxAmbientEmpty => 'No weather chatter on this channel yet.';
+  String get wxAmbientEmpty =>
+      'No measured weather report on this channel in the last 24 h. A number and a unit is a report; \"rain later\" is not.';
 
   @override
   String wxMentionsShort(int count) {
@@ -5584,11 +5578,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'How high each node is, against landmarks.';
 
   @override
-  String meshTreeCounts(String shown, String input, String total) {
-    return '$shown shown · $input in · $total total';
-  }
-
-  @override
   String get mapNoPositionYet => 'Your position is not known yet.';
 
   @override
@@ -5793,7 +5782,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wxMicroclimateFromChatNoMessages =>
-      'Nothing yet: this reads what people write in this channel.';
+      'Nothing measured yet: this reads reports people write in this channel, and only ones with a number and a unit.';
 
   @override
   String get elevationAskNodes => 'Ask nodes for altitude';
@@ -6430,8 +6419,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mapDensityCellArea =>
-      'Each square is 250 m across, so every cell covers the same area.';
+  String mapDensityCellArea(String size) {
+    return '$size squares, so every cell covers the same ground area.';
+  }
 
   @override
   String get mapDensityCellOpen => 'Open this node';
@@ -6452,4 +6442,36 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0 · $body';
   }
+
+  @override
+  String mapDensityCellSize(String size) {
+    return 'Cells $size';
+  }
+
+  @override
+  String actionReplyMention(String name) {
+    return 'Reply to $name';
+  }
+
+  @override
+  String get actionReplyMentionSub =>
+      'Addresses them by name, the way MeshCore clients read a reply.';
+
+  @override
+  String get actionQuote => 'Quote this message';
+
+  @override
+  String get actionQuoteSub =>
+      'Puts their words in the box; nothing names them.';
+
+  @override
+  String get actionReplyNoName => 'Reply';
+
+  @override
+  String get actionReplyNoNameSub =>
+      'No sender name on this message, so there is nobody to address.';
+
+  @override
+  String get chatActionsNoRadio =>
+      'No radio: a reply or quote waits in the box until one is connected.';
 }

@@ -436,6 +436,7 @@
     }
   },
   "gridLegendSelf": "中央 = 自分。十字 = 南北 / 東西の目安。",
+  "gridLegendNorth": "上が北です。円の上は端末の向きではなく真北を示します。",
   "gridLegendDot": "点は受信したノードです。明るいほど新しく、1日かけて消えていきます。",
   "gridLegendKnown": "ゆっくり広がる輪は、直接やり取りしたことのあるノードです。",
   "gridLegendFavourite": "別色での速い点滅 = お気に入りのノード。",
@@ -611,8 +612,6 @@
   },
   "gridEmpty": "まだ範囲内にノードがありません。\n\nノードが自分を知らせると表示されます。",
   "gridStatusOffline": "未接続 — 設定 → 診断で接続",
-  "gridSwipeModeTooltip": "スワイプモード:左右にスワイプで他の画面へ。タップでこのマップを移動・ズーム",
-  "gridPanModeTooltip": "移動・ズームモード:ドラッグでマップを移動。タップで画面スワイプに戻る",
   "gridStatusCounts": "{visible}件 表示 · {known}件 既知 · {favs, plural, =0{0件 連絡先} other{{favs}件 連絡先}}",
   "gridNotConnected": "メッシュに未接続",
   "voiceSettingsTitle": "音声 (TTS 品質)",
@@ -887,7 +886,6 @@
   },
   "dmSend": "DM 送信",
   "actionRetrySub": "このメッセージをもう一度送信",
-  "actionReply": "返信",
   "actionCopy": "コピー",
   "actionDeleteLocal": "ローカル削除",
   "actionDeleteLocalSub": "履歴からこの行のみ削除 — OTA 送信済みのメッセージは取り消せません。",
@@ -1114,7 +1112,7 @@
   "wxMicroclimatesHeader": "微気候（場所別）",
   "wxMicroclimateNearby": "近く",
   "wxMeasured": "実測",
-  "wxAmbientEmpty": "このチャンネルにはまだ天気の話題がありません。",
+  "wxAmbientEmpty": "このチャンネルでは過去 24 時間に測定値のある天気報告はありません。数値と単位があるものだけを報告として扱います。",
   "wxMentionsShort": "{count} 件の言及",
   "@wxMentionsShort": {
     "placeholders": {
@@ -2493,20 +2491,6 @@
   "gridPurposeTree": "ノード同士の経路（広告されたルートより）。",
   "gridPurposeSnsCells": "メッセージの発信元を直近1時間で。",
   "gridPurposeElevation": "各ノードの高度を地形と比較して。",
-  "meshTreeCounts": "表示 {shown} · 入力 {input} · 合計 {total}",
-  "@meshTreeCounts": {
-    "placeholders": {
-      "shown": {
-        "type": "String"
-      },
-      "input": {
-        "type": "String"
-      },
-      "total": {
-        "type": "String"
-      }
-    }
-  },
   "mapNoPositionYet": "現在地がまだ分かりません。",
   "mapNoPositionFind": "現在地を取得",
   "mapNoPositionAsking": "取得中...",
@@ -2559,8 +2543,8 @@
   "sosWordsOptional": "任意 — 空にすると既定の文言で送信します。",
   "sosHoldSummary": "長押しで、上の文言を名前と位置とともに {channel} へ送信します。",
   "sosUseDefaults": "既定に戻す",
-  "wxMicroclimateFromChatNoMessages": "まだありません。このチャンネルに書かれた内容から読み取ります。",
-  "wxMicroclimateFromChat": "このチャンネルの発言から読み取りました。最新は{ago}。",
+  "wxMicroclimateFromChatNoMessages": "まだ測定値はありません。このチャンネルに書かれた報告のうち、数値と単位があるものだけを読み取ります。",
+  "wxMicroclimateFromChat": "このチャンネルのメッセージから読み取り。最新 {ago}。",
   "elevationAskNodes": "各ノードに高度を問い合わせる",
   "elevationAsking": "問い合わせ中…",
   "elevationNotADistance": "点は横並びで、距離の順ではありません。",
@@ -2823,9 +2807,17 @@
   "mapDensityShow": "セルごとのノード密度",
   "mapDensityHide": "ノード密度を隠す",
   "mapDensityCellTitle": "{count, plural, =1{この区画に 1 ノード} other{この区画に {count} ノード}}",
-  "mapDensityCellArea": "各区画は一辺 250 m で、どのセルも同じ面積です。",
+  "mapDensityCellArea": "{size} の区画で、どのセルも同じ面積です。",
   "mapDensityCellOpen": "このノードを開く",
   "bootFailedTitle": "Meshmore SNS を起動できませんでした。",
   "bootTryAgain": "再試行",
-  "notifGroupBody": "{count, plural, other{{count} 件}} · {body}"
+  "notifGroupBody": "{count, plural, other{{count} 件}} · {body}",
+  "mapDensityCellSize": "セル {size}",
+  "actionReplyMention": "{name} に返信",
+  "actionReplyMentionSub": "名前を宛先にします。MeshCore のクライアントはこれを返信として読みます。",
+  "actionQuote": "このメッセージを引用",
+  "actionQuoteSub": "相手の言葉を入力欄に入れます。名前は宛先になりません。",
+  "actionReplyNoName": "返信",
+  "actionReplyNoNameSub": "このメッセージには送信者名がないため、宛先にできる相手がいません。",
+  "chatActionsNoRadio": "無線が未接続です。返信や引用は入力欄に保持され、接続後に使えます。"
 }

@@ -1688,6 +1688,12 @@ abstract class AppLocalizations {
   /// **'Centre marker = you. Cross-hair = N-S / E-W guide.'**
   String get gridLegendSelf;
 
+  /// No description provided for @gridLegendNorth.
+  ///
+  /// In en, this message translates to:
+  /// **'North is up: the top of the circle is true north, not the direction the phone is facing.'**
+  String get gridLegendNorth;
+
   /// No description provided for @gridLegendDot.
   ///
   /// In en, this message translates to:
@@ -2119,18 +2125,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not connected — Settings → Diagnostics & connect'**
   String get gridStatusOffline;
-
-  /// No description provided for @gridSwipeModeTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Swipe mode: swipe left/right for other screens. Tap to pan and zoom this map'**
-  String get gridSwipeModeTooltip;
-
-  /// No description provided for @gridPanModeTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Pan & zoom mode: drags move the map. Tap to swipe between screens again'**
-  String get gridPanModeTooltip;
 
   /// No description provided for @gridStatusCounts.
   ///
@@ -2714,12 +2708,6 @@ abstract class AppLocalizations {
   /// **'Send this message again'**
   String get actionRetrySub;
 
-  /// No description provided for @actionReply.
-  ///
-  /// In en, this message translates to:
-  /// **'Reply'**
-  String get actionReply;
-
   /// No description provided for @actionCopy.
   ///
   /// In en, this message translates to:
@@ -3299,7 +3287,7 @@ abstract class AppLocalizations {
   /// No description provided for @wxAmbientEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No weather chatter on this channel yet.'**
+  /// **'No measured weather report on this channel in the last 24 h. A number and a unit is a report; \"rain later\" is not.'**
   String get wxAmbientEmpty;
 
   /// No description provided for @wxMentionsShort.
@@ -9346,12 +9334,6 @@ abstract class AppLocalizations {
   /// **'How high each node is, against landmarks.'**
   String get gridPurposeElevation;
 
-  /// No description provided for @meshTreeCounts.
-  ///
-  /// In en, this message translates to:
-  /// **'{shown} shown · {input} in · {total} total'**
-  String meshTreeCounts(String shown, String input, String total);
-
   /// No description provided for @mapNoPositionYet.
   ///
   /// In en, this message translates to:
@@ -9673,7 +9655,7 @@ abstract class AppLocalizations {
   /// No description provided for @wxMicroclimateFromChatNoMessages.
   ///
   /// In en, this message translates to:
-  /// **'Nothing yet: this reads what people write in this channel.'**
+  /// **'Nothing measured yet: this reads reports people write in this channel, and only ones with a number and a unit.'**
   String get wxMicroclimateFromChatNoMessages;
 
   /// No description provided for @elevationAskNodes.
@@ -10729,8 +10711,8 @@ abstract class AppLocalizations {
   /// No description provided for @mapDensityCellArea.
   ///
   /// In en, this message translates to:
-  /// **'Each square is 250 m across, so every cell covers the same area.'**
-  String get mapDensityCellArea;
+  /// **'{size} squares, so every cell covers the same ground area.'**
+  String mapDensityCellArea(String size);
 
   /// No description provided for @mapDensityCellOpen.
   ///
@@ -10755,6 +10737,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 message} other{{count} messages}} · {body}'**
   String notifGroupBody(int count, String body);
+
+  /// No description provided for @mapDensityCellSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Cells {size}'**
+  String mapDensityCellSize(String size);
+
+  /// No description provided for @actionReplyMention.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply to {name}'**
+  String actionReplyMention(String name);
+
+  /// No description provided for @actionReplyMentionSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Addresses them by name, the way MeshCore clients read a reply.'**
+  String get actionReplyMentionSub;
+
+  /// No description provided for @actionQuote.
+  ///
+  /// In en, this message translates to:
+  /// **'Quote this message'**
+  String get actionQuote;
+
+  /// No description provided for @actionQuoteSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Puts their words in the box; nothing names them.'**
+  String get actionQuoteSub;
+
+  /// No description provided for @actionReplyNoName.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get actionReplyNoName;
+
+  /// No description provided for @actionReplyNoNameSub.
+  ///
+  /// In en, this message translates to:
+  /// **'No sender name on this message, so there is nobody to address.'**
+  String get actionReplyNoNameSub;
+
+  /// No description provided for @chatActionsNoRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'No radio: a reply or quote waits in the box until one is connected.'**
+  String get chatActionsNoRadio;
 }
 
 class _AppLocalizationsDelegate

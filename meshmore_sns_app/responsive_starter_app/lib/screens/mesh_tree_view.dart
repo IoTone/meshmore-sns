@@ -27,6 +27,34 @@ import '../ui/mm_shape.dart';
 /// work). Compared to the radial view this is *connectivity, not
 /// recency* — every edge in the picture is a confirmed route.
 class MeshTreeView extends StatefulWidget {
+  /// Every depth the slider can hold, plus the "no limit" stop.
+  ///
+  /// It used to be 0..6 with 6 meaning All, so the last step before All was
+  /// five hops — and on a mesh whose routes are mostly unlearned there is
+  /// nothing between five and everything, which made the control feel like a
+  /// switch. Ten hops is the real next step down from All: it is under the
+  /// firmware's own path ceiling, so "≤10" and "All" differ only by the peers
+  /// whose route the radio has not learned.
+  static const List<int> hopStops = <int>[0, 1, 2, 3, 4, 5, 10, allHops];
+
+  /// The stop that applies no depth limit at all.
+  static const int allHops = 99;
+
+  /// The slider position for a depth.
+  @visibleForTesting
+  static int hopIndex(int hops) {
+    if (hops >= allHops) return hopStops.length - 1;
+    final int i = hopStops.indexOf(hops);
+    if (i >= 0) return i;
+    // A value that is not a stop lands on the nearest stop at or below it, so
+    // an old depth can never select All by accident.
+    int best = 0;
+    for (int k = 0; k < hopStops.length; k++) {
+      if (hopStops[k] <= hops) best = k;
+    }
+    return best;
+  }
+
   const MeshTreeView({
     super.key,
     this.filteredNodes,
@@ -59,7 +87,7 @@ class _MeshTreeViewState extends State<MeshTreeView>
   /// almost every MeshCore contact is flood-routed, so a lower default
   /// shows only the handful of direct/repeater peers (the "3 nodes"
   /// surprise). Start wide; the user dials *down* to declutter.
-  int _maxHops = 6;
+  int _maxHops = MeshTreeView.allHops;
 
   /// When true the view continuously scales/pans to frame the whole
   /// graph (so a few-hundred-node cloud is always visible). Disabled
@@ -259,12 +287,6 @@ class _MeshTreeViewState extends State<MeshTreeView>
       maxHops: _maxHops,
     );
 
-    // Diagnostic counts — localise any "nodes missing" issue to the
-    // filter (input vs shown) vs rendering (shown vs what's drawn).
-    final int totalNodes = mc.nodes.length;
-    final int inputNodes = (widget.filteredNodes ?? mc.nodes).length;
-    final int shownPeers = graph.nodes.length - 1; // minus self
-
     return LayoutBuilder(
       builder: (BuildContext _, BoxConstraints c) {
         final Size size = Size(c.maxWidth, c.maxHeight);
@@ -325,15 +347,16 @@ class _MeshTreeViewState extends State<MeshTreeView>
                 ),
               ),
             ),
-            // Nothing but us: one sentence in the shape every other view
-            // uses, rather than a line painted inside the canvas.
+            // Nothing but us. A hop limit can no longer cause this: a peer
+            // whose depth is unknown is never filtered out (see
+            // `MeshGraph.fromController`), because an unknown depth is not a
+            // deep one. So this is the one real "nothing" — no peers yet — and
+            // it is a sync question, not a filter question.
             if (graph.nodes.length <= 1)
               Positioned.fill(
-                child: IgnorePointer(
-                  child: GridNotice(
-                    message: l.meshTreeEmpty,
-                    icon: Icons.account_tree,
-                  ),
+                child: GridNotice(
+                  message: l.meshTreeEmpty,
+                  icon: Icons.account_tree,
                 ),
               ),
             // Recenter overlay — listens to the transformation
@@ -345,47 +368,34 @@ class _MeshTreeViewState extends State<MeshTreeView>
             if (!_autoFit)
               Positioned(
                 right: 12,
-                bottom: 12,
+                // Above the hop slider, which owns the bottom strip: both at
+                // `bottom: 12` meant this button was painted under the slider
+                // and could not be tapped (seen on device).
+                bottom: _HopSlider.stripHeight + 20,
                 child: FilledButton.tonalIcon(
                   icon: const Icon(Icons.center_focus_strong, size: 16),
                   label: Text(l.meshTreeRecenter),
                   onPressed: _recenter,
                 ),
               ),
-            // Diagnostic chip — input → shown counts.
-            Positioned(
-              left: 12,
-              top: 12,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: cs.surface.withValues(alpha: .82),
-                  borderRadius: mmRadius(context, 6),
-                  border: Border.all(color: cs.outline.withValues(alpha: .5)),
-                ),
-                child: Text(
-                  l.meshTreeCounts('$shownPeers', '$inputNodes', '$totalNodes'),
-                  style: TextStyle(
-                    color: cs.onSurfaceVariant,
-                    fontSize: context.skin.type.sizeMicro,
-                    fontFamily: context.skin.type.monoFamily,
-                  ),
-                ),
-              ),
-            ),
-            // Hop-depth slider — trims the tree to peers within
-            // N hops. 0 = Direct, 6 = All (incl. advert-only
-            // floaters). Default 2.
+            // Hop-depth slider — trims the tree to peers whose *known* route
+            // is within N hops. Peers whose route the radio has not learned
+            // stay, drawn as floaters: a limit cannot exclude a depth nobody
+            // measured. Default 6 keeps everything visible on a mesh with no
+            // learned routes, which is the public mesh most of the time.
             Positioned(
               left: 12,
               right: 12,
               bottom: 12,
               child: _HopSlider(
-                value: _maxHops,
+                index: MeshTreeView.hopIndex(_maxHops),
+                stops: MeshTreeView.hopStops.length,
                 label: _hopLabel(_maxHops, l),
                 cs: cs,
-                onChanged: (int v) {
-                  if (v != _maxHops) setState(() => _maxHops = v);
+                onChanged: (int i) {
+                  final int hops = MeshTreeView.hopStops[
+                      i.clamp(0, MeshTreeView.hopStops.length - 1)];
+                  if (hops != _maxHops) setState(() => _maxHops = hops);
                 },
               ),
             ),
@@ -396,10 +406,8 @@ class _MeshTreeViewState extends State<MeshTreeView>
   }
 
   String _hopLabel(int hops, AppLocalizations l) {
+    if (hops >= MeshTreeView.allHops) return l.meshTreeHopsFlood;
     if (hops <= 0) return l.meshTreeHopsDirect;
-    // Top of the range = "everything", which in practice is mostly
-    // flood-routed contacts — label it the way the official app does.
-    if (hops >= 6) return l.meshTreeHopsFlood;
     return l.meshTreeHopsN(hops);
   }
 }
@@ -407,13 +415,23 @@ class _MeshTreeViewState extends State<MeshTreeView>
 /// Compact hop-depth slider for the tree view. 0..6 with a label
 /// chip showing the current setting.
 class _HopSlider extends StatelessWidget {
+  /// The strip's own height, so anything placed above it can clear it without
+  /// guessing. A Slider is 48 dp and the container adds its padding.
+  static const double stripHeight = 56;
+
   const _HopSlider({
-    required this.value,
+    required this.index,
+    required this.stops,
     required this.label,
     required this.cs,
     required this.onChanged,
   });
-  final int value;
+
+  /// The current stop's position, not its hop count: the ladder is uneven
+  /// (0..5, 10, All) and a slider over hop counts would put five and ten a
+  /// pixel apart.
+  final int index;
+  final int stops;
   final String label;
   final ColorScheme cs;
   final ValueChanged<int> onChanged;
@@ -445,10 +463,10 @@ class _HopSlider extends StatelessWidget {
           ),
           Expanded(
             child: Slider(
-              value: value.toDouble(),
+              value: index.toDouble(),
               min: 0,
-              max: 6,
-              divisions: 6,
+              max: (stops - 1).toDouble(),
+              divisions: stops - 1,
               onChanged: (double v) => onChanged(v.round()),
             ),
           ),

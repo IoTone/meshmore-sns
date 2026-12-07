@@ -875,6 +875,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gridLegendSelf => '中央 = 自分。十字 = 南北 / 東西の目安。';
 
   @override
+  String get gridLegendNorth => '上が北です。円の上は端末の向きではなく真北を示します。';
+
+  @override
   String get gridLegendDot => '点は受信したノードです。明るいほど新しく、1日かけて消えていきます。';
 
   @override
@@ -1118,12 +1121,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gridStatusOffline => '未接続 — 設定 → 診断で接続';
-
-  @override
-  String get gridSwipeModeTooltip => 'スワイプモード:左右にスワイプで他の画面へ。タップでこのマップを移動・ズーム';
-
-  @override
-  String get gridPanModeTooltip => '移動・ズームモード:ドラッグでマップを移動。タップで画面スワイプに戻る';
 
   @override
   String gridStatusCounts(int visible, int known, int favs) {
@@ -1506,9 +1503,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get actionRetrySub => 'このメッセージをもう一度送信';
 
   @override
-  String get actionReply => '返信';
-
-  @override
   String get actionCopy => 'コピー';
 
   @override
@@ -1840,7 +1834,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get wxMeasured => '実測';
 
   @override
-  String get wxAmbientEmpty => 'このチャンネルにはまだ天気の話題がありません。';
+  String get wxAmbientEmpty =>
+      'このチャンネルでは過去 24 時間に測定値のある天気報告はありません。数値と単位があるものだけを報告として扱います。';
 
   @override
   String wxMentionsShort(int count) {
@@ -5354,11 +5349,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gridPurposeElevation => '各ノードの高度を地形と比較して。';
 
   @override
-  String meshTreeCounts(String shown, String input, String total) {
-    return '表示 $shown · 入力 $input · 合計 $total';
-  }
-
-  @override
   String get mapNoPositionYet => '現在地がまだ分かりません。';
 
   @override
@@ -5554,12 +5544,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String wxMicroclimateFromChat(Object ago) {
-    return 'このチャンネルの発言から読み取りました。最新は$ago。';
+    return 'このチャンネルのメッセージから読み取り。最新 $ago。';
   }
 
   @override
   String get wxMicroclimateFromChatNoMessages =>
-      'まだありません。このチャンネルに書かれた内容から読み取ります。';
+      'まだ測定値はありません。このチャンネルに書かれた報告のうち、数値と単位があるものだけを読み取ります。';
 
   @override
   String get elevationAskNodes => '各ノードに高度を問い合わせる';
@@ -6170,7 +6160,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get mapDensityCellArea => '各区画は一辺 250 m で、どのセルも同じ面積です。';
+  String mapDensityCellArea(String size) {
+    return '$size の区画で、どのセルも同じ面積です。';
+  }
 
   @override
   String get mapDensityCellOpen => 'このノードを開く';
@@ -6190,4 +6182,33 @@ class AppLocalizationsJa extends AppLocalizations {
     );
     return '$_temp0 · $body';
   }
+
+  @override
+  String mapDensityCellSize(String size) {
+    return 'セル $size';
+  }
+
+  @override
+  String actionReplyMention(String name) {
+    return '$name に返信';
+  }
+
+  @override
+  String get actionReplyMentionSub =>
+      '名前を宛先にします。MeshCore のクライアントはこれを返信として読みます。';
+
+  @override
+  String get actionQuote => 'このメッセージを引用';
+
+  @override
+  String get actionQuoteSub => '相手の言葉を入力欄に入れます。名前は宛先になりません。';
+
+  @override
+  String get actionReplyNoName => '返信';
+
+  @override
+  String get actionReplyNoNameSub => 'このメッセージには送信者名がないため、宛先にできる相手がいません。';
+
+  @override
+  String get chatActionsNoRadio => '無線が未接続です。返信や引用は入力欄に保持され、接続後に使えます。';
 }
