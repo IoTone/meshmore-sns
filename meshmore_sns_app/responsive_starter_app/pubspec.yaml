@@ -135,6 +135,7 @@ dependencies:
   # `archiveSha256`/`librarySha256` in its own manifest. A patch release would
   # be a different native binary, so it has to be a deliberate change here.
   avif_native: 0.2.0
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:
@@ -409,11 +410,4 @@ flutter_launcher_icons:
     image_path: "assets/images/ios/AppIcon-1024-branded.png"
     background_color: "#101014"
     theme_color: "#101014"
-  windows:
-    generate: true
-    image_path: "assets/images/ios/AppIcon-1024-branded.png"
-    icon_size: 48 # min:48, max:256, default: 48
-  macos:
-    generate: true
-    image_path: "assets/images/ios/AppIcon-1024-branded.png"
 
