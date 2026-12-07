@@ -1584,17 +1584,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dmSend => 'Send DM';
 
   @override
-  String get actionRetrySub => 'Send this message again';
-
-  @override
   String get actionCopy => 'Copy';
 
   @override
   String get actionDeleteLocal => 'Delete locally';
-
-  @override
-  String get actionDeleteLocalSub =>
-      'Removes this row from your history only — over-the-air messages cannot be recalled.';
 
   @override
   String get actionCopied => 'Copied to clipboard';
@@ -2162,6 +2155,15 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get meshTreeKey => '■ repeater   ● client   ◆ room   ○ advert only';
+
+  @override
+  String get meshTreeLearnRoutes => 'Ask the radio for routes';
+
+  @override
+  String get meshTreeLearning => 'Asking the radio…';
 
   @override
   String get meshTreeNoRoutes =>
@@ -5373,10 +5375,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The saved list could not be read, so nothing is blocked right now. A copy of the damaged file is kept, and new blocks will be saved normally.';
 
   @override
-  String get reportActionSub =>
-      'Writes a file on this device for you to send. Nothing leaves the app.';
-
-  @override
   String sosDestinationContactsLimit(int count) {
     return 'Up to $count contacts';
   }
@@ -5911,13 +5909,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get chatMediaPrivateOnly =>
+      'Photos and voice: direct messages and private channels only.';
+
+  @override
   String mediaReachScope(String scope) {
-    return 'Goes out under the radio\'s region scope $scope: everyone in that region who can hear your radio.';
+    return 'Region scope $scope.';
   }
 
   @override
   String get mediaReachNoScope =>
-      'No region scope is set on the radio, so everyone who can hear it receives this.';
+      'No region scope set: everyone in range receives this.';
 
   @override
   String get mediaReachUnknown =>
@@ -6116,9 +6118,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get actionForward => 'Forward';
-
-  @override
-  String get actionForwardSub => 'Into another conversation\'s composer.';
 
   @override
   String get forwardNoTarget =>
@@ -6418,6 +6417,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'Nobody has reported an altitude yet. Ask a peer that carries a sensor, or wait for one to advertise.';
 
   @override
+  String get mapKeyTitle => 'Map key';
+
+  @override
+  String get mapKeyRepeater => 'Repeater';
+
+  @override
+  String get mapKeyClient => 'Client radio';
+
+  @override
+  String get mapKeyYou => 'You';
+
+  @override
+  String get mapKeyHeading => 'Which way the phone points';
+
+  @override
+  String get mapKeyReach => 'Estimated reach of a peer';
+
+  @override
+  String get mapKeyDensity => 'Nodes per square';
+
+  @override
+  String mapMessageBubble(String name) {
+    return 'A message from $name just arrived';
+  }
+
+  @override
   String get mapDensityShow => 'Node density per cell';
 
   @override
@@ -6481,22 +6506,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get actionReplyMentionSub =>
-      'Addresses them by name, the way MeshCore clients read a reply.';
-
-  @override
   String get actionQuote => 'Quote this message';
 
   @override
-  String get actionQuoteSub =>
-      'Puts their words in the box; nothing names them.';
-
-  @override
   String get actionReplyNoName => 'Reply';
-
-  @override
-  String get actionReplyNoNameSub =>
-      'No sender name on this message, so there is nobody to address.';
 
   @override
   String get chatActionsNoRadio =>

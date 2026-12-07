@@ -20,6 +20,7 @@ import '../geofence/geofence_store.dart';
 import '../maps/basemap.dart';
 import '../maps/coverage_quilt.dart';
 import '../maps/density_overlay.dart';
+import '../maps/message_bubble.dart';
 import '../theme/viz_palette.dart';
 import '../maps/basemap_prefs.dart';
 import '../maps/compass.dart';
@@ -328,15 +329,36 @@ class _StreetMapViewState extends State<StreetMapView> {
   late final bool _ownsCompass;
 
   /// A peer's reach estimate in metres, from its signal and role.
-  double _reachMeters(DiscoveredNode n, MeshcoreController mc, SelfInfo? si) =>
-      estimatedPeerReachMeters(
-        rssiDbm: n.rssi?.toDouble(),
-        distanceMeters: mc.distanceMetersTo(n.latitude!, n.longitude!),
-        peerType: n.type,
-        ourSpreadingFactor: si?.spreadingFactor ?? 7,
-        ourBandwidthKhz: si?.bandwidthKhz ?? 125.0,
-        ourTxPowerDbm: si?.txPowerDbm ?? 14,
-      );
+  /// The radius of a peer's reach ring, or null when nothing was measured.
+  ///
+  /// A ring is a claim about *this peer*, so it needs evidence: a signal
+  /// strength, or at least the distance we heard it from. Without either, the
+  /// honest drawing is no ring — the old fallback drew the *radio's* link-budget
+  /// range, which for the USA/Canada preset is tens of kilometres, so every
+  /// unmeasured peer got a circle far larger than anything the map could show
+  /// and the picture read as a field of huge green bubbles rather than as a
+  /// mesh.
+  ///
+  /// The cap is the second half of the same point: on the ground, with a mast at
+  /// one end and a handset at the other, a few kilometres is the practical
+  /// ceiling whatever the link budget says. A ring beyond that would describe the
+  /// radio rather than the peer, which is the self ring's job.
+  static const double kPeerReachCeilingMeters = 5000;
+
+  double? _reachMeters(
+      DiscoveredNode n, MeshcoreController mc, SelfInfo? si) {
+    final double? distance = mc.distanceMetersTo(n.latitude!, n.longitude!);
+    if (n.rssi == null && distance == null) return null;
+    final double meters = estimatedPeerReachMeters(
+      rssiDbm: n.rssi?.toDouble(),
+      distanceMeters: distance,
+      peerType: n.type,
+      ourSpreadingFactor: si?.spreadingFactor ?? 7,
+      ourBandwidthKhz: si?.bandwidthKhz ?? 125.0,
+      ourTxPowerDbm: si?.txPowerDbm ?? 14,
+    );
+    return meters.clamp(200, kPeerReachCeilingMeters);
+  }
 
   /// R25+3 / R61 — basemap source. Starts on OSM; the picker offers
   /// every source in the maps catalogue (built-ins + custom servers).
@@ -348,6 +370,24 @@ class _StreetMapViewState extends State<StreetMapView> {
   /// the Studio picker was a dead control: it changed [_sourceId] and the
   /// vector layer ignored it, so choosing USGS Imagery did nothing.
   String? _rasterOverride;
+
+  /// One-second tick that keeps a message bubble's fade honest.
+  ///
+  /// Only runs while a bubble is alive: a map that ticks every second forever
+  /// to fade a mark that is not drawn is a battery complaint waiting to happen.
+  Timer? _bubbleTick;
+
+  void _ensureBubbleTick(bool anyLive) {
+    if (anyLive && _bubbleTick == null) {
+      _bubbleTick = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        setState(() {});
+      });
+    } else if (!anyLive && _bubbleTick != null) {
+      _bubbleTick!.cancel();
+      _bubbleTick = null;
+    }
+  }
 
   @override
   void initState() {
@@ -396,6 +436,7 @@ class _StreetMapViewState extends State<StreetMapView> {
 
   @override
   void dispose() {
+    _bubbleTick?.cancel();
     _warm?.cancel();
     _saveView?.cancel();
     _compass.removeListener(_onCompass);
@@ -564,6 +605,92 @@ class _StreetMapViewState extends State<StreetMapView> {
       }
     });
     BasemapPrefs.save(_rasterOverride);
+  }
+
+  /// The map's key: one row per mark, in the order they are drawn.
+  Future<void> _showKey(
+      BuildContext context, AppLocalizations l) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext c) {
+        final MmSkin skin = c.skin;
+        Widget row(Widget glyph, String label) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              child: Row(
+                children: <Widget>[
+                  SizedBox(width: 32, height: 20, child: Center(child: glyph)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(label,
+                        style: TextStyle(
+                            color: skin.color.fg,
+                            fontSize: skin.type.sizeBodyLg)),
+                  ),
+                ],
+              ),
+            );
+        Widget square(Color colour) => Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                  color: colour,
+                  border: Border.all(color: skin.color.fg, width: 1)),
+            );
+        Widget circle(Color colour) => Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                  color: colour,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: skin.color.fg, width: 1)),
+            );
+        return SafeArea(
+          top: false,
+          child: ListView(
+            key: const ValueKey<String>('map-key-sheet'),
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 12),
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                child: Text(l.mapKeyTitle,
+                    style: TextStyle(
+                        color: skin.color.fgMuted,
+                        fontSize: skin.type.sizeSm,
+                        letterSpacing: 1.4,
+                        fontWeight: FontWeight.w600)),
+              ),
+              row(square(VizPalette.repeater), l.mapKeyRepeater),
+              row(circle(VizPalette.companion), l.mapKeyClient),
+              row(circle(skin.color.fg), l.mapKeyYou),
+              row(
+                  Icon(Icons.navigation,
+                      size: 16, color: skin.color.fgMuted),
+                  l.mapKeyHeading),
+              row(
+                  Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                            color: skin.color.accent, width: 1.2)),
+                  ),
+                  l.mapKeyReach),
+              row(
+                  Container(
+                    width: 16,
+                    height: 16,
+                    color: VizPalette.of(skin)
+                        .accent
+                        .withValues(alpha: 0.35)),
+                  l.mapKeyDensity),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   /// The event-layer switches. A sheet rather than a menu because there is one
@@ -884,17 +1011,35 @@ class _StreetMapViewState extends State<StreetMapView> {
         StreetMapView.metersPerPixel(_zoom, selfLat ?? 0);
     final List<CircleMarker> peerReachRings = <CircleMarker>[
       for (final DiscoveredNode n in withLoc)
-        if (StreetMapView.reachRingReadable(
-            _reachMeters(n, mc, si), viewportMeters))
-          CircleMarker(
-            point: LatLng(n.latitude!, n.longitude!),
-            radius: _reachMeters(n, mc, si),
-            useRadiusInMeter: true,
-            color: const Color(0x00000000),
-            borderColor: cs.tertiary.withValues(alpha: .55),
-            borderStrokeWidth: 1.0,
-          ),
+        if (_reachMeters(n, mc, si) case final double meters)
+          if (StreetMapView.reachRingReadable(meters, viewportMeters))
+            CircleMarker(
+              point: LatLng(n.latitude!, n.longitude!),
+              radius: meters,
+              useRadiusInMeter: true,
+              color: const Color(0x00000000),
+              borderColor: cs.tertiary.withValues(alpha: .55),
+              borderStrokeWidth: 1.0,
+            ),
     ];
+    // Who has spoken in the last minute, at the place they spoke from. A node
+    // with no position is left out rather than pinned to our own fix: a bubble
+    // at the wrong place is a worse answer than no bubble.
+    final DateTime now = DateTime.now();
+    final List<MessageBubbleMark> bubbles = <MessageBubbleMark>[
+      for (final MapEntry<String, DateTime> e in mc.recentSpeakers.entries)
+        if (now.difference(e.value) <= MeshcoreController.recentSpeakerWindow)
+          if (mc.nodeByPubKey(e.key) case final DiscoveredNode n)
+            if (n.latitude != null && n.longitude != null)
+              MessageBubbleMark(
+                node: n,
+                remaining: 1 -
+                    now.difference(e.value).inMilliseconds /
+                        MeshcoreController.recentSpeakerWindow.inMilliseconds,
+              ),
+    ];
+    _ensureBubbleTick(bubbles.isNotEmpty);
+
     final List<LatLng> trail = StreetMapView.trailPathFor(
       mc.ownTrail,
       selfLat: hasFix ? selfLat : null,
@@ -1123,6 +1268,25 @@ class _StreetMapViewState extends State<StreetMapView> {
                         ),
                       ),
                     ),
+                  // A bubble over whoever just spoke, under the self marker so
+                  // the reader's own position is never covered.
+                  for (final MessageBubbleMark b in bubbles)
+                    Marker(
+                      point: LatLng(b.node.latitude!, b.node.longitude!),
+                      width: MessageBubble.size,
+                      height: MessageBubble.size,
+                      alignment: Alignment.center,
+                      child: IgnorePointer(
+                        child: MessageBubble(
+                          key: ValueKey<String>(
+                              'map-msg-bubble-${b.node.pubKeyHex}'),
+                          remaining: b.remaining,
+                          color: VizPalette.companion,
+                          label: l.mapMessageBubble(
+                              b.node.name.isEmpty ? b.node.shortId : b.node.name),
+                        ),
+                      ),
+                    ),
                   // Self marker last so it sits on top.
                   if (hasFix)
                     Marker(
@@ -1209,53 +1373,6 @@ class _StreetMapViewState extends State<StreetMapView> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              // Reporting a place is a labelled control, not only a
-              // long-press: a hidden gesture was the only way in and the
-              // empty state had to teach it in a sentence (UX audit C7). The
-              // long-press stays as the fast path, and the point reported is
-              // the one at the middle of the screen.
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Material(
-                    // Solid, and the edge is the control-border tier: the
-                    // label sits on a map, and at 92 % the streets ran through
-                    // the word "place".
-                    color: cs.surface,
-                    elevation: 1,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: mmRadius(context, 6),
-                      side: BorderSide(color: cs.outline),
-                    ),
-                    child: InkWell(
-                      key: const ValueKey<String>('map-report-place'),
-                      onTap: () => _createPlace(context, _map.camera.center),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 6),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Icon(Icons.add_location_alt_outlined,
-                                size: context.skin.type.sizeLg,
-                                color: cs.onSurface),
-                            Text(
-                              l.mapReportPlace,
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  color: cs.onSurface,
-                                  fontSize: context.skin.type.sizeMicro),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
               // The credit line follows what is actually drawn. R82 draws
               // OSM's own vector service, so one credit covers the tiles and
               // the data; a raster source keeps its own credit.
@@ -1526,6 +1643,36 @@ class _StreetMapViewState extends State<StreetMapView> {
                       onPressed: () => ctx.push('/settings/maps'),
                     );
                   },
+                ),
+                // Reporting a place is a control in this column, not a panel
+                // on the left: a labelled box at the bottom left overlapped the
+                // density chip above the attribution, and put one map tool on
+                // the opposite edge from every other one. The long-press stays
+                // as the fast path, and the point reported is the one at the
+                // middle of the screen either way.
+                IconButton(
+                  key: const ValueKey<String>('map-report-place'),
+                  tooltip: l.mapReportPlace,
+                  iconSize: 18,
+                  constraints: const BoxConstraints(
+                      minWidth: StreetMapView.controlCell,
+                      minHeight: StreetMapView.controlCell),
+                  icon: const Icon(Icons.add_location_alt_outlined),
+                  onPressed: () => _createPlace(context, _map.camera.center),
+                ),
+                // What the marks mean. The map draws a coloured square, a
+                // circle, a ring, a lattice and an arrow, and nothing on it
+                // said which was which — the owner's "there is no key view
+                // button on the map".
+                IconButton(
+                  key: const ValueKey<String>('map-key-button'),
+                  tooltip: l.mapKeyTitle,
+                  iconSize: 18,
+                  constraints: const BoxConstraints(
+                      minWidth: StreetMapView.controlCell,
+                      minHeight: StreetMapView.controlCell),
+                  icon: const Icon(Icons.key_outlined),
+                  onPressed: () => _showKey(context, l),
                 ),
                 // Host tools (the Map tab's offline maps and places) join the
                 // same column, under the built-in controls, so every map tool

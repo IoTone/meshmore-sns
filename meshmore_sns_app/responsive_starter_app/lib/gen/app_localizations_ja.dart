@@ -1502,16 +1502,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dmSend => 'DM 送信';
 
   @override
-  String get actionRetrySub => 'このメッセージをもう一度送信';
-
-  @override
   String get actionCopy => 'コピー';
 
   @override
   String get actionDeleteLocal => 'ローカル削除';
-
-  @override
-  String get actionDeleteLocalSub => '履歴からこの行のみ削除 — OTA 送信済みのメッセージは取り消せません。';
 
   @override
   String get actionCopied => 'クリップボードにコピーしました';
@@ -2065,6 +2059,15 @@ class AppLocalizationsJa extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get meshTreeKey => '■ 中継機   ● クライアント   ◆ ルーム   ○ アナウンスのみ';
+
+  @override
+  String get meshTreeLearnRoutes => '無線機に経路を問い合わせる';
+
+  @override
+  String get meshTreeLearning => '無線機に問い合わせ中…';
 
   @override
   String get meshTreeNoRoutes =>
@@ -5152,9 +5155,6 @@ class AppLocalizationsJa extends AppLocalizations {
       '保存された一覧を読み取れなかったため、現在は何もブロックしていません。壊れたファイルのコピーは保存され、新しいブロックは通常どおり保存されます。';
 
   @override
-  String get reportActionSub => '送信先を選べるよう、端末にファイルを作成します。アプリの外には出ません。';
-
-  @override
   String sosDestinationContactsLimit(int count) {
     return '$count 件まで';
   }
@@ -5673,12 +5673,15 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get chatMediaPrivateOnly => '写真と音声はダイレクトメッセージとプライベートチャンネルのみです。';
+
+  @override
   String mediaReachScope(String scope) {
-    return '無線機の地域スコープ「$scope」で送信されます。その地域で電波が届く全員が受信します。';
+    return '地域スコープ $scope。';
   }
 
   @override
-  String get mediaReachNoScope => '無線機に地域スコープが設定されていないため、電波が届く全員が受信します。';
+  String get mediaReachNoScope => '地域スコープ未設定: 届く全員に送られます。';
 
   @override
   String get mediaReachUnknown => '到達範囲は無線機のスコープ次第で、まだ報告されていません。写真は受信確認されません。';
@@ -5867,9 +5870,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get actionForward => '転送';
-
-  @override
-  String get actionForwardSub => '別の会話の入力欄に移します。';
 
   @override
   String get forwardNoTarget => '転送先がありません。チャンネルも連絡先もありません。';
@@ -6158,6 +6158,32 @@ class AppLocalizationsJa extends AppLocalizations {
   String get elevationEmpty => 'まだ誰も高度を報告していません。センサーを持つ相手に問い合わせるか、広告を待ってください。';
 
   @override
+  String get mapKeyTitle => '地図の凡例';
+
+  @override
+  String get mapKeyRepeater => '中継機';
+
+  @override
+  String get mapKeyClient => 'クライアント無線機';
+
+  @override
+  String get mapKeyYou => '自分';
+
+  @override
+  String get mapKeyHeading => '端末が向いている方向';
+
+  @override
+  String get mapKeyReach => '相手の推定到達距離';
+
+  @override
+  String get mapKeyDensity => '区画あたりのノード数';
+
+  @override
+  String mapMessageBubble(String name) {
+    return '$name からメッセージが届きました';
+  }
+
+  @override
   String get mapDensityShow => 'セルごとのノード密度';
 
   @override
@@ -6220,20 +6246,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get actionReplyMentionSub =>
-      '名前を宛先にします。MeshCore のクライアントはこれを返信として読みます。';
-
-  @override
   String get actionQuote => 'このメッセージを引用';
 
   @override
-  String get actionQuoteSub => '相手の言葉を入力欄に入れます。名前は宛先になりません。';
-
-  @override
   String get actionReplyNoName => '返信';
-
-  @override
-  String get actionReplyNoNameSub => 'このメッセージには送信者名がないため、宛先にできる相手がいません。';
 
   @override
   String get chatActionsNoRadio => '無線が未接続です。返信や引用は入力欄に保持され、接続後に使えます。';

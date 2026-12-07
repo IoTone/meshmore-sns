@@ -4,10 +4,122 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:provider/provider.dart';
 import 'package:flutter/painting.dart' show Canvas, Color, Offset, Paint, PaintingStyle, Path;
 import 'package:sensors_plus/sensors_plus.dart';
+
+/// The heading implied by a fused rotation vector, for the direction the
+/// *screen* faces.
+///
+/// [qx]..[qw] is Android's `TYPE_ROTATION_VECTOR` quaternion and [displayRotation]
+/// is `Surface.ROTATION_0/90/180/270`. Both are raw platform facts; the heading is
+/// computed here rather than by `SensorManager.getOrientation` because the
+/// azimuth that function returns is the rotation about *one chosen axis*, and
+/// which axis is right depends on how the phone is held. Android's sample swaps
+/// that axis at ±45° of pitch, and on a phone that is neither flat nor upright —
+/// the way a phone is actually held — the reading jumps between two frames.
+///
+/// This is a projection instead, so it is continuous in the tilt:
+///
+///  * the rotation matrix says where the screen's own axes point in the world
+///    (east, north, up),
+///  * flat, the direction a reader means is the screen's **up** axis; upright, it
+///    is the screen's **-out** axis (where the back of the phone points, i.e.
+///    where you are facing),
+///  * the two are mixed by how flat the phone is, and the bearing of the result
+///    is the answer.
+///
+/// Both vectors are well-conditioned in their own regime, the mix is continuous,
+/// and every case is asserted in `test/maps/compass_test.dart` against a known
+/// attitude rather than against a plausible-looking number.
+double headingFromRotation({
+  required double qx,
+  required double qy,
+  required double qz,
+  required double qw,
+  required int displayRotation,
+}) {
+  // Rotation matrix, device → world (east, north, up), row-major.
+  final double x2 = qx + qx, y2 = qy + qy, z2 = qz + qz;
+  final double xx = qx * x2, xy = qx * y2, xz = qx * z2;
+  final double yy = qy * y2, yz = qy * z2, zz = qz * z2;
+  final double wx = qw * x2, wy = qw * y2, wz = qw * z2;
+  final List<double> r = <double>[
+    1 - (yy + zz), xy - wz, xz + wy, //
+    xy + wz, 1 - (xx + zz), yz - wx, //
+    xz - wy, yz + wx, 1 - (xx + yy), //
+  ];
+  // Apply R to a device axis: the world components are R * v.
+  (double e, double n, double u) apply(double vx, double vy, double vz) => (
+        r[0] * vx + r[1] * vy + r[2] * vz,
+        r[3] * vx + r[4] * vy + r[5] * vz,
+        r[6] * vx + r[7] * vy + r[8] * vz,
+      );
+
+  // The screen's own axes, in device coordinates. The screen's out axis is the
+  // device's +z whatever the rotation; its up axis follows the display.
+  final (double ux, double uy) screenUp = switch (displayRotation) {
+    1 => (1, 0), // ROTATION_90: the screen's top is the device's +x
+    2 => (0, -1), // ROTATION_180
+    3 => (-1, 0), // ROTATION_270
+    _ => (0, 1), // ROTATION_0
+  };
+  final (double e1, double n1, double u1) = apply(screenUp.$1, screenUp.$2, 0);
+  final (double e2, double n2, double u2) = apply(0, 0, 1);
+
+  // 1 flat screen-up, 0 upright.
+  final double flat = u2.abs().clamp(0.0, 1.0);
+  // Screen up when flat, and the opposite of "out of the screen" when upright.
+  final double fe = e1 * flat + (-e2) * (1 - flat);
+  final double fn = n1 * flat + (-n2) * (1 - flat);
+  if (fe == 0 && fn == 0) {
+    // Screen vertical and edge-on: nothing to project. Keep the last heading by
+    // reporting north, which every caller treats as "no better answer".
+    return 0;
+  }
+  double deg = math.atan2(fe, fn) * 180 / math.pi;
+  if (deg < 0) deg += 360;
+  return deg;
+}
+
+/// One reading from the platform's fused orientation sensor.
+@immutable
+class CompassReading {
+  const CompassReading({
+    required this.qx,
+    required this.qy,
+    required this.qz,
+    required this.qw,
+    required this.displayRotation,
+    required this.accuracy,
+  });
+
+  final double qx;
+  final double qy;
+  final double qz;
+  final double qw;
+  final int displayRotation;
+
+  /// The direction the screen faces, in degrees clockwise from magnetic north.
+  double get heading => headingFromRotation(
+        qx: qx,
+        qy: qy,
+        qz: qz,
+        qw: qw,
+        displayRotation: displayRotation,
+      );
+
+  /// The OS's own accuracy figure in degrees, or −1 when it will not say
+  /// (which is what an uncalibrated magnetometer reports).
+  final int accuracy;
+
+  /// Android's accuracy figures: 15 high, 30 medium, 45 low, −1 unreliable.
+  /// Anything worse than 45 means the phone itself is asking for calibration,
+  /// and a dial drawn from it is a guess with a confident face.
+  bool get usable => accuracy >= 0 && accuracy <= 45;
+}
 
 /// Which way the phone is pointing, so a dial can draw the world the right way
 /// round.
@@ -60,12 +172,29 @@ class CompassHeading extends ChangeNotifier {
     Stream<MagnetometerEvent>? magnetometer,
     Stream<AccelerometerEvent>? accelerometer,
     Stream<GyroscopeEvent>? gyroscope,
+    Stream<CompassReading>? platform,
     this.staleAfter = const Duration(seconds: 3),
     this.anchorGain = 2.0,
     this.flatCosine = 0.90,
   })  : _mag = magnetometer,
         _acc = accelerometer,
-        _gyro = gyroscope;
+        _gyro = gyroscope,
+        _platform = platform;
+
+  /// The platform channel the app's Android build answers with the OS's fused
+  /// rotation vector.
+  static const EventChannel platformChannel = EventChannel('meshmore/compass');
+
+  /// The OS's own compass, when the platform has one.
+  ///
+  /// This is the first choice and the hand-rolled path below is the fallback.
+  /// Sensor fusion is something a platform does better than an app: it has the
+  /// gyroscope, the accelerometer and the magnetometer already combined, and the
+  /// factory magnetometer calibration already applied, and it reports the
+  /// accuracy it has. Doing it by hand here was measurably wrong on a handset
+  /// whose field reads 157 µT where the Earth's is about 50.
+  final Stream<CompassReading>? _platform;
+  StreamSubscription<CompassReading>? _platformSub;
 
   /// Injected in tests. Null means "subscribe from `sensors_plus`", which is
   /// what the app does; a test passes controllers it can drive.
@@ -137,6 +266,44 @@ class CompassHeading extends ChangeNotifier {
   void start() {
     if (_started) return;
     _started = true;
+    // Injected streams mean "use these": that is what a test does, and what a
+    // platform without the channel gets. Otherwise, on Android, the OS's own
+    // fused sensor is the answer.
+    final bool usePlatform = _platform != null ||
+        (_mag == null &&
+            _acc == null &&
+            _gyro == null &&
+            defaultTargetPlatform == TargetPlatform.android);
+    if (usePlatform) {
+      final Stream<CompassReading> stream = _platform ??
+          platformChannel.receiveBroadcastStream().map((Object? event) {
+            final Map<Object?, Object?> m = event! as Map<Object?, Object?>;
+            return CompassReading(
+              qx: (m['qx']! as num).toDouble(),
+              qy: (m['qy']! as num).toDouble(),
+              qz: (m['qz']! as num).toDouble(),
+              qw: (m['qw']! as num).toDouble(),
+              displayRotation: (m['rotation']! as num).toInt(),
+              accuracy: (m['accuracy']! as num).toInt(),
+            );
+          });
+      _platformSub = stream.listen(_onPlatform,
+          onError: (Object _) {
+            // No fused sensor on this device: fall back to the sensors below.
+            if (!_platformUnavailable) {
+              _platformUnavailable = true;
+              _startSensors();
+            }
+          },
+          cancelOnError: false);
+      return;
+    }
+    _startSensors();
+  }
+
+  bool _platformUnavailable = false;
+
+  void _startSensors() {
     final Stream<MagnetometerEvent> mag = _mag ??
         magnetometerEventStream(samplingPeriod: SensorInterval.uiInterval);
     final Stream<AccelerometerEvent> acc = _acc ??
@@ -151,6 +318,39 @@ class CompassHeading extends ChangeNotifier {
     _gyroSub =
         gyro.listen(_onGyro, onError: (Object _) {}, cancelOnError: false);
   }
+
+  /// A reading from the platform's fused sensor.
+  ///
+  /// The OS has fused, calibrated and tilt-compensated this already, so it is
+  /// taken as the heading rather than feeding any arithmetic here. What is added
+  /// is the one thing a raw reading cannot say: the accuracy. A phone that
+  /// reports "unreliable" is asking to be calibrated, and a dial must not draw a
+  /// confident arrow from a reading the sensor itself does not believe.
+  void _onPlatform(CompassReading r) {
+    _platformReadings++;
+    _platformAccuracy = r.accuracy;
+    if (!r.usable) {
+      // Held, not adopted: the last good direction is better than a wrong one,
+      // and the staleness timer drops it if the sensor never recovers.
+      return;
+    }
+    _set(_wrap(r.heading));
+    _anchoredAt = DateTime.now().millisecondsSinceEpoch;
+    _touch();
+  }
+
+  int _platformAccuracy = -1;
+
+  /// Whether the OS says its own compass cannot be trusted right now.
+  ///
+  /// Only meaningful once a reading has arrived: a compass that has not spoken
+  /// yet is *unknown*, not uncalibrated, and saying "the field is too strong"
+  /// before the first sample is a claim the app cannot make.
+  bool get needsCalibration =>
+      _platformReadings > 0 &&
+      (_platformAccuracy < 0 || _platformAccuracy > 45);
+
+  int _platformReadings = 0;
 
   void _onAcc(AccelerometerEvent e) {
     final double n = math.sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
@@ -324,7 +524,14 @@ class CompassHeading extends ChangeNotifier {
 
   /// A field reading has arrived and cannot be used: the phone is sitting in a
   /// magnetic mess (a case, a mount, a speaker) that nobody has calibrated.
-  bool get disturbed => _lastMagEvent != null && !fieldTrusted;
+  /// Whether a dial must draw north-up and say why.
+  ///
+  /// Two different unknowns, kept apart: on the platform path the OS tells us
+  /// its accuracy, and only a reading it will not vouch for counts; on the
+  /// fallback path the test is whether the field looks like the Earth's.
+  bool get disturbed => _platformSub != null
+      ? needsCalibration
+      : (_lastMagEvent != null && !fieldTrusted);
 
   /// Whether the horizontal offset has been measured from a real turn.
   ///
@@ -516,6 +723,7 @@ class CompassHeading extends ChangeNotifier {
 
   @override
   void dispose() {
+    _platformSub?.cancel();
     _magSub?.cancel();
     _accSub?.cancel();
     _gyroSub?.cancel();

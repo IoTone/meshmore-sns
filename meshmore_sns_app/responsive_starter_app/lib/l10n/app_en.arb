@@ -944,10 +944,8 @@
     }
   },
   "dmSend": "Send DM",
-  "actionRetrySub": "Send this message again",
   "actionCopy": "Copy",
   "actionDeleteLocal": "Delete locally",
-  "actionDeleteLocalSub": "Removes this row from your history only — over-the-air messages cannot be recalled.",
   "actionCopied": "Copied to clipboard",
   "actionDeleteConfirmTitle": "Delete this message locally?",
   "actionDeleteConfirmBody": "This removes the row from your local history. MeshCore has no recall — the recipient still has it.",
@@ -1324,6 +1322,9 @@
   "snsCellsLegendDecay": "Only the last hour is tracked; nothing is stored.",
   "meshTreeEmpty": "Waiting for contact sync — the tree is built from each contact's outPath.",
   "meshTreeFilteredEmptyFor": "{count, plural, =1{None of your peers has a learned route at {stop}. 1 is heard without one — Flood / All shows it.} other{None of your peers has a learned route at {stop}. {count} are heard without one — Flood / All shows them.}}",
+  "meshTreeKey": "■ repeater   ● client   ◆ room   ○ advert only",
+  "meshTreeLearnRoutes": "Ask the radio for routes",
+  "meshTreeLearning": "Asking the radio…",
   "meshTreeNoRoutes": "This radio has not learned any routes yet, so every peer is drawn. The stop appears once it does.",
   "@meshTreeFilteredEmptyFor": {
     "description": "Shown instead of the no-peers notice when the hop stop is what emptied the tree. The stop is named by its own label (Direct, <=3 hops, ...) rather than as a number, so it reads the same as the slider above it.",
@@ -3692,7 +3693,6 @@
   "reportCopied": "Copied.",
   "blockedKeysNotPersisted": "This list could not be saved on this device. It filters for now and will be empty after a restart.",
   "blockedKeysUnreadable": "The saved list could not be read, so nothing is blocked right now. A copy of the damaged file is kept, and new blocks will be saved normally.",
-  "reportActionSub": "Writes a file on this device for you to send. Nothing leaves the app.",
   "sosDestinationContactsLimit": "Up to {count} contacts",
   "sosDestinationChange": "Change",
   "sosDestinationPickerTitle": "Where the alarm goes",
@@ -4069,8 +4069,9 @@
       }
     }
   },
-  "mediaReachScope": "Goes out under the radio's region scope {scope}: everyone in that region who can hear your radio.",
-  "mediaReachNoScope": "No region scope is set on the radio, so everyone who can hear it receives this.",
+  "chatMediaPrivateOnly": "Photos and voice: direct messages and private channels only.",
+  "mediaReachScope": "Region scope {scope}.",
+  "mediaReachNoScope": "No region scope set: everyone in range receives this.",
   "mediaReachUnknown": "Reach is the radio's own scope, which it has not reported yet. A photo is not acknowledged.",
   "@mediaReachScope": {
     "placeholders": {
@@ -4137,7 +4138,6 @@
   "repeaterNoAnswer": "No answer. The repeater may be out of reach.",
   "repeaterSignOutDone": "Signed out.",
   "actionForward": "Forward",
-  "actionForwardSub": "Into another conversation's composer.",
   "forwardNoTarget": "Nothing to forward into: no channel and no contact.",
   "forwardDone": "Forwarded into that thread's composer, where you can edit it before sending.",
   "forwardFailed": "Could not write the draft: the sealed store is not open on this device.",
@@ -4339,6 +4339,22 @@
   "mapCoverageHide": "Hide coverage shading",
   "heatEmpty": "No chatter overheard here in the last hour.",
   "elevationEmpty": "Nobody has reported an altitude yet. Ask a peer that carries a sensor, or wait for one to advertise.",
+  "mapKeyTitle": "Map key",
+  "mapKeyRepeater": "Repeater",
+  "mapKeyClient": "Client radio",
+  "mapKeyYou": "You",
+  "mapKeyHeading": "Which way the phone points",
+  "mapKeyReach": "Estimated reach of a peer",
+  "mapKeyDensity": "Nodes per square",
+  "mapMessageBubble": "A message from {name} just arrived",
+  "@mapMessageBubble": {
+    "description": "Screen-reader label for the bubble drawn on the map at a node that has just sent a message; shown for one minute.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "mapDensityShow": "Node density per cell",
   "mapDensityHide": "Hide node density",
   "mapDensityCellTitle": "{count, plural, =1{1 node in this square} other{{count} nodes in this square}}",
@@ -4392,10 +4408,7 @@
       }
     }
   },
-  "actionReplyMentionSub": "Addresses them by name, the way MeshCore clients read a reply.",
   "actionQuote": "Quote this message",
-  "actionQuoteSub": "Puts their words in the box; nothing names them.",
   "actionReplyNoName": "Reply",
-  "actionReplyNoNameSub": "No sender name on this message, so there is nobody to address.",
   "chatActionsNoRadio": "No radio: a reply or quote waits in the box until one is connected."
 }

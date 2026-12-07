@@ -272,6 +272,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         history: mc.messagesFor,
         reads: reads,
         filter: filter,
+        // The thread on screen is being read, so its channel contributes
+        // nothing to the cell. Relying on the read mark alone left the badge
+        // counting a channel the reader was looking at, which is the report:
+        // the number kept rising on the channel the message came in on.
+        ignore: _index == MmView.chat.index
+            ? <int>{mc.activeChannel}
+            : const <int>{},
       ),
     );
     return PopScope(
@@ -714,7 +721,7 @@ class RadioLinkIndicator extends StatelessWidget {
       button: true,
       label: l.linkChipSemantics(v.label),
       child: InkWell(
-        onTap: () => context.push('/settings/diagnostics'),
+        onTap: () => context.push('/connect'),
         borderRadius: mmRadius(context, 20),
         // `DecoratedBox`, not `Container`: the chip's own dot is the first
         // `Container` in this subtree and the colour test finds it that way.
@@ -802,8 +809,11 @@ class _StripBadge extends StatelessWidget {
             child: Container(
               padding: EdgeInsets.symmetric(horizontal: skin.space.step(1)),
               constraints: BoxConstraints(minWidth: skin.space.step(4)),
+              // The attention pair, so the count is legible over *both* icon
+              // states: the selected icon is drawn in the accent, and an
+              // accent badge on top of it disappeared.
               decoration: BoxDecoration(
-                color: cs.primary,
+                color: skin.color.alert,
                 borderRadius: BorderRadius.circular(skin.shape.cornerSize),
               ),
               child: Text(
@@ -812,7 +822,7 @@ class _StripBadge extends StatelessWidget {
                 style: TextStyle(
                   fontSize: skin.type.sizeMicro,
                   fontWeight: FontWeight.w700,
-                  color: cs.onPrimary,
+                  color: skin.color.onAlert,
                 ),
               ),
             ),

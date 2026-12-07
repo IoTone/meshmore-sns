@@ -118,7 +118,10 @@ class DashboardScreen extends StatelessWidget {
         // and an accidental mute inside a status display reads as a change
         // to the link.
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          // Centred, not top-aligned: an `IconButton` beside a taller panel
+          // reads as floating above it, which is what the owner saw as "the
+          // speaker is not properly spaced in the middle".
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             Expanded(child: _statusSlab(context, mc, l, cs, st, statusColor)),
             Padding(
@@ -414,7 +417,7 @@ Widget _statusSlab(
             tooltip: l.actionConnect,
             icon: Icon(Icons.link, color: statusColor, size: 20),
             onPressed: () =>
-                mc.hasPairedDevice ? mc.connect() : context.push('/pair'),
+                context.push('/connect'),
           )
         else if (mc.state == MeshcoreConnectionState.failed ||
             mc.state == MeshcoreConnectionState.reconnecting ||
@@ -430,7 +433,7 @@ Widget _statusSlab(
             tooltip: l.actionRetry,
             icon: Icon(Icons.refresh, color: statusColor, size: 20),
             onPressed: () =>
-                mc.hasPairedDevice ? mc.connect() : context.push('/pair'),
+                context.push('/connect'),
           ),
         // R41 — Device chip: disconnect, reconnect, forget, or pick another
         // radio, in one place.

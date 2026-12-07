@@ -135,6 +135,11 @@ class _ChatScreenState extends State<ChatScreen>
   /// The message count this screen last marked read, so a rebuild does not
   /// write the same mark again and a new message does write a new one.
   int _markedCount = -1;
+
+  /// The channel that mark was written for. The count alone was not enough:
+  /// switching to a channel whose row count happened to equal the previous
+  /// one's left the new thread never marked at all.
+  int? _markedChannel;
   BlockFilter? _fallbackFilter;
 
   /// Vertical slack in pixels — within this we treat the user as
@@ -706,26 +711,48 @@ class _ChatScreenState extends State<ChatScreen>
         return n;
       },
     );
-    final Map<int, int> unread = allMessages == 0
-        ? const <int, int>{}
-        : UnreadCounts.perChannel(
-            channels: channels.map((MapEntry<int, String> e) => e.key),
-            history: mc.messagesFor,
-            reads: reads,
-            filter: filter,
-          );
+    final Map<int, int> unread = <int, int>{
+      ...(allMessages == 0
+          ? const <int, int>{}
+          : UnreadCounts.perChannel(
+              channels: channels.map((MapEntry<int, String> e) => e.key),
+              history: mc.messagesFor,
+              reads: reads,
+              filter: filter,
+            )),
+    };
+    // The thread on screen, scrolled to its newest row, is being read as it
+    // arrives. The mark moves a frame later than the count is computed, so the
+    // chip for the channel the reader is looking at used to blink a badge on
+    // for that frame — the owner's "a notification lands and the tag I am
+    // sitting on goes dark with a number". A channel you are reading has no
+    // unread traffic, so it is removed from the map rather than drawn and then
+    // cleared.
+    final bool readingThisThread = (widget.isCurrent ?? true) && _atBottom;
+    if (readingThisThread) unread.remove(active);
+    // Reading is a state of the *tab*, not of the scroll position: a reader who
+    // has scrolled up is still looking at the thread, and leaving the mark behind
+    // made the badge tick up on the channel they were sitting on. The
+    // jump-to-newest pill already offers the rows they scrolled past.
+    //
+    // The mark is remembered per channel, and it is advanced only after the
+    // write lands. Both matter: a count from one channel that happened to match
+    // another's left the second one permanently unmarked, and advancing before
+    // the write meant a single failed write made the badge stick until the next
+    // message arrived.
     if (reads != null &&
         (widget.isCurrent ?? true) &&
-        _atBottom &&
         msgs.isNotEmpty &&
-        _markedCount != msgs.length) {
-      _markedCount = msgs.length;
+        (_markedChannel != active || _markedCount != msgs.length)) {
       final int channel = active;
+      final int count = msgs.length;
       final ChatMessage newest = msgs.last;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      _markedChannel = channel;
+      _markedCount = count;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
-        unawaited(reads.markRead(channel,
-            at: newest.at.add(const Duration(milliseconds: 1))));
+        await reads.markRead(channel,
+            at: newest.at.add(const Duration(milliseconds: 1)));
       });
     }
 
@@ -757,15 +784,20 @@ class _ChatScreenState extends State<ChatScreen>
                       // how the places sheet ended up with a light label on a
                       // light fill.
                       child: MmChoiceChip(
-                        label: Text(ch.value),
+                        // The count rides in the label, not in the chip's
+                        // `avatar`. Material draws an avatar inside a circle at
+                        // the chip's leading edge, so a count there read as a
+                        // dark disc with a second glyph in it. A small number
+                        // after the name is the whole fact.
+                        label: _ChannelChipLabel(
+                          name: ch.value,
+                          unread: unread[ch.key] ?? 0,
+                          badgeKey: ValueKey<String>('unread-${ch.key}'),
+                        ),
                         selected: ch.key == active,
-                        avatar: (unread[ch.key] ?? 0) > 0
-                            ? _UnreadBadge(
-                                key: ValueKey<String>('unread-${ch.key}'),
-                                count: unread[ch.key]!,
-                                onSelectedColor: ch.key == active,
-                              )
-                            : null,
+                        // The chip's fill states the selection; a tick as well
+                        // is one mark too many beside a channel name.
+                        showCheckmark: false,
                         onSelected: (_) => mc.setActiveChannel(ch.key),
                       ),
                     ),
@@ -956,6 +988,19 @@ class _ChatScreenState extends State<ChatScreen>
               ],
             ),
           ),
+          // A hidden control has to say where it went, once and briefly. Only
+          // on a channel where media is not offered.
+          if (!_mediaAllowed(mc))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Text(
+                l.chatMediaPrivateOnly,
+                key: const ValueKey<String>('chat-media-private-only'),
+                style: TextStyle(
+                    color: cs.onSurfaceVariant,
+                    fontSize: context.skin.type.sizeSm),
+              ),
+            ),
           const Divider(height: 1),
           // The sealed history could not be opened on this device: say so and
           // offer the one recovery path, rather than showing an empty thread
@@ -1094,20 +1139,44 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   /// The three composer actions, in order, as they appear on their row.
+  /// Whether a photo or a voice note belongs on this channel.
+  ///
+  /// The mesh's own etiquette, and now the app's: a chunked picture is a dozen
+  /// or so datagrams every repeater in range re-transmits, so it belongs on a
+  /// direct message or a private channel. The public channel is the one
+  /// everybody shares, which makes it exactly the wrong place. Measured against
+  /// what other MeshCore clients document, this is their rule too.
+  bool _mediaAllowed(MeshcoreController mc) {
+    if (!mc.isReady) return false;
+    final List<int>? psk = mc.channelPsk(mc.activeChannel);
+    if (psk == null) return false;
+    final bool isPublic = mc.activeChannel == 0 &&
+        psk.length == kPublicChannelPsk.length &&
+        <int>[for (int i = 0; i < psk.length; i++) i]
+            .every((int i) => psk[i] == kPublicChannelPsk[i]);
+    return !isPublic;
+  }
+
   List<Widget> _composerActions(
       BuildContext context, MeshcoreController mc, AppLocalizations l) {
     final MeshcoreController m = mc;
     final bool ready = m.isReady;
+    // Hidden, not disabled: a button that cannot work is a promise the app
+    // cannot keep, and the strip above the composer already says where media
+    // goes.
+    final bool media = _mediaAllowed(m);
     return <Widget>[
-      IconButton(
-        key: const ValueKey<String>('chat-voice'),
-        tooltip: l.voiceTitle,
-        onPressed: ready ? () => _openVoice(m) : null,
-        icon: const Icon(Icons.mic_none_outlined),
-      ),
-      IconButton(
-        key: const ValueKey<String>('chat-attach'),
-        tooltip: l.mediaComposerTitle,
+      if (media)
+        IconButton(
+          key: const ValueKey<String>('chat-voice'),
+          tooltip: l.voiceTitle,
+          onPressed: ready ? () => _openVoice(m) : null,
+          icon: const Icon(Icons.mic_none_outlined),
+        ),
+      if (media)
+        IconButton(
+          key: const ValueKey<String>('chat-attach'),
+          tooltip: l.mediaComposerTitle,
         onPressed: ready
             ? () => MediaComposer.show(
                   context,
@@ -1118,7 +1187,7 @@ class _ChatScreenState extends State<ChatScreen>
                   source: context.read<MediaPhotoSource?>() ??
                       kNoMediaPhotoSource,
                   channelPsk: m.channelPsk(m.activeChannel),
-                  byteBudget: kMediaPhotoBudgetBytes,
+                  byteBudget: MediaSendSize.standard.budgetBytes,
                   sendBlob: (Uint8List blob) => m.sendChannelData(
                     channelIdx: m.activeChannel,
                     dataType: kChannelDataTypeDev,
@@ -1756,6 +1825,38 @@ class _JumpToNewestPill extends StatelessWidget {
   }
 }
 
+/// A channel's name, with its unread count after it.
+///
+/// Inline rather than as the chip's `avatar`: Material renders an avatar inside
+/// a circle at the chip's leading edge, where a count reads as a dark disc with
+/// a second glyph in it. The count is the only decoration a channel tag needs,
+/// and it goes away when the thread is read.
+class _ChannelChipLabel extends StatelessWidget {
+  const _ChannelChipLabel({
+    required this.name,
+    required this.unread,
+    required this.badgeKey,
+  });
+
+  final String name;
+  final int unread;
+  final Key badgeKey;
+
+  @override
+  Widget build(BuildContext context) {
+    if (unread <= 0) return Text(name);
+    final MmSkin skin = context.skin;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(name),
+        SizedBox(width: skin.space.step(1)),
+        _UnreadBadge(key: badgeKey, count: unread),
+      ],
+    );
+  }
+}
+
 /// The count a channel chip carries while it has unread messages.
 ///
 /// A count, not a dot: the register asks for per-channel unread counts, and a
@@ -1764,20 +1865,23 @@ class _JumpToNewestPill extends StatelessWidget {
 /// number stays legible on both.
 class _UnreadBadge extends StatelessWidget {
   const _UnreadBadge(
-      {super.key, required this.count, required this.onSelectedColor});
+      {super.key, required this.count});
 
   final int count;
-  final bool onSelectedColor;
 
   @override
   Widget build(BuildContext context) {
     final MmSkin skin = context.skin;
-    final ColorScheme cs = Theme.of(context).colorScheme;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: skin.space.step(1)),
       constraints: BoxConstraints(minWidth: skin.space.step(5)),
+      // The attention pair, not the accent pair. On a *selected* chip the
+      // accent is already the chip's own fill, so an accent badge vanished into
+      // the chip it was counting for — the owner's "the numbers and bubbles in
+      // the channel tags are wrong". `alert`/`onAlert` is the app's one
+      // attention pair and reads on both states of every skin.
       decoration: BoxDecoration(
-        color: onSelectedColor ? cs.onPrimary : cs.primary,
+        color: skin.color.alert,
         borderRadius: BorderRadius.circular(skin.shape.cornerSize),
       ),
       child: Text(
@@ -1786,7 +1890,7 @@ class _UnreadBadge extends StatelessWidget {
         style: TextStyle(
           fontSize: skin.type.sizeMicro,
           fontWeight: FontWeight.w700,
-          color: onSelectedColor ? cs.primary : cs.onPrimary,
+          color: skin.color.onAlert,
         ),
       ),
     );

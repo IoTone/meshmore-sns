@@ -2714,12 +2714,6 @@ abstract class AppLocalizations {
   /// **'Send DM'**
   String get dmSend;
 
-  /// No description provided for @actionRetrySub.
-  ///
-  /// In en, this message translates to:
-  /// **'Send this message again'**
-  String get actionRetrySub;
-
   /// No description provided for @actionCopy.
   ///
   /// In en, this message translates to:
@@ -2731,12 +2725,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete locally'**
   String get actionDeleteLocal;
-
-  /// No description provided for @actionDeleteLocalSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Removes this row from your history only — over-the-air messages cannot be recalled.'**
-  String get actionDeleteLocalSub;
 
   /// No description provided for @actionCopied.
   ///
@@ -3649,6 +3637,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{None of your peers has a learned route at {stop}. 1 is heard without one — Flood / All shows it.} other{None of your peers has a learned route at {stop}. {count} are heard without one — Flood / All shows them.}}'**
   String meshTreeFilteredEmptyFor(String stop, int count);
+
+  /// No description provided for @meshTreeKey.
+  ///
+  /// In en, this message translates to:
+  /// **'■ repeater   ● client   ◆ room   ○ advert only'**
+  String get meshTreeKey;
+
+  /// No description provided for @meshTreeLearnRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the radio for routes'**
+  String get meshTreeLearnRoutes;
+
+  /// No description provided for @meshTreeLearning.
+  ///
+  /// In en, this message translates to:
+  /// **'Asking the radio…'**
+  String get meshTreeLearning;
 
   /// No description provided for @meshTreeNoRoutes.
   ///
@@ -8974,12 +8980,6 @@ abstract class AppLocalizations {
   /// **'The saved list could not be read, so nothing is blocked right now. A copy of the damaged file is kept, and new blocks will be saved normally.'**
   String get blockedKeysUnreadable;
 
-  /// No description provided for @reportActionSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Writes a file on this device for you to send. Nothing leaves the app.'**
-  String get reportActionSub;
-
   /// No description provided for @sosDestinationContactsLimit.
   ///
   /// In en, this message translates to:
@@ -9856,16 +9856,22 @@ abstract class AppLocalizations {
   /// **'{unfinished} of {total} stores did not finish. What is left is listed here; the radio and your settings are untouched.'**
   String storageClearAllPartly(int unfinished, int total);
 
+  /// No description provided for @chatMediaPrivateOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos and voice: direct messages and private channels only.'**
+  String get chatMediaPrivateOnly;
+
   /// No description provided for @mediaReachScope.
   ///
   /// In en, this message translates to:
-  /// **'Goes out under the radio\'s region scope {scope}: everyone in that region who can hear your radio.'**
+  /// **'Region scope {scope}.'**
   String mediaReachScope(String scope);
 
   /// No description provided for @mediaReachNoScope.
   ///
   /// In en, this message translates to:
-  /// **'No region scope is set on the radio, so everyone who can hear it receives this.'**
+  /// **'No region scope set: everyone in range receives this.'**
   String get mediaReachNoScope;
 
   /// No description provided for @mediaReachUnknown.
@@ -10221,12 +10227,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Forward'**
   String get actionForward;
-
-  /// No description provided for @actionForwardSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Into another conversation\'s composer.'**
-  String get actionForwardSub;
 
   /// No description provided for @forwardNoTarget.
   ///
@@ -10714,6 +10714,54 @@ abstract class AppLocalizations {
   /// **'Nobody has reported an altitude yet. Ask a peer that carries a sensor, or wait for one to advertise.'**
   String get elevationEmpty;
 
+  /// No description provided for @mapKeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Map key'**
+  String get mapKeyTitle;
+
+  /// No description provided for @mapKeyRepeater.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeater'**
+  String get mapKeyRepeater;
+
+  /// No description provided for @mapKeyClient.
+  ///
+  /// In en, this message translates to:
+  /// **'Client radio'**
+  String get mapKeyClient;
+
+  /// No description provided for @mapKeyYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get mapKeyYou;
+
+  /// No description provided for @mapKeyHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Which way the phone points'**
+  String get mapKeyHeading;
+
+  /// No description provided for @mapKeyReach.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated reach of a peer'**
+  String get mapKeyReach;
+
+  /// No description provided for @mapKeyDensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Nodes per square'**
+  String get mapKeyDensity;
+
+  /// Screen-reader label for the bubble drawn on the map at a node that has just sent a message; shown for one minute.
+  ///
+  /// In en, this message translates to:
+  /// **'A message from {name} just arrived'**
+  String mapMessageBubble(String name);
+
   /// No description provided for @mapDensityShow.
   ///
   /// In en, this message translates to:
@@ -10780,35 +10828,17 @@ abstract class AppLocalizations {
   /// **'Reply to {name}'**
   String actionReplyMention(String name);
 
-  /// No description provided for @actionReplyMentionSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Addresses them by name, the way MeshCore clients read a reply.'**
-  String get actionReplyMentionSub;
-
   /// No description provided for @actionQuote.
   ///
   /// In en, this message translates to:
   /// **'Quote this message'**
   String get actionQuote;
 
-  /// No description provided for @actionQuoteSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Puts their words in the box; nothing names them.'**
-  String get actionQuoteSub;
-
   /// No description provided for @actionReplyNoName.
   ///
   /// In en, this message translates to:
   /// **'Reply'**
   String get actionReplyNoName;
-
-  /// No description provided for @actionReplyNoNameSub.
-  ///
-  /// In en, this message translates to:
-  /// **'No sender name on this message, so there is nobody to address.'**
-  String get actionReplyNoNameSub;
 
   /// No description provided for @chatActionsNoRadio.
   ///
