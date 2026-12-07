@@ -17,6 +17,7 @@ import '../field/relationship.dart';
 import '../meshcore/own_location.dart';
 import '../geofence/geofence_controller.dart';
 import '../geofence/geofence_create_sheet.dart';
+import '../geofence/geofence_engine.dart';
 import '../maps/geofence_render.dart';
 import '../geofence/geofence_store.dart';
 import '../maps/basemap.dart';
@@ -32,6 +33,7 @@ import '../perms/location_service.dart';
 import '../perms/permissions_service.dart';
 import '../maps/event_layer.dart';
 import '../maps/map_source.dart';
+import '../maps/map_overlay_prefs.dart';
 import '../maps/map_view_state.dart';
 import '../maps/maps_controller.dart';
 import '../maps/tile_math.dart';
@@ -222,10 +224,25 @@ class _StreetMapViewState extends State<StreetMapView> {
   // `/settings/coverage`, which is where a survey belongs: a page that states
   // what it counted.
 
+  /// What the map has been asked to draw, read from the store at startup and
+  /// written back whenever it changes.
+  ///
+  /// One value rather than a field per toggle: the store and the screen cannot
+  /// disagree about a flag, and a second overlay becomes one more field here
+  /// instead of one more piece of state that has to remember to persist itself.
+  MapOverlayPrefs _overlays = MapOverlayPrefs.defaults;
+
+  /// The corners of a fence being drawn, in the order they were tapped.
+  ///
+  /// Empty means not drawing. A fence used to be a circle chosen from a radius
+  /// ladder, which cannot follow a property line or a parking row; drawing one
+  /// is the gesture that makes the shape the reader's.
+  List<LatLng> _draft = const <LatLng>[];
+
   /// The equal-area density overlay, off by default: it is a reading about the
   /// mesh, not a record of it, so it is something to ask for rather than
   /// something to dismiss on every visit.
-  bool _showDensity = false;
+  bool get _showDensity => _overlays.density;
 
   /// Whether the density cells are large enough on screen to carry their
   /// counts. The fills and the numbers are one piece of information, so they
@@ -513,6 +530,13 @@ class _StreetMapViewState extends State<StreetMapView> {
     // Step three of the ladder, read before the first frame so the camera
     // opens where the user left it instead of jumping once the preference
     // arrives. A malformed value is dropped by the decoder.
+    // What the reader asked the map to draw. Session-only until now: a
+    // reader who turned the hexagon field on found it off again on the next
+    // launch, which reads as the app forgetting a decision they made.
+    MapOverlayPrefsStore.load().then((MapOverlayPrefs prefs) {
+      if (!mounted || prefs == _overlays) return;
+      setState(() => _overlays = prefs);
+    });
     MapViewPrefs.load().then((SavedMapView? view) {
       if (!mounted || view == null) return;
       setState(() {
@@ -596,6 +620,13 @@ class _StreetMapViewState extends State<StreetMapView> {
     _viewState?.removeListener(_onViewStateRequest);
     _heading.dispose();
     if (_ownsCompass) _compass.dispose();
+    // The map's own controller owns a broadcast `StreamController` and an
+    // `AnimationController` (flutter_map 7.0.2, `MapControllerImpl.dispose`).
+    // Neither is closed by the widget: leaving the screen without this leaked
+    // both, and a live `AnimationController` is a ticker that keeps asking for
+    // frames. The owner's report is that the app periodically stops responding,
+    // and the map is the screen that is opened and left most often.
+    _map.dispose();
     super.dispose();
   }
 
@@ -613,6 +644,12 @@ class _StreetMapViewState extends State<StreetMapView> {
   /// away, by typing a radius. A chooser is the smallest thing that gives the
   /// fence a gesture without taking the place's away.
   Future<void> _createHere(BuildContext context, LatLng point) async {
+    // While a fence is being drawn, one gesture means one thing: a **tap** adds
+    // a corner (`_onMapTap`). This handler used to add one too, so a reader who
+    // tapped, saw nothing they expected, and then held the map to look around
+    // got a second corner a finger's width away — and the outline joined the pair
+    // into the zigzag that made the whole shape look wrong.
+    if (_draft.isNotEmpty) return;
     final AppLocalizations l = AppLocalizations.of(context);
     // Captured before the first await: the sheet's own context is gone by the
     // time the fence is saved, and this State is the thing that outlives it.
@@ -640,6 +677,13 @@ class _StreetMapViewState extends State<StreetMapView> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.pop(sheet, 'fence'),
             ),
+            ListTile(
+              key: const ValueKey<String>('map-draw-fence'),
+              leading: const Icon(Icons.pentagon_outlined),
+              title: Text(l.geofenceDrawTitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.pop(sheet, 'draw'),
+            ),
           ],
         ),
       ),
@@ -647,6 +691,10 @@ class _StreetMapViewState extends State<StreetMapView> {
     if (!mounted || choice == null) return;
     if (choice == 'place') {
       await _createPlace(this.context, point);
+      return;
+    }
+    if (choice == 'draw') {
+      _startDrawing(point);
       return;
     }
     // The State's own context, not the parameter: the parameter is the caller's
@@ -670,6 +718,71 @@ class _StreetMapViewState extends State<StreetMapView> {
       longitude: point.longitude,
       radiusMeters: made.radiusMeters,
     );
+  }
+
+  /// Begin drawing a fence, with the long-press point as its first corner.
+  void _startDrawing(LatLng first) {
+    setState(() => _draft = <LatLng>[first]);
+    ScaffoldMessenger.maybeOf(context)
+      ?..clearSnackBars()
+      ..showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(context).geofenceDrawStarted)));
+  }
+
+  void _cancelDrawing() => setState(() => _draft = const <LatLng>[]);
+
+  /// Move one corner, from a drag on its handle.
+  ///
+  /// The delta is a screen distance, so it is converted through the camera
+  /// rather than by adding degrees: at a high zoom a finger's width is metres,
+  /// and at a low zoom it is kilometres.
+  void _moveCorner(int index, Offset delta) {
+    if (index < 0 || index >= _draft.length) return;
+    final MapCamera cam = _map.camera;
+    final math.Point<double> at = cam.latLngToScreenPoint(_draft[index]);
+    final LatLng moved = cam.pointToLatLng(
+        math.Point<double>(at.x + delta.dx, at.y + delta.dy));
+    setState(() {
+      final List<LatLng> next = <LatLng>[..._draft];
+      next[index] = moved;
+      _draft = next;
+    });
+  }
+
+  /// Finish drawing: name it, then save it.
+  Future<void> _finishDrawing() async {
+    final AppLocalizations l = AppLocalizations.of(context);
+    final GeofenceController? fences =
+        Provider.of<GeofenceController?>(context, listen: false);
+    if (_draft.length < 3) {
+      ScaffoldMessenger.maybeOf(context)
+        ?..clearSnackBars()
+        ..showSnackBar(
+            SnackBar(content: Text(l.geofenceDrawNeedThree)));
+      return;
+    }
+    final List<FencePoint> corners = <FencePoint>[
+      for (final LatLng p in _draft) FencePoint(p.latitude, p.longitude),
+    ];
+    final ({String label, double radiusMeters})? made =
+        await showModalBottomSheet<({String label, double radiusMeters})>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (BuildContext _) => GeofenceCreateSheet(
+        latitude: corners.first.lat,
+        longitude: corners.first.lon,
+        polygon: corners,
+      ),
+    );
+    if (made == null || !mounted || fences == null) return;
+    await fences.addPolygonFence(
+      label: made.label.isEmpty
+          ? l.geofenceDefaultName(fences.fences.length + 1)
+          : made.label,
+      polygon: corners,
+    );
+    if (mounted) setState(() => _draft = const <LatLng>[]);
   }
 
   /// One fence, drawn as an area with a boundary rather than as a line.
@@ -697,6 +810,21 @@ class _StreetMapViewState extends State<StreetMapView> {
   }
 
   void _onMapTap(TapPosition _, LatLng point) {
+    // While a fence is being drawn, every tap is a corner. The density cell
+    // sheet is not reachable in that mode, which is the point: one gesture, one
+    // meaning.
+    if (_draft.isNotEmpty) {
+      // Two corners a few pixels apart are one corner with a shaky finger: the
+      // outline draws a spike between them and the count claims a corner nobody
+      // meant to place. The test is in screen pixels, because that is what the
+      // hand moved.
+      final MapCamera cam = _map.camera;
+      final math.Point<double> here = cam.latLngToScreenPoint(point);
+      final math.Point<double> last = cam.latLngToScreenPoint(_draft.last);
+      if ((here.x - last.x).abs() < 10 && (here.y - last.y).abs() < 10) return;
+      setState(() => _draft = <LatLng>[..._draft, point]);
+      return;
+    }
     if (!_showDensity) return;
     for (final HexCell cell in _densityCells) {
       if (hexContains(cell.centre, _hexRadiusMetres, point)) {
@@ -938,6 +1066,18 @@ class _StreetMapViewState extends State<StreetMapView> {
     BasemapPrefs.save(_rasterOverride);
   }
 
+  /// Drop a basemap choice whose source no longer exists.
+  ///
+  /// Called one frame after a build noticed the mismatch, so the map is already
+  /// drawing the default. Both memories are cleared: the field, and the
+  /// preference that would otherwise bring the dead id back on the next launch.
+  void _forgetMissingSource() {
+    if (!mounted || _rasterOverride == null) return;
+    setState(() => _rasterOverride = null);
+    _viewState?.rememberSource(kOsmVector.id);
+    unawaited(BasemapPrefs.save(null));
+  }
+
   /// The map's key: one row per mark, in the order they are drawn.
   Future<void> _showKey(
       BuildContext context, AppLocalizations l) async {
@@ -1051,6 +1191,18 @@ class _StreetMapViewState extends State<StreetMapView> {
       _showDensity ||
       (maps?.layers.any((EventLayer e) => e.visible) ?? false);
 
+  /// Turn the density field on or off, and remember the answer.
+  ///
+  /// One writer for one preference: the switch, a future gesture and anything
+  /// else that changes the field all go through here, so the store cannot be
+  /// left holding a value the screen is not showing.
+  void _setDensity(bool on) {
+    if (_overlays.density == on) return;
+    final MapOverlayPrefs next = _overlays.copyWith(density: on);
+    setState(() => _overlays = next);
+    unawaited(MapOverlayPrefsStore.save(next));
+  }
+
   /// Everything the map shows, in one sheet.
   ///
   /// The map had eleven controls down its right edge — a column taller than a
@@ -1103,8 +1255,8 @@ class _StreetMapViewState extends State<StreetMapView> {
                               fontSize: skin.type.sizeSm))
                       : null,
                   onChanged: (bool v) {
-                    setSheet(() => _showDensity = v);
-                    setState(() {});
+                    _setDensity(v);
+                    setSheet(() {});
                   },
                 ),
                 Divider(color: cs.outlineVariant, height: 16),
@@ -1269,19 +1421,36 @@ class _StreetMapViewState extends State<StreetMapView> {
     final List<StoredGeofence> fences =
         geofences?.fences ?? const <StoredGeofence>[];
     final List<MapSource> sources = maps?.sources ?? kBuiltInSources;
+    // A raster source the reader chose and then deleted.
+    //
+    // The preference outlives the source, so `_rasterOverride` could name an id
+    // that is no longer in the catalogue. The old code then fell through
+    // `firstWhere(orElse: tileSource)` to the *raster* OSM source — a basemap
+    // that is not even offered any more — and stayed there on every launch,
+    // because the stale id was never cleared. A deleted source means "no
+    // override", which is the skin's own vector basemap.
+    final bool overrideExists = _rasterOverride != null &&
+        sources.any((MapSource s) => s.id == _rasterOverride);
+    if (_rasterOverride != null && !overrideExists) {
+      // After the frame: this is a build, and clearing it here would be a
+      // setState during build. The drawing decision below is already correct
+      // for this frame, so the cleanup can wait one.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _forgetMissingSource());
+    }
+    final String? rasterId = overrideExists ? _rasterOverride : null;
     final MapSource tileSource = sources.firstWhere(
         (MapSource s) => s.id == _sourceId,
         orElse: () => kOsmStandard);
     // R84 - what is actually drawn: the skin's vector style, or a raster
     // source the user picked over it.
-    final MapSource shownSource = _rasterOverride == null
+    final MapSource shownSource = rasterId == null
         ? tileSource
-        : sources.firstWhere((MapSource s) => s.id == _rasterOverride,
+        : sources.firstWhere((MapSource s) => s.id == rasterId,
             orElse: () => tileSource);
     // R90 — the vector basemap is available on every skin, not only the one
     // whose shape opted in: the style asset is a neutral dark palette, and
     // gating it made "switch the basemap" a dead control on six presets.
-    final bool vectorDrawn = _rasterOverride == null;
+    final bool vectorDrawn = rasterId == null;
     _vectorSkin = vectorDrawn;
 
     // R114 — is the current zoom outside what the downloaded pack holds, and
@@ -1380,9 +1549,15 @@ class _StreetMapViewState extends State<StreetMapView> {
               box: fieldBox,
               circumradiusMetres: _hexRadiusMetres,
               includeEmpty: true,
-              // A 48 px hexagon tiles a phone screen into about four hundred,
-              // so the bound is the viewport rather than a budget for a scatter.
-              maxCells: 800,
+              // The bound is the viewport, computed from the same radius the
+              // cells are drawn at. It was a constant 800, which is about right
+              // for a phone and short on a tablet: `includeEmpty` emits the
+              // lattice in row order, so the cells a constant drops are the last
+              // rows, and the bottom of a large map simply had no field.
+              maxCells: hexCellsForViewport(
+                width: MediaQuery.sizeOf(context).width,
+                height: MediaQuery.sizeOf(context).height,
+              ),
             );
       _hexPolygons = <Polygon<HexCell>>[
         for (final HexCell c in _hexCache)
@@ -1613,6 +1788,35 @@ class _StreetMapViewState extends State<StreetMapView> {
               // [estimatedPeerReachMeters] from heard RSSI + known
               // distance instead of a flat radius. Drawn before the
               // marker icons so the pins stay on top.
+              // Drawn fences. A polygon is an area with a boundary, so it is a
+              // `Polygon` rather than a circle: the shape is the fence, and
+              // approximating it with a circle would be a different fence.
+              if (fences.any((StoredGeofence f) => f.isPolygon))
+                PolygonLayer<StoredGeofence>(
+                  polygons: <Polygon<StoredGeofence>>[
+                    for (final StoredGeofence f in fences)
+                      if (f.isPolygon)
+                        Polygon<StoredGeofence>(
+                          hitValue: f,
+                          points: <LatLng>[
+                            for (final FencePoint p in f.polygon!)
+                              LatLng(p.lat, p.lon),
+                          ],
+                          color: GeofenceRender.of(
+                            alert: context.skin.color.alert,
+                            inside: geofences?.isInside(f.id) ?? false,
+                          ).fill,
+                          borderColor: GeofenceRender.of(
+                            alert: context.skin.color.alert,
+                            inside: geofences?.isInside(f.id) ?? false,
+                          ).ring,
+                          borderStrokeWidth: GeofenceRender.of(
+                            alert: context.skin.color.alert,
+                            inside: geofences?.isInside(f.id) ?? false,
+                          ).ringWidth,
+                        ),
+                  ],
+                ),
               CircleLayer(
                 circles: <CircleMarker>[
                   if (hasFix)
@@ -1750,6 +1954,73 @@ class _StreetMapViewState extends State<StreetMapView> {
                               ),
                             ),
                           ),
+                        ),
+                      ),
+                  ],
+                ),
+              // The fence being drawn: the outline so far, and a handle per
+              // corner. The handles are above everything else because they are
+              // the only thing a drag can move.
+              if (_draft.length >= 2)
+                PolygonLayer<LatLng>(
+                  polygons: <Polygon<LatLng>>[
+                    Polygon<LatLng>(
+                      points: _draft,
+                      color: context.skin.color.alert.withValues(alpha: .14),
+                      borderColor:
+                          context.skin.color.alert.withValues(alpha: .9),
+                      borderStrokeWidth: 2.4,
+                    ),
+                  ],
+                ),
+              if (_draft.isNotEmpty)
+                MarkerLayer(
+                  markers: <Marker>[
+                    for (int i = 0; i < _draft.length; i++)
+                      Marker(
+                        key: ValueKey<String>('fence-draft-corner-$i'),
+                        point: _draft[i],
+                        // The dot was 18 dp on a 44 dp target: it could be
+                        // tapped but it could not be *seen*, so on a street map
+                        // full of labels a reader could not find the corner
+                        // their own finger had just placed. The dot is the size
+                        // of a fingertip's centre now and carries its order, so
+                        // the outline reads as a sequence rather than a scatter.
+                        width: 48,
+                        height: 48,
+                        // A drag handle is a control, so it says what it is:
+                        // a screen reader that finds an unlabelled gesture area
+                        // has found something it cannot describe.
+                        child: Semantics(
+                          label: l.geofenceCornerHandle(i + 1),
+                          child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onPanUpdate: (DragUpdateDetails d) =>
+                              _moveCorner(i, d.delta),
+                          child: Center(
+                            child: Container(
+                              width: 26,
+                              height: 26,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: context.skin.color.base,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                    color: context.skin.color.alert,
+                                    width: 2.5),
+                              ),
+                              child: Text(
+                                '${i + 1}',
+                                style: TextStyle(
+                                  color: context.skin.color.alert,
+                                  fontSize: context.skin.type.size(11),
+                                  fontWeight: FontWeight.w700,
+                                  height: 1,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                         ),
                       ),
                   ],
@@ -1893,6 +2164,67 @@ class _StreetMapViewState extends State<StreetMapView> {
         // ground colour), so nothing else lifts its bottom column clear of the
         // navigation area. The attribution is a licence obligation and it was
         // being cut in half by the gesture handle.
+        // While a fence is being drawn, the map is in one mode and says so:
+        // how many corners there are, how to add one, and the two ways out.
+        if (_draft.isNotEmpty)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: MediaQuery.paddingOf(context).bottom + 72,
+            child: Center(
+              child: Container(
+                key: const ValueKey<String>('fence-draw-bar'),
+                margin: EdgeInsets.symmetric(horizontal: context.skin.space.step(4)),
+                padding: EdgeInsets.symmetric(
+                    horizontal: context.skin.space.step(3),
+                    vertical: context.skin.space.step(2)),
+                decoration: BoxDecoration(
+                  color: context.skin.color.surface,
+                  borderRadius: mmRadius(context, 6),
+                  border: Border.all(color: context.skin.color.alert),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      l.geofenceCorners(_draft.length),
+                      key: const ValueKey<String>('fence-draw-count'),
+                      style: TextStyle(
+                          color: context.skin.color.fg,
+                          fontSize: context.skin.type.sizeBody,
+                          fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      l.geofenceDrawHint,
+                      style: TextStyle(
+                          color: context.skin.color.fgMuted,
+                          fontSize: context.skin.type.sizeSm),
+                    ),
+                    SizedBox(height: context.skin.space.step(2)),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: <Widget>[
+                        MmAction(
+                          key: const ValueKey<String>('fence-draw-cancel'),
+                          label: l.geofenceDrawCancel,
+                          dense: true,
+                          onPressed: _cancelDrawing,
+                        ),
+                        SizedBox(width: context.skin.space.step(2)),
+                        MmAction(
+                          key: const ValueKey<String>('fence-draw-done'),
+                          label: l.geofenceDrawDone,
+                          dense: true,
+                          onPressed: _finishDrawing,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         Positioned(
           left: 0,
           right: 0,
