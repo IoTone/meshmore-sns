@@ -7840,6 +7840,24 @@ abstract class AppLocalizations {
   /// **'This phone has used its own radio time limit for the last hour, so nothing was sent. It sends again as the hour rolls on.'**
   String get failureAirtimeBudget;
 
+  /// No description provided for @failureLinkTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone did not finish opening the radio link in time. Nothing was sent; retry to open it again.'**
+  String get failureLinkTimeout;
+
+  /// No description provided for @diagnosticsHandshakeLine.
+  ///
+  /// In en, this message translates to:
+  /// **'link handshakes: {started} started, {timedOut} with no answer'**
+  String diagnosticsHandshakeLine(String started, String timedOut);
+
+  /// No description provided for @diagnosticsLinkCloseLine.
+  ///
+  /// In en, this message translates to:
+  /// **'link teardowns that did not finish: {count}'**
+  String diagnosticsLinkCloseLine(String count);
+
   /// No description provided for @airtimeSpentLine.
   ///
   /// In en, this message translates to:
@@ -9868,6 +9886,72 @@ abstract class AppLocalizations {
   /// **'Message history {kb} KB, sealed'**
   String storageHistory(String kb);
 
+  /// No description provided for @storagePlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Places {n} of {cap}'**
+  String storagePlaces(int n, int cap);
+
+  /// No description provided for @storageTrail.
+  ///
+  /// In en, this message translates to:
+  /// **'Trail {n} points of {cap}, seven days'**
+  String storageTrail(int n, int cap);
+
+  /// No description provided for @storageMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfinished media transfers {n}'**
+  String storageMedia(int n);
+
+  /// No description provided for @storageClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete everything the app kept'**
+  String get storageClearAll;
+
+  /// No description provided for @storageClearAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete everything?'**
+  String get storageClearAllTitle;
+
+  /// No description provided for @storageClearAllGoes.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes the message history this app kept, places, the movement trail, unfinished media records and cached map tiles.'**
+  String get storageClearAllGoes;
+
+  /// No description provided for @storageClearAllStays.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio is untouched: its contact table, channels and settings stay, and a message already sent is not recalled. Your settings and the map regions you downloaded also stay.'**
+  String get storageClearAllStays;
+
+  /// No description provided for @storageClearAllTypeWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Type {word} to confirm'**
+  String storageClearAllTypeWord(String word);
+
+  /// No description provided for @storageClearAllConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get storageClearAllConfirm;
+
+  /// No description provided for @storageClearAllDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted. The radio and your settings are untouched.'**
+  String get storageClearAllDone;
+
+  /// No description provided for @storageClearAllPartly.
+  ///
+  /// In en, this message translates to:
+  /// **'{unfinished} of {total} stores did not finish. What is left is listed here; the radio and your settings are untouched.'**
+  String storageClearAllPartly(int unfinished, int total);
+
   /// No description provided for @mediaReachScope.
   ///
   /// In en, this message translates to:
@@ -10365,6 +10449,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A second profile takes 96-99 % of the radio\'s transmit time (measured over 100 packets), which is why switching it is set on the radio and not here. Frames from both profiles are read; the second profile\'s own parameters are not shown.'**
   String get deviceRadio2Note;
+
+  /// No description provided for @deviceReadoutQuerying.
+  ///
+  /// In en, this message translates to:
+  /// **'querying device…'**
+  String get deviceReadoutQuerying;
+
+  /// No description provided for @deviceReadoutFirmware.
+  ///
+  /// In en, this message translates to:
+  /// **'firmware: {value}'**
+  String deviceReadoutFirmware(String value);
+
+  /// No description provided for @deviceReadoutBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'build: {value}'**
+  String deviceReadoutBuild(String value);
+
+  /// No description provided for @deviceReadoutManufacturer.
+  ///
+  /// In en, this message translates to:
+  /// **'mfr: {value}'**
+  String deviceReadoutManufacturer(String value);
+
+  /// No description provided for @deviceReadoutContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'max contacts: {maxContacts} · channels: {channels}'**
+  String deviceReadoutContacts(int maxContacts, int channels);
+
+  /// No description provided for @deviceReadoutBlePin.
+  ///
+  /// In en, this message translates to:
+  /// **'BLE pin: {value}'**
+  String deviceReadoutBlePin(int value);
+
+  /// No description provided for @deviceReadoutPathHash.
+  ///
+  /// In en, this message translates to:
+  /// **'path hash: {bytes} byte(s)'**
+  String deviceReadoutPathHash(int bytes);
+
+  /// No description provided for @deviceReadoutBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'battery: {value}'**
+  String deviceReadoutBattery(String value);
+
+  /// No description provided for @deviceBatteryValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{volts}V (~{percent}%)'**
+  String deviceBatteryValue(String volts, int percent);
+
+  /// No description provided for @deviceAirtimeLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'airtime limit: {share}% (af {af})'**
+  String deviceAirtimeLimit(int share, String af);
+
+  /// No description provided for @deviceAirtimeLimitUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'airtime limit: —'**
+  String get deviceAirtimeLimitUnknown;
+
+  /// No description provided for @deviceRepeatRanges.
+  ///
+  /// In en, this message translates to:
+  /// **'repeat: {ranges} MHz'**
+  String deviceRepeatRanges(String ranges);
+
+  /// No description provided for @deviceRepeatNone.
+  ///
+  /// In en, this message translates to:
+  /// **'repeat: none reported'**
+  String get deviceRepeatNone;
+
+  /// No description provided for @deviceRepeatUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'repeat: —'**
+  String get deviceRepeatUnknown;
+
+  /// No description provided for @diagnosticsSectionRadioAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio alerts'**
+  String get diagnosticsSectionRadioAlerts;
+
+  /// No description provided for @diagnosticsRadioAlertsWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio\'s own buzzer and vibration, for its own rules. Nothing in this app triggers them, and the radio keeps them while the phone is away.'**
+  String get diagnosticsRadioAlertsWhy;
+
+  /// No description provided for @diagnosticsBuzzer.
+  ///
+  /// In en, this message translates to:
+  /// **'Buzzer'**
+  String get diagnosticsBuzzer;
+
+  /// No description provided for @diagnosticsVibration.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibration'**
+  String get diagnosticsVibration;
+
+  /// No description provided for @diagnosticsAlertNotRead.
+  ///
+  /// In en, this message translates to:
+  /// **'not read yet'**
+  String get diagnosticsAlertNotRead;
+
+  /// No description provided for @diagnosticsAlertReading.
+  ///
+  /// In en, this message translates to:
+  /// **'asking the radio'**
+  String get diagnosticsAlertReading;
+
+  /// No description provided for @diagnosticsAlertRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the radio'**
+  String get diagnosticsAlertRead;
+
+  /// No description provided for @diagnosticsAlertOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get diagnosticsAlertOn;
+
+  /// No description provided for @diagnosticsAlertOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get diagnosticsAlertOff;
+
+  /// No description provided for @diagnosticsAlertDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio accepted it.'**
+  String get diagnosticsAlertDone;
+
+  /// No description provided for @diagnosticsAlertSaid.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio said: {text}'**
+  String diagnosticsAlertSaid(String text);
+
+  /// No description provided for @diagnosticsAlertRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio refused: {cause}'**
+  String diagnosticsAlertRefused(String cause);
+
+  /// No description provided for @diagnosticsAlertRefusedSaid.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio refused: {cause}. It said: {text}'**
+  String diagnosticsAlertRefusedSaid(String cause, String text);
+
+  /// No description provided for @diagnosticsAlertSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer inside six seconds. The radio may still have run it.'**
+  String get diagnosticsAlertSilent;
+
+  /// No description provided for @diagnosticsAlertSilentPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer inside six seconds. It said: {text}'**
+  String diagnosticsAlertSilentPartial(String text);
+
+  /// No description provided for @diagnosticsAlertBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Another command is still waiting for its answer.'**
+  String get diagnosticsAlertBusy;
+
+  /// No description provided for @diagnosticsAlertUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No usable link, so nothing was sent.'**
+  String get diagnosticsAlertUnavailable;
 }
 
 class _AppLocalizationsDelegate

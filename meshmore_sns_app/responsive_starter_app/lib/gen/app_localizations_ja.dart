@@ -4421,6 +4421,19 @@ class AppLocalizationsJa extends AppLocalizations {
       'この1時間でアプリの送信時間の上限に達したため、送信していません。時間の経過とともにまた送信できます。';
 
   @override
+  String get failureLinkTimeout => '無線リンクを時間内に開けませんでした。送信はしていません。もう一度お試しください。';
+
+  @override
+  String diagnosticsHandshakeLine(String started, String timedOut) {
+    return 'リンクのハンドシェイク: $started 回開始、$timedOut 回応答なし';
+  }
+
+  @override
+  String diagnosticsLinkCloseLine(String count) {
+    return '完了しなかったリンク切断: $count 回';
+  }
+
+  @override
   String airtimeSpentLine(String spent, String budget) {
     return 'この1時間の送信時間: $spent / $budget';
   }
@@ -5653,6 +5666,51 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String storagePlaces(int n, int cap) {
+    return '場所 $n / $cap 件';
+  }
+
+  @override
+  String storageTrail(int n, int cap) {
+    return '軌跡 $n 点 / $cap 点、7日間';
+  }
+
+  @override
+  String storageMedia(int n) {
+    return '未完了のメディア送信 $n 件';
+  }
+
+  @override
+  String get storageClearAll => 'アプリが保持したデータをすべて削除';
+
+  @override
+  String get storageClearAllTitle => 'すべて削除しますか？';
+
+  @override
+  String get storageClearAllGoes =>
+      'このアプリが保持していたメッセージ履歴、場所、移動の軌跡、未完了のメディア記録、キャッシュした地図タイルを削除します。';
+
+  @override
+  String get storageClearAllStays =>
+      '無線機には影響しません。無線機自身の連絡先表、チャンネル、設定は残り、送信済みのメッセージは取り消されません。アプリの設定と、ダウンロード済みの地図地域も残ります。';
+
+  @override
+  String storageClearAllTypeWord(String word) {
+    return '確認のため $word と入力';
+  }
+
+  @override
+  String get storageClearAllConfirm => '削除';
+
+  @override
+  String get storageClearAllDone => '削除しました。無線機と設定はそのままです。';
+
+  @override
+  String storageClearAllPartly(int unfinished, int total) {
+    return '$total 件中 $unfinished 件を削除できませんでした。残っているものはここに表示されます。無線機と設定はそのままです。';
+  }
+
+  @override
   String mediaReachScope(String scope) {
     return '無線機の地域スコープ「$scope」で送信されます。その地域で電波が届く全員が受信します。';
   }
@@ -5919,4 +5977,126 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get deviceRadio2Note =>
       '第2プロファイルは無線機の送信時間の96〜99%を使います（100パケットで計測）。そのため切り替えは無線機側の設定で行い、このアプリでは変更しません。両方のプロファイルのフレームは受信しますが、第2プロファイル自体のパラメータは表示しません。';
+
+  @override
+  String get deviceReadoutQuerying => '無線機に問い合わせ中…';
+
+  @override
+  String deviceReadoutFirmware(String value) {
+    return 'ファームウェア: $value';
+  }
+
+  @override
+  String deviceReadoutBuild(String value) {
+    return 'ビルド: $value';
+  }
+
+  @override
+  String deviceReadoutManufacturer(String value) {
+    return '製造元: $value';
+  }
+
+  @override
+  String deviceReadoutContacts(int maxContacts, int channels) {
+    return '最大コンタクト数: $maxContacts · チャンネル: $channels';
+  }
+
+  @override
+  String deviceReadoutBlePin(int value) {
+    return 'BLE PIN: $value';
+  }
+
+  @override
+  String deviceReadoutPathHash(int bytes) {
+    return 'パスハッシュ: $bytes バイト';
+  }
+
+  @override
+  String deviceReadoutBattery(String value) {
+    return 'バッテリー: $value';
+  }
+
+  @override
+  String deviceBatteryValue(String volts, int percent) {
+    return '${volts}V（約$percent%）';
+  }
+
+  @override
+  String deviceAirtimeLimit(int share, String af) {
+    return '送信時間上限: $share%（af $af）';
+  }
+
+  @override
+  String get deviceAirtimeLimitUnknown => '送信時間上限: —';
+
+  @override
+  String deviceRepeatRanges(String ranges) {
+    return '中継: $ranges MHz';
+  }
+
+  @override
+  String get deviceRepeatNone => '中継: 報告なし';
+
+  @override
+  String get deviceRepeatUnknown => '中継: —';
+
+  @override
+  String get diagnosticsSectionRadioAlerts => '無線機のアラート';
+
+  @override
+  String get diagnosticsRadioAlertsWhy =>
+      '無線機自身のブザーと振動で、無線機のルールに従って鳴ります。このアプリからは鳴らしません。スマートフォンが離れていても無線機側に設定が残ります。';
+
+  @override
+  String get diagnosticsBuzzer => 'ブザー';
+
+  @override
+  String get diagnosticsVibration => '振動';
+
+  @override
+  String get diagnosticsAlertNotRead => '未取得';
+
+  @override
+  String get diagnosticsAlertReading => '無線機に問い合わせ中';
+
+  @override
+  String get diagnosticsAlertRead => '無線機に問い合わせる';
+
+  @override
+  String get diagnosticsAlertOn => 'オン';
+
+  @override
+  String get diagnosticsAlertOff => 'オフ';
+
+  @override
+  String get diagnosticsAlertDone => '無線機が受け付けました。';
+
+  @override
+  String diagnosticsAlertSaid(String text) {
+    return '無線機の応答: $text';
+  }
+
+  @override
+  String diagnosticsAlertRefused(String cause) {
+    return '無線機が拒否しました: $cause';
+  }
+
+  @override
+  String diagnosticsAlertRefusedSaid(String cause, String text) {
+    return '無線機が拒否しました: $cause。応答: $text';
+  }
+
+  @override
+  String get diagnosticsAlertSilent => '6秒以内に応答がありません。無線機が実行した可能性はあります。';
+
+  @override
+  String diagnosticsAlertSilentPartial(String text) {
+    return '6秒以内に応答がありません。応答: $text';
+  }
+
+  @override
+  String get diagnosticsAlertBusy => '別のコマンドがまだ応答待ちです。';
+
+  @override
+  String get diagnosticsAlertUnavailable => '接続がないため、何も送信していません。';
 }

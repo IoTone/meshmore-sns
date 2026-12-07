@@ -4598,6 +4598,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'This phone has used its own radio time limit for the last hour, so nothing was sent. It sends again as the hour rolls on.';
 
   @override
+  String get failureLinkTimeout =>
+      'The phone did not finish opening the radio link in time. Nothing was sent; retry to open it again.';
+
+  @override
+  String diagnosticsHandshakeLine(String started, String timedOut) {
+    return 'link handshakes: $started started, $timedOut with no answer';
+  }
+
+  @override
+  String diagnosticsLinkCloseLine(String count) {
+    return 'link teardowns that did not finish: $count';
+  }
+
+  @override
   String airtimeSpentLine(String spent, String budget) {
     return 'Radio time this hour: $spent of $budget';
   }
@@ -5893,6 +5907,52 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String storagePlaces(int n, int cap) {
+    return 'Places $n of $cap';
+  }
+
+  @override
+  String storageTrail(int n, int cap) {
+    return 'Trail $n points of $cap, seven days';
+  }
+
+  @override
+  String storageMedia(int n) {
+    return 'Unfinished media transfers $n';
+  }
+
+  @override
+  String get storageClearAll => 'Delete everything the app kept';
+
+  @override
+  String get storageClearAllTitle => 'Delete everything?';
+
+  @override
+  String get storageClearAllGoes =>
+      'This deletes the message history this app kept, places, the movement trail, unfinished media records and cached map tiles.';
+
+  @override
+  String get storageClearAllStays =>
+      'The radio is untouched: its contact table, channels and settings stay, and a message already sent is not recalled. Your settings and the map regions you downloaded also stay.';
+
+  @override
+  String storageClearAllTypeWord(String word) {
+    return 'Type $word to confirm';
+  }
+
+  @override
+  String get storageClearAllConfirm => 'Delete';
+
+  @override
+  String get storageClearAllDone =>
+      'Deleted. The radio and your settings are untouched.';
+
+  @override
+  String storageClearAllPartly(int unfinished, int total) {
+    return '$unfinished of $total stores did not finish. What is left is listed here; the radio and your settings are untouched.';
+  }
+
+  @override
   String mediaReachScope(String scope) {
     return 'Goes out under the radio\'s region scope $scope: everyone in that region who can hear your radio.';
   }
@@ -6175,4 +6235,129 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deviceRadio2Note =>
       'A second profile takes 96-99 % of the radio\'s transmit time (measured over 100 packets), which is why switching it is set on the radio and not here. Frames from both profiles are read; the second profile\'s own parameters are not shown.';
+
+  @override
+  String get deviceReadoutQuerying => 'querying device…';
+
+  @override
+  String deviceReadoutFirmware(String value) {
+    return 'firmware: $value';
+  }
+
+  @override
+  String deviceReadoutBuild(String value) {
+    return 'build: $value';
+  }
+
+  @override
+  String deviceReadoutManufacturer(String value) {
+    return 'mfr: $value';
+  }
+
+  @override
+  String deviceReadoutContacts(int maxContacts, int channels) {
+    return 'max contacts: $maxContacts · channels: $channels';
+  }
+
+  @override
+  String deviceReadoutBlePin(int value) {
+    return 'BLE pin: $value';
+  }
+
+  @override
+  String deviceReadoutPathHash(int bytes) {
+    return 'path hash: $bytes byte(s)';
+  }
+
+  @override
+  String deviceReadoutBattery(String value) {
+    return 'battery: $value';
+  }
+
+  @override
+  String deviceBatteryValue(String volts, int percent) {
+    return '${volts}V (~$percent%)';
+  }
+
+  @override
+  String deviceAirtimeLimit(int share, String af) {
+    return 'airtime limit: $share% (af $af)';
+  }
+
+  @override
+  String get deviceAirtimeLimitUnknown => 'airtime limit: —';
+
+  @override
+  String deviceRepeatRanges(String ranges) {
+    return 'repeat: $ranges MHz';
+  }
+
+  @override
+  String get deviceRepeatNone => 'repeat: none reported';
+
+  @override
+  String get deviceRepeatUnknown => 'repeat: —';
+
+  @override
+  String get diagnosticsSectionRadioAlerts => 'Radio alerts';
+
+  @override
+  String get diagnosticsRadioAlertsWhy =>
+      'The radio\'s own buzzer and vibration, for its own rules. Nothing in this app triggers them, and the radio keeps them while the phone is away.';
+
+  @override
+  String get diagnosticsBuzzer => 'Buzzer';
+
+  @override
+  String get diagnosticsVibration => 'Vibration';
+
+  @override
+  String get diagnosticsAlertNotRead => 'not read yet';
+
+  @override
+  String get diagnosticsAlertReading => 'asking the radio';
+
+  @override
+  String get diagnosticsAlertRead => 'Ask the radio';
+
+  @override
+  String get diagnosticsAlertOn => 'On';
+
+  @override
+  String get diagnosticsAlertOff => 'Off';
+
+  @override
+  String get diagnosticsAlertDone => 'The radio accepted it.';
+
+  @override
+  String diagnosticsAlertSaid(String text) {
+    return 'The radio said: $text';
+  }
+
+  @override
+  String diagnosticsAlertRefused(String cause) {
+    return 'The radio refused: $cause';
+  }
+
+  @override
+  String diagnosticsAlertRefusedSaid(String cause, String text) {
+    return 'The radio refused: $cause. It said: $text';
+  }
+
+  @override
+  String get diagnosticsAlertSilent =>
+      'No answer inside six seconds. The radio may still have run it.';
+
+  @override
+  String diagnosticsAlertSilentPartial(String text) {
+    return 'No answer inside six seconds. It said: $text';
+  }
+
+  @override
+  String get diagnosticsAlertBusy =>
+      'Another command is still waiting for its answer.';
+
+  @override
+  String get diagnosticsAlertUnavailable =>
+      'No usable link, so nothing was sent.';
 }

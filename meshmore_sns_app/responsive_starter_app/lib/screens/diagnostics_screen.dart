@@ -1,5 +1,6 @@
 // Copyright (c) 2026 IoTone, Inc.
 // SPDX-License-Identifier: MIT
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ import 'raw_record_card.dart';
 import '../ui/mm_components.dart';
 import '../ui/mm_collapse_controller.dart';
 import '../ui/mm_collapsible.dart';
+import '../ui/mm_confirm.dart';
 import '../ui/mm_scaffold.dart';
 import '../theme/mm_skin.dart';
 import '../ui/radio_health_block.dart';
@@ -74,6 +76,82 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
       ..showSnackBar(SnackBar(content: Text(m)));
   }
 
+  // --- The radio's own alert outputs (D8.24) ---------------------------
+  //
+  // `get/set buzzer` and `get/set vibration` are the two commands the whitelist
+  // ships: they change what the radio does on its own, with no app involved,
+  // which is why they are here and not on a settings page a user would find by
+  // accident. Nothing is sent by opening the fold — every frame is channel
+  // time — so the read is the button.
+  RadioCliResult? _buzzer;
+  RadioCliResult? _vibration;
+  bool _alertsReading = false;
+
+  Future<void> _readAlerts(MeshcoreController mc) async {
+    if (_alertsReading || !mc.isReady) return;
+    setState(() => _alertsReading = true);
+    try {
+      // Each value is shown as it arrives: one read that is slow, or that times
+      // out, must not hold the other row at "asking the radio" for six more
+      // seconds.
+      final RadioCliResult b =
+          await mc.runRadioCli(const BuzzerCommand.read(), correlation: 'b1');
+      if (!mounted) return;
+      setState(() => _buzzer = b);
+      final RadioCliResult v =
+          await mc.runRadioCli(const VibrationCommand.read(), correlation: 'v1');
+      if (!mounted) return;
+      setState(() => _vibration = v);
+    } finally {
+      if (mounted) setState(() => _alertsReading = false);
+    }
+  }
+
+  /// Send one `set`, then read the value back.
+  ///
+  /// The re-read is the proof: the radio clamps and may refuse, and a screen
+  /// that showed what was asked for instead of what was stored would be lying
+  /// about the radio's own alerting.
+  Future<void> _setAlert(MeshcoreController mc,
+      {required bool buzzer, required bool enable}) async {
+    final AppLocalizations l = AppLocalizations.of(context);
+    final ScaffoldMessengerState sm = ScaffoldMessenger.of(context);
+    final RadioCliResult r = await mc.runRadioCli(
+      buzzer ? BuzzerCommand(enable) : VibrationCommand(enable),
+      correlation: buzzer ? 'b2' : 'v2',
+    );
+    if (!mounted) return;
+    setState(() {
+      if (buzzer) {
+        _buzzer = r;
+      } else {
+        _vibration = r;
+      }
+    });
+    sm
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(_alertOutcome(l, r))));
+    await _readAlerts(mc);
+  }
+
+  /// What to say about one CLI answer. A refusal names the firmware's cause,
+  /// because "refused (bad state)" is actionable and "refused" is not.
+  String _alertOutcome(AppLocalizations l, RadioCliResult r) => switch (r) {
+        RadioCliAnswered(:final String text) =>
+          text.isEmpty ? l.diagnosticsAlertDone : l.diagnosticsAlertSaid(text),
+        RadioCliRejected(:final int? code, :final String text) =>
+          text.isEmpty
+              ? l.diagnosticsAlertRefused(
+                  failureText(l, Failure.deviceError(code)))
+              : l.diagnosticsAlertRefusedSaid(
+                  failureText(l, Failure.deviceError(code)), text),
+        RadioCliSilent(:final String partial) => partial.isEmpty
+            ? l.diagnosticsAlertSilent
+            : l.diagnosticsAlertSilentPartial(partial),
+        RadioCliBusy() => l.diagnosticsAlertBusy,
+        RadioCliUnavailable() => l.diagnosticsAlertUnavailable,
+      };
+
   /// `CMD_REBOOT`: no reply, the link drops, the reconnect brings it back.
   ///
   /// The firmware persists its own state and drops whatever was queued for the
@@ -81,21 +159,17 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
   /// free.
   Future<void> _restartRadio(
       MeshcoreController mc, AppLocalizations l) async {
-    final bool? go = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        title: Text(l.diagnosticsRestartRadio),
-        content: Text(l.diagnosticsRestartConfirm),
-        actions: <Widget>[
-          MmAction(
-              label: l.actionCancel, onPressed: () => Navigator.pop(ctx, false)),
-          MmAction(
-              label: l.diagnosticsRestartRadio,
-              onPressed: () => Navigator.pop(ctx, true)),
-        ],
-      ),
+    final bool go = await mmConfirm(
+      context,
+      title: l.diagnosticsRestartRadio,
+      body: l.diagnosticsRestartConfirm,
+      cancelLabel: l.actionCancel,
+      confirmLabel: l.diagnosticsRestartRadio,
+      // A restart drops the link and anything queued on the radio, which is
+      // what the body says; the tone is the rest of the warning.
+      destructive: true,
     );
-    if (go != true || !mounted) return;
+    if (!go || !mounted) return;
     final ScaffoldMessengerState sm = ScaffoldMessenger.of(context);
     try {
       await mc.send(MeshcoreFrameCodec.reboot());
@@ -213,6 +287,57 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
           padding: EdgeInsets.fromLTRB(context.skin.space.screenEdge, context.skin.space.screenEdge, context.skin.space.screenEdge, context.skin.space.rowGap),
           child: Text(t, style: mmSectionLabelStyle(skin)),
         );
+    // One alert output: what the radio says it is, and the two explicit choices.
+    // Two buttons rather than one toggle on purpose (D8.24): a mute rule must
+    // never be able to unmute silently, so the on/off intent is the label the
+    // user pressed. The button that matches the current state is disabled, so a
+    // second tap cannot re-assert what is already set.
+    Widget alertRow({required bool buzzer}) {
+      final String name =
+          buzzer ? l.diagnosticsBuzzer : l.diagnosticsVibration;
+      final RadioCliResult? r = buzzer ? _buzzer : _vibration;
+      final bool? state = r is RadioCliAnswered ? r.onOff : null;
+      final String said = r == null
+          ? (_alertsReading
+              ? l.diagnosticsAlertReading
+              : l.diagnosticsAlertNotRead)
+          : _alertOutcome(l, r);
+      final String id = buzzer ? 'buzzer' : 'vibration';
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text('$name — $said',
+                key: ValueKey<String>('radio-alert-$id-said'),
+                style: TextStyle(
+                    color: r is RadioCliRejected ? cs.error : cs.onSurface,
+                    fontSize: skin.type.sizeBody,
+                    fontFamily: skin.type.bodyFamily,
+                    height: 1.35)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, children: <Widget>[
+              MmAction(
+                key: ValueKey<String>('radio-alert-$id-on'),
+                label: l.diagnosticsAlertOn,
+                dense: true,
+                onPressed: !mc.isReady || state == true
+                    ? null
+                    : () => _setAlert(mc, buzzer: buzzer, enable: true),
+              ),
+              MmAction(
+                key: ValueKey<String>('radio-alert-$id-off'),
+                label: l.diagnosticsAlertOff,
+                dense: true,
+                onPressed: !mc.isReady || state == false
+                    ? null
+                    : () => _setAlert(mc, buzzer: buzzer, enable: false),
+              ),
+            ]),
+          ],
+        ),
+      );
+    }
 
     final String stateText = switch (mc.state) {
           MeshcoreConnectionState.disconnected => l.diagnosticsStateDisconnected,
@@ -262,6 +387,18 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
               if (mc.reconnectAttempt > 0)
                 fact(l.diagnosticsReconnectLine('${mc.reconnectAttempt}') +
                     (mc.gaveUp ? l.diagnosticsGaveUpSuffix : '')),
+              // A handshake started more than once, or one that got no answer,
+              // is the shape of the report that read "handshaking for a long
+              // time". Shown only when there is something to see: one clean
+              // handshake is the normal case, and this page is already dense.
+              if (mc.handshakeAttempts > 1 || mc.handshakeTimeouts > 0)
+                fact(l.diagnosticsHandshakeLine(
+                    '${mc.handshakeAttempts}', '${mc.handshakeTimeouts}')),
+              // A teardown the phone never finished. Counted, not a fault: the
+              // app opened a new link anyway, and this is the only trace that
+              // the previous one had to be abandoned.
+              if (mc.linkCloseTimeouts > 0)
+                fact(l.diagnosticsLinkCloseLine('${mc.linkCloseTimeouts}')),
               if (mc.mtuRefusal != null)
                 fault(l.diagnosticsMtuRefusedLine(
                     '${mc.mtuRefusal!.mtu}', '${MeshcoreBle.requiredMtu}'))
@@ -460,6 +597,42 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                     ],
                   ),
                 ),
+                // The radio's own alert outputs. Folded inside the developer
+                // section on purpose: this changes what the radio does with no
+                // app involved, and every frame it costs is channel time, so
+                // nothing here is sent by opening a fold.
+                section(l.diagnosticsSectionRadioAlerts),
+                Column(
+                  key: const Key('radio-alerts'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                      child: Text(l.diagnosticsRadioAlertsWhy,
+                          style: TextStyle(
+                              color: cs.onSurfaceVariant,
+                              fontSize: skin.type.sizeSm,
+                              fontFamily: skin.type.bodyFamily,
+                              height: 1.35)),
+                    ),
+                    alertRow(buzzer: true),
+                    alertRow(buzzer: false),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: MmAction(
+                          key: const Key('radio-alerts-read'),
+                          label: l.diagnosticsAlertRead,
+                          dense: true,
+                          onPressed: !mc.isReady || _alertsReading
+                              ? null
+                              : () => _readAlerts(mc),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 // Where the position the app acts on actually came from,
                 // in raw numbers. This readout used to sit on the dashboard
                 // under the location value, where it was developer detail in a
@@ -636,24 +809,15 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
   /// history entry — so it asks first and names the consequence.
   Future<void> _confirmForget(MeshcoreController mc) async {
     final AppLocalizations l = AppLocalizations.of(context);
-    final bool? forget = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        title: Text(l.diagnosticsForgetConfirmTitle),
-        content: Text(l.diagnosticsForgetConfirmBody),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l.diagnosticsForgetShort),
-          ),
-        ],
-      ),
+    final bool forget = await mmConfirm(
+      context,
+      title: l.diagnosticsForgetConfirmTitle,
+      body: l.diagnosticsForgetConfirmBody,
+      cancelLabel: l.cancel,
+      confirmLabel: l.diagnosticsForgetShort,
+      destructive: true,
     );
-    if (forget == true) await mc.forgetDevice();
+    if (forget) await mc.forgetDevice();
   }
 
   String _label(String hex) {

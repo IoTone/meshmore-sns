@@ -3042,6 +3042,27 @@
   "diagnosticsRadioChangedAccept": "This is my radio",
   "failureAirtimeBudget": "This phone has used its own radio time limit for the last hour, so nothing was sent. It sends again as the hour rolls on.",
   "@failureAirtimeBudget": {},
+  "failureLinkTimeout": "The phone did not finish opening the radio link in time. Nothing was sent; retry to open it again.",
+  "@failureLinkTimeout": {},
+  "diagnosticsHandshakeLine": "link handshakes: {started} started, {timedOut} with no answer",
+  "@diagnosticsHandshakeLine": {
+    "placeholders": {
+      "started": {
+        "type": "String"
+      },
+      "timedOut": {
+        "type": "String"
+      }
+    }
+  },
+  "diagnosticsLinkCloseLine": "link teardowns that did not finish: {count}",
+  "@diagnosticsLinkCloseLine": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "airtimeSpentLine": "Radio time this hour: {spent} of {budget}",
   "@airtimeSpentLine": {
     "placeholders": {
@@ -4007,6 +4028,17 @@
   "storageClearCache": "Clear cached tiles",
   "storageCacheCleared": "Cached tiles cleared. Downloaded regions are kept.",
   "storageHistory": "Message history {kb} KB, sealed",
+  "storagePlaces": "Places {n} of {cap}",
+  "storageTrail": "Trail {n} points of {cap}, seven days",
+  "storageMedia": "Unfinished media transfers {n}",
+  "storageClearAll": "Delete everything the app kept",
+  "storageClearAllTitle": "Delete everything?",
+  "storageClearAllGoes": "This deletes the message history this app kept, places, the movement trail, unfinished media records and cached map tiles.",
+  "storageClearAllStays": "The radio is untouched: its contact table, channels and settings stay, and a message already sent is not recalled. Your settings and the map regions you downloaded also stay.",
+  "storageClearAllTypeWord": "Type {word} to confirm",
+  "storageClearAllConfirm": "Delete",
+  "storageClearAllDone": "Deleted. The radio and your settings are untouched.",
+  "storageClearAllPartly": "{unfinished} of {total} stores did not finish. What is left is listed here; the radio and your settings are untouched.",
   "@storageMaps": {
     "placeholders": {
       "used": {
@@ -4031,6 +4063,50 @@
     "placeholders": {
       "kb": {
         "type": "String"
+      }
+    }
+  },
+  "@storagePlaces": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
+  "@storageTrail": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
+  "@storageMedia": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@storageClearAllTypeWord": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "@storageClearAllPartly": {
+    "placeholders": {
+      "unfinished": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
       }
     }
   },
@@ -4130,5 +4206,146 @@
     }
   },
   "deviceRadio2Never": "second profile: nothing heard this session",
-  "deviceRadio2Note": "A second profile takes 96-99 % of the radio's transmit time (measured over 100 packets), which is why switching it is set on the radio and not here. Frames from both profiles are read; the second profile's own parameters are not shown."
+  "deviceRadio2Note": "A second profile takes 96-99 % of the radio's transmit time (measured over 100 packets), which is why switching it is set on the radio and not here. Frames from both profiles are read; the second profile's own parameters are not shown.",
+  "deviceReadoutQuerying": "querying device…",
+  "deviceReadoutFirmware": "firmware: {value}",
+  "@deviceReadoutFirmware": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceReadoutBuild": "build: {value}",
+  "@deviceReadoutBuild": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceReadoutManufacturer": "mfr: {value}",
+  "@deviceReadoutManufacturer": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceReadoutContacts": "max contacts: {maxContacts} · channels: {channels}",
+  "@deviceReadoutContacts": {
+    "placeholders": {
+      "maxContacts": {
+        "type": "int"
+      },
+      "channels": {
+        "type": "int"
+      }
+    }
+  },
+  "deviceReadoutBlePin": "BLE pin: {value}",
+  "@deviceReadoutBlePin": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "deviceReadoutPathHash": "path hash: {bytes} byte(s)",
+  "@deviceReadoutPathHash": {
+    "placeholders": {
+      "bytes": {
+        "type": "int"
+      }
+    }
+  },
+  "deviceReadoutBattery": "battery: {value}",
+  "@deviceReadoutBattery": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceBatteryValue": "{volts}V (~{percent}%)",
+  "@deviceBatteryValue": {
+    "placeholders": {
+      "volts": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "deviceAirtimeLimit": "airtime limit: {share}% (af {af})",
+  "@deviceAirtimeLimit": {
+    "placeholders": {
+      "share": {
+        "type": "int"
+      },
+      "af": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceAirtimeLimitUnknown": "airtime limit: —",
+  "deviceRepeatRanges": "repeat: {ranges} MHz",
+  "@deviceRepeatRanges": {
+    "placeholders": {
+      "ranges": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceRepeatNone": "repeat: none reported",
+  "deviceRepeatUnknown": "repeat: —",
+  "diagnosticsSectionRadioAlerts": "Radio alerts",
+  "diagnosticsRadioAlertsWhy": "The radio's own buzzer and vibration, for its own rules. Nothing in this app triggers them, and the radio keeps them while the phone is away.",
+  "diagnosticsBuzzer": "Buzzer",
+  "diagnosticsVibration": "Vibration",
+  "diagnosticsAlertNotRead": "not read yet",
+  "diagnosticsAlertReading": "asking the radio",
+  "diagnosticsAlertRead": "Ask the radio",
+  "diagnosticsAlertOn": "On",
+  "diagnosticsAlertOff": "Off",
+  "diagnosticsAlertDone": "The radio accepted it.",
+  "diagnosticsAlertSaid": "The radio said: {text}",
+  "@diagnosticsAlertSaid": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "diagnosticsAlertRefused": "The radio refused: {cause}",
+  "@diagnosticsAlertRefused": {
+    "placeholders": {
+      "cause": {
+        "type": "String"
+      }
+    }
+  },
+  "diagnosticsAlertRefusedSaid": "The radio refused: {cause}. It said: {text}",
+  "@diagnosticsAlertRefusedSaid": {
+    "placeholders": {
+      "cause": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "diagnosticsAlertSilent": "No answer inside six seconds. The radio may still have run it.",
+  "diagnosticsAlertSilentPartial": "No answer inside six seconds. It said: {text}",
+  "@diagnosticsAlertSilentPartial": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "diagnosticsAlertBusy": "Another command is still waiting for its answer.",
+  "diagnosticsAlertUnavailable": "No usable link, so nothing was sent."
 }

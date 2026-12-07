@@ -11,6 +11,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:meshcore/meshcore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'failure.dart';
+import 'link_acquire.dart';
 
 import 'airtime.dart';
 import 'airtime_prefs.dart';
@@ -93,9 +94,17 @@ class MeshcoreController extends ChangeNotifier {
     Duration? radioConfigTimeout,
     Duration? telemetryPollInterval,
     Duration? selfInfoPollInterval,
+    Duration? linkCloseTimeout,
+    Duration? linkOpenTimeout,
+    Duration? contactIdleOverride,
+    Duration? channelProbeIdleOverride,
     PlaceInferenceEngine? placeInferenceEngine,
     AirtimeMeter? airtimeMeter,
   })  : _deliveryTimeoutOverride = deliveryTimeoutOverride,
+        _linkCloseTimeout = linkCloseTimeout ?? kLinkCloseTimeout,
+        _linkOpenTimeout = linkOpenTimeout ?? kLinkOpenTimeout,
+        _contactIdleOverride = contactIdleOverride,
+        _channelProbeIdleOverride = channelProbeIdleOverride,
         _channelDataTimeoutOverride = channelDataTimeout,
         _radioConfigTimeoutOverride = radioConfigTimeout,
         _selfInfoPollInterval =
@@ -228,10 +237,27 @@ class MeshcoreController extends ChangeNotifier {
         // now. Report it as silent rather than let the caller wait out the
         // timeout for an answer that cannot come.
         _completeRadioConfig(const RadioAnswer.silent());
-        // The next connection asks for the contact table again.
+        // The next connection asks for the contact table again. The stream's
+        // watchdog stops here too: an end-of-contacts frame that never arrived
+        // would otherwise leave `_probing` true and make the next sync wait out
+        // its idle windows before asking anything.
+        _contactIdleTimer?.cancel();
+        _contactIdleTimer = null;
+        _probing = false;
         _contactsSyncRequested = false;
         _floodScopeAsked = false;
-        _maybeScheduleReconnect();
+        // A handshake timeout is not congestion: the radio never answered a
+        // frame that was sent to it, and the ladder's six-second floor exists
+        // for Android's BLE scan throttle rather than for this. The first
+        // retry after a timeout therefore goes out at once. Only the first:
+        // a radio that never answers would otherwise be re-scanned with no
+        // delay at all, which is the pattern that throttle drops silently, so
+        // from the second attempt the ladder and its floor apply again.
+        final int timeouts = _connection.handshakeTimeouts;
+        final bool handshakeTimedOut = timeouts > _handshakeTimeoutsSeen;
+        if (handshakeTimedOut) _handshakeTimeoutsSeen = timeouts;
+        _maybeScheduleReconnect(
+            immediate: handshakeTimedOut && _reconnectAttempt == 0);
       }
     });
     _inboundSub = _connection.inbound.listen(_processInbound);
@@ -652,9 +678,35 @@ class MeshcoreController extends ChangeNotifier {
   int _reconnectAttempt = 0;
   int _reconnectGen = 0;
 
+  /// How long a teardown of the previous link is given, and how long a new
+  /// transport is given, before the app stops waiting. See `link_acquire.dart`
+  /// for where the numbers come from.
+  final Duration _linkCloseTimeout;
+  final Duration _linkOpenTimeout;
+
+  /// Teardowns that outlasted [_linkCloseTimeout].
+  ///
+  /// Counted rather than treated as a failure: the app went on to open a new
+  /// link, so nothing was refused. It is a fact about the phone's stack, and
+  /// the reason a reconnect would otherwise look frozen.
+  int _linkCloseTimeouts = 0;
+
+  /// Handshake timeouts already reacted to, so one timeout is one immediate
+  /// retry rather than a retry on every state notification.
+  int _handshakeTimeoutsSeen = 0;
+
   MeshcoreConnectionState get state => _state;
   MeshcoreInbound? get lastFrame => _lastFrame;
   SelfInfo? get selfInfo => _connection.selfInfo;
+
+  /// Handshakes this session has started. One per link open.
+  int get handshakeAttempts => _connection.handshakeAttempts;
+
+  /// Handshakes this session that ended without the radio's SELF_INFO.
+  int get handshakeTimeouts => _connection.handshakeTimeouts;
+
+  /// Link teardowns that outlasted the wait the app allows.
+  int get linkCloseTimeouts => _linkCloseTimeouts;
 
   /// Our own node's 64-char pubkey hex (lower-case, no spaces), or
   /// `null` until `SelfInfo` arrives. Used to filter ourselves out
@@ -1040,7 +1092,7 @@ class MeshcoreController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _maybeScheduleReconnect() {
+  void _maybeScheduleReconnect({bool immediate = false}) {
     if (_manualDisconnect || _connecting) return;
     final int next = _reconnectAttempt + 1;
     if (!_reconnect.shouldRetry(next)) {
@@ -1052,7 +1104,8 @@ class MeshcoreController extends ChangeNotifier {
     }
     _reconnectAttempt = next;
     final int gen = _reconnectGen;
-    final Duration d = _reconnect.delayForAttempt(next);
+    final Duration d =
+        immediate ? Duration.zero : _reconnect.delayForAttempt(next);
     unawaited(_delay(d).then((_) {
       // Drop stale schedules (a newer connect/disconnect superseded us).
       if (gen != _reconnectGen || _manualDisconnect || _connecting) return;
@@ -1079,13 +1132,35 @@ class MeshcoreController extends ChangeNotifier {
     notifyListeners();
     Object? failure;
     try {
-      await _transport?.close();
-      final MeshcoreTransport t = await _transportFactory();
+      // Both waits are bounded. An unbounded close held `_connecting` set
+      // forever and left the screen reading "handshaking" with nothing behind
+      // it; a timed-out close is recorded and the app goes on to open a new
+      // link, because the old transport is unreachable either way.
+      final MeshcoreTransport? previous = _transport;
+      if (previous != null) {
+        try {
+          await previous.close().timeout(_linkCloseTimeout);
+        } on TimeoutException {
+          _linkCloseTimeouts++;
+          notifyListeners();
+        }
+      }
+      final MeshcoreTransport t =
+          await _transportFactory().timeout(_linkOpenTimeout);
       _transport = t;
       _connection.attach(t);
       // Success: the handshake now drives state via the connection
       // stream. Do NOT inspect _state here — that transition is
       // delivered asynchronously and would still read `failed`.
+    } on TimeoutException {
+      // The factory did not resolve inside the wait. Typed rather than left
+      // as a raw timeout so the screen can name the half that stalled; a
+      // TimeoutException from inside the connector lands here too, and the
+      // copy holds for both.
+      failure = LinkAcquireTimeout(LinkStage.open, _linkOpenTimeout);
+      _error = failure.toString();
+      _failure = Failure.from(failure);
+      _state = MeshcoreConnectionState.failed;
     } catch (e) {
       failure = e;
       // An MTU refusal is not a link fault and not retryable by backoff: the
@@ -1742,6 +1817,29 @@ class MeshcoreController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Delete everything this app kept of the conversation: every stored row,
+  /// and the per-thread tally of rows the cap had already dropped.
+  ///
+  /// The radio's own copy is untouched, and so is anything already on air: this
+  /// removes what the phone held, not what was said. The in-memory rows go
+  /// first, because `ChatStore.clear()` alone would leave them on screen and the
+  /// next persist would write them back — a delete that reports success and then
+  /// resurrects the history is worse than no delete at all.
+  ///
+  /// Read markers (`DmReadStore`) are left alone deliberately: they are timestamps
+  /// keyed by peer, they carry no message content, and a peer whose thread is
+  /// re-created would otherwise have its newest row look unread.
+  Future<void> clearAllHistory() async {
+    _messages.clear();
+    _invalidateMessagesCache();
+    if (_dropped.isNotEmpty) {
+      _dropped.clear();
+      await ChatStore.saveDropped(<String, int>{});
+    }
+    await ChatStore.clear();
+    notifyListeners();
+  }
+
   /// Known channels by index → name. Channel 0 ("Public") always
   /// exists; the rest are filled in from `CHANNEL_INFO` replies.
   final Map<int, String> _channels = <int, String>{0: 'Public'};
@@ -1760,9 +1858,23 @@ class MeshcoreController extends ChangeNotifier {
   /// The list is unmodifiable; copy if you need to mutate.
   List<int>? channelPsk(int idx) => _channelPsks[idx];
 
-  /// Probe this many channel slots on link-up (typical meshes use a
-  /// handful; the radio answers only the ones it has).
+  /// Slots to probe before `DEVICE_INFO` says how many the radio actually has.
+  /// Four is the pessimistic count: most boards hold 40, small ones 8, and the
+  /// exact number arrives with the device query that follows the handshake.
   static const int _channelProbeCount = 4;
+
+  /// How long a slot may take to answer before the walk moves on. The reply is
+  /// one short frame the radio writes immediately, so a second is generous.
+  static const Duration _channelProbeIdle = Duration(seconds: 1);
+
+  Timer? _channelProbeIdleTimer;
+  int _channelProbeCursor = 0;
+  bool _channelProbeOutstanding = false;
+  final Duration? _channelProbeIdleOverride;
+
+  /// Slots asked for since the last link-up, so a repeated reply cannot make
+  /// the walk ask twice.
+  final Set<int> _channelsProbed = <int>{};
 
   int _activeChannel = 0;
 
@@ -2041,6 +2153,7 @@ class MeshcoreController extends ChangeNotifier {
       if (id == _toolSendMarker ||
           id == _advertSendMarker ||
           id == _rawSendMarker ||
+          id == _cliMarker ||
           id == _configMarker ||
           id == _channelDataMarker) {
         continue;
@@ -2211,6 +2324,10 @@ class MeshcoreController extends ChangeNotifier {
         _completeRawSend(f);
         return;
       }
+      if (p.id == _cliMarker) {
+        _completeCli(f);
+        return;
+      }
       if (p.id == _advertSendMarker) {
         return;
       }
@@ -2244,6 +2361,10 @@ class MeshcoreController extends ChangeNotifier {
       }
       if (p.id == _rawSendMarker) {
         _completeRawSend(f);
+        return;
+      }
+      if (p.id == _cliMarker) {
+        _completeCli(f);
         return;
       }
       if (p.id == _contactAddMarker) {
@@ -2297,6 +2418,11 @@ class MeshcoreController extends ChangeNotifier {
         // The ACK raced ahead of this SENT confirmation (firmware
         // ordering). Reconcile now — delivered, no timeout.
         m.delivery = MessageDelivery.delivered;
+      } else if (f.sent.expectedAck == 0 && !f.sent.isFlood) {
+        // The radio said no acknowledgement will come for this send (it reports
+        // `expected_ack = 0` when none is expected). `sent` is then the last
+        // word there will ever be, so waiting out an ACK watchdog would turn a
+        // successful send into `unknown` and then `failed`.
       } else if (!f.sent.isFlood) {
         // Direct message: wait for the recipient ACK, bounded by the
         // device's own estimate (`estTimeoutMs`).
@@ -2903,6 +3029,11 @@ class MeshcoreController extends ChangeNotifier {
       // carries 16 bytes — the AES-128 key. We store a defensive
       // copy because Uint8List can be a view.
       _channelPsks[ci.channelIdx] = List<int>.unmodifiable(ci.psk);
+      // The next slot is only asked for once this one has answered: the
+      // firmware serialises replies, so a burst would overtake itself. The walk
+      // skips slots it has already asked for, so a late or repeated reply
+      // cannot make it ask twice.
+      _channelProbeAnswered();
     }
   }
 
@@ -3608,7 +3739,14 @@ class MeshcoreController extends ChangeNotifier {
   }
 
   void _trackDeviceInfo(MeshcoreInbound f) {
-    if (f is DeviceInfoFrame) _deviceInfo = f.info;
+    if (f is! DeviceInfoFrame) return;
+    final bool grew = _deviceInfo == null ||
+        _deviceInfo!.maxGroupChannels != f.info.maxGroupChannels;
+    _deviceInfo = f.info;
+    // The walk starts before the device query answers, so it begins with the
+    // pessimistic four. Once the radio says how many slots it holds, carry on
+    // from where the walk stopped rather than starting over.
+    if (grew && state == MeshcoreConnectionState.ready) _probeNextChannel();
   }
 
   // --- R38: device custom variables (gps, gps_interval, …) ---
@@ -4158,12 +4296,66 @@ class MeshcoreController extends ChangeNotifier {
     _recordBatterySample(f.battery.batteryMillivolts, now);
   }
 
+  /// Read the radio's channel table, one slot at a time.
+  ///
+  /// The published rule is to fetch **every** slot, including past an empty
+  /// one, because a radio with five configured channels and a gap at two still
+  /// holds channels the user may need. This used to fire four blind requests
+  /// and stop, so a table beyond slot three was invisible in the picker.
+  ///
+  /// One slot is asked for at a time and the next waits for its answer or for
+  /// the idle window: the firmware serialises its replies, and a burst of forty
+  /// requests would have them overtake one another. The count comes from
+  /// `DEVICE_INFO`'s `max_group_channels` once known (8 on the small boards, 40
+  /// on most), and [_channelProbeCount] is the pessimistic count for the window
+  /// before that answer arrives.
   void _probeChannels() {
-    for (int i = 0; i < _channelProbeCount; i++) {
-      // Best-effort: ignore failures (radio replies only for the
-      // channels it actually has configured).
-      unawaited(send(MeshcoreFrameCodec.getChannel(i)).catchError((_) {}));
+    _channelProbeIdleTimer?.cancel();
+    _channelProbeIdleTimer = null;
+    _channelsProbed.clear();
+    _channelProbeCursor = 0;
+    _channelProbeOutstanding = false;
+    _probeNextChannel();
+  }
+
+  void _probeNextChannel() {
+    // One slot in flight: the firmware keeps a single reply buffer, so a second
+    // request would have its answer overtake the first.
+    if (_channelProbeOutstanding) return;
+    if (state != MeshcoreConnectionState.ready) return;
+    final int limit = _channelProbeLimit;
+    while (_channelProbeCursor < limit &&
+        _channelsProbed.contains(_channelProbeCursor)) {
+      _channelProbeCursor++;
     }
+    if (_channelProbeCursor >= limit) return;
+    final int idx = _channelProbeCursor;
+    _channelProbeCursor++;
+    _channelsProbed.add(idx);
+    _channelProbeOutstanding = true;
+    unawaited(send(MeshcoreFrameCodec.getChannel(idx)).catchError((_) {}));
+    _channelProbeIdleTimer =
+        Timer(_channelProbeIdleOverride ?? _channelProbeIdle, () {
+      // A slot that never answers is either unconfigured or refused; either
+      // way the table continues, so the walk does rather than stopping at the
+      // first gap.
+      _channelProbeOutstanding = false;
+      _probeNextChannel();
+    });
+  }
+
+  void _channelProbeAnswered() {
+    _channelProbeOutstanding = false;
+    _channelProbeIdleTimer?.cancel();
+    _channelProbeIdleTimer = null;
+    _probeNextChannel();
+  }
+
+  /// How many slots to ask about, once the radio has said how many it has.
+  int get _channelProbeLimit {
+    final int? reported = _deviceInfo?.maxGroupChannels;
+    if (reported == null || reported <= 0) return _channelProbeCount;
+    return reported;
   }
 
   /// Send a text message on the active channel (`SEND_CHANNEL_TXT_MSG`,
@@ -4712,10 +4904,61 @@ class MeshcoreController extends ChangeNotifier {
 
   /// Trigger a fresh full contact sync (fills [probedContacts] +
   /// [deviceContactCount]); also refresh device info for [maxContacts].
-  /// How long a full contact sync may take before callers stop waiting. The
-  /// radio streams one frame per contact, so a full table is hundreds of
-  /// frames; the wait is a ceiling, not an expectation.
+  /// How long the radio may go quiet mid-stream before the app asks again.
+  /// The radio streams one frame per contact, so the wait is for the next
+  /// frame, not for the whole table.
+  static const Duration contactIdleTimeout = Duration(seconds: 3);
+
+  /// How many times a stalled stream is re-requested before the app keeps what
+  /// arrived and says the table may be short.
+  static const int contactSyncAttempts = 3;
+
+  /// Overall ceiling for a caller waiting on a sync, derived from the watchdog
+  /// rather than guessed: every attempt costs at most one idle window, and the
+  /// caller gets a little slack on top.
   static const Duration contactSyncTimeout = Duration(seconds: 8);
+
+  Timer? _contactIdleTimer;
+  final Duration? _contactIdleOverride;
+  int _contactSyncAttempt = 0;
+  bool _contactsIncomplete = false;
+
+  /// True when the last sync stopped before the radio's end-of-contacts frame:
+  /// the app kept what arrived, and the table it holds may be missing entries.
+  /// Cleared by the next end-of-contacts.
+  bool get contactsIncomplete => _contactsIncomplete;
+
+  void _armContactIdle() {
+    _contactIdleTimer?.cancel();
+    _contactIdleTimer =
+        Timer(_contactIdleOverride ?? contactIdleTimeout, _onContactIdle);
+  }
+
+  void _onContactIdle() {
+    if (!_probing) {
+      _completeContactSync();
+      return;
+    }
+    if (_contactSyncAttempt >= contactSyncAttempts) {
+      // Give up rather than wait forever, and keep the entries that did arrive:
+      // a partial table is more useful than none, and the flag says so instead
+      // of presenting it as complete.
+      _contactsIncomplete = true;
+      _completeContactSync();
+      return;
+    }
+    _contactSyncAttempt++;
+    unawaited(requestContacts(since: _contactsSince).catchError((_) {}));
+    _armContactIdle();
+  }
+
+  void _completeContactSync() {
+    _contactIdleTimer?.cancel();
+    _contactIdleTimer = null;
+    _probing = false;
+    final Completer<void>? done = _contactSyncDone;
+    if (done != null && !done.isCompleted) done.complete();
+  }
 
   /// Full contact sync, returning once the radio says the list ended.
   ///
@@ -4738,7 +4981,12 @@ class MeshcoreController extends ChangeNotifier {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
       if (!_probing) return;
-      await done.future.timeout(contactSyncTimeout, onTimeout: () {});
+      // The watchdog owns the retries and completes `done` when it stops; the
+      // outer ceiling is only a guard against a bug in it.
+      await done.future.timeout(
+          (_contactIdleOverride ?? contactIdleTimeout) *
+              (contactSyncAttempts + 2),
+          onTimeout: () {});
     } finally {
       if (identical(_contactSyncDone, done)) _contactSyncDone = null;
     }
@@ -4956,6 +5204,91 @@ class MeshcoreController extends ChangeNotifier {
     }
   }
 
+  // --- The radio's own alert outputs ------------------------------------
+  //
+  // `CMD_RUN_CLI_COMMAND` (0x42) is the radio's whole shell, which is why the
+  // app never sends text through it. `packages/meshcore` already models a
+  // closed whitelist of commands (`RadioCliCommand`, D8.24) and refuses
+  // everything else, including `remote`; this is the half that reaches the
+  // radio, and the only way to build a frame is one of those typed objects.
+  //
+  // Two things make the answer awkward. The reply is zero or more
+  // `RESP_CODE_CLI_REPLY` (0x1D) frames and then a bare OK or ERR, so the text
+  // and the verdict arrive separately. And the OK/ERR carries no tag, so it is
+  // claimed through the ledger like every other command — the two-character
+  // correlation prefix only tags the text lines.
+
+  /// Marker id in [_ledger] for a CLI command waiting for its OK/ERR.
+  static const String _cliMarker = '\u0000cli';
+
+  bool _cliInFlight = false;
+  Completer<MeshcoreInbound>? _cliAnswer;
+
+  /// True while a CLI command is waiting for its answers.
+  bool get cliBusy => _cliInFlight;
+
+  /// Run one whitelisted CLI command and collect what the radio says.
+  ///
+  /// One command at a time: the reply text is matched only by the two-character
+  /// prefix this call chose, and two overlapping calls would interleave their
+  /// lines with no way to tell them apart. A second call while one is waiting is
+  /// refused rather than queued, because the caller is a tap.
+  Future<RadioCliResult> runRadioCli(
+    RadioCliCommand command, {
+    Duration timeout = const Duration(seconds: 6),
+    String correlation = 'a1',
+  }) async {
+    if (!isReady) return const RadioCliUnavailable();
+    if (_cliInFlight) return const RadioCliBusy();
+    if (!RadioCliCommand.isCorrelationTag(correlation)) {
+      throw ArgumentError.value(
+          correlation, 'correlation', 'not a two-character tag');
+    }
+    _cliInFlight = true;
+    final Completer<MeshcoreInbound> answer = Completer<MeshcoreInbound>();
+    _cliAnswer = answer;
+    final List<String> lines = <String>[];
+    StreamSubscription<MeshcoreInbound>? watch;
+    _registerMarker(_cliMarker, CommandAnswer.ok);
+    try {
+      watch = inboundFrames.listen((MeshcoreInbound f) {
+        if (f is! CliReplyFrame) return;
+        final String text = f.text;
+        if (!text.startsWith(correlation)) return;
+        final String line = text.substring(correlation.length).trim();
+        if (line.isNotEmpty) lines.add(line);
+      });
+      await send(command.bytes(correlation: correlation), gated: true);
+      final MeshcoreInbound verdict = await answer.future.timeout(timeout);
+      final String said = lines.join('\n');
+      if (verdict is ErrorFrame) {
+        return RadioCliRejected(code: verdict.code, text: said);
+      }
+      return RadioCliAnswered(text: said);
+    } on TimeoutException {
+      // The text that did arrive is still worth showing: a radio that streams
+      // half an answer and then goes quiet has told the reader something.
+      return RadioCliSilent(partial: lines.join('\n'));
+    } catch (e) {
+      return RadioCliUnavailable(detail: '$e');
+    } finally {
+      // Not awaited: a broadcast subscription stops delivering the moment
+      // `cancel` is called, and the returned future is a formality. Awaiting it
+      // held the caller's continuation open in a widget test's zone until the
+      // test ended, which made the screen look as if it never answered.
+      unawaited(watch?.cancel());
+      _cliAnswer = null;
+      _dropPending(_cliMarker);
+      _cliInFlight = false;
+    }
+  }
+
+  void _completeCli(MeshcoreInbound f) {
+    final Completer<MeshcoreInbound>? c = _cliAnswer;
+    _cliAnswer = null;
+    if (c != null && !c.isCompleted) c.complete(f);
+  }
+
   // --- The radio's pairing PIN ------------------------------------------
   //
   // `CMD_SET_DEVICE_PIN` (0x25): 0 clears the PIN, otherwise exactly six digits.
@@ -5109,12 +5442,20 @@ class MeshcoreController extends ChangeNotifier {
       _deviceContactCount = f.count;
       _probedContacts.clear();
       _probing = true;
+      _contactSyncAttempt = 0;
+      _contactsIncomplete = false;
+      _armContactIdle();
     } else if (f is ContactFrame && _probing) {
       _probedContacts.add(f.contact);
+      // The wait is for the *next* frame, not for a fixed window: a full table
+      // is hundreds of frames and a slow link can take longer than any single
+      // timeout, so each arrival pushes the deadline out.
+      _armContactIdle();
     } else if (f is EndOfContactsFrame) {
-      _probing = false;
-      final Completer<void>? done = _contactSyncDone;
-      if (done != null && !done.isCompleted) done.complete();
+      // The radio finished the table, so whatever an earlier stalled attempt
+      // missed is now supplied.
+      _contactsIncomplete = false;
+      _completeContactSync();
       // The radio states the newest `lastmod` it sent, so the next request can
       // be incremental. Persisted, because a reconnect after a restart is the
       // common case and re-streaming the whole table costs BLE seconds.
@@ -5699,6 +6040,13 @@ class MeshcoreController extends ChangeNotifier {
       _contactsSaveTimer = null;
     }
     _drainWatchdog?.cancel();
+    // The two protocol walks own timers of their own: the channel probe's idle
+    // window and the contact stream's watchdog. Left armed they outlive the
+    // controller and fire into a disposed one.
+    _channelProbeIdleTimer?.cancel();
+    _channelProbeIdleTimer = null;
+    _contactIdleTimer?.cancel();
+    _contactIdleTimer = null;
     for (final Timer t in _deliveryTimers.values) {
       t.cancel();
     }
@@ -5718,4 +6066,105 @@ class MeshcoreController extends ChangeNotifier {
     unawaited(_connection.dispose());
     super.dispose();
   }
+}
+
+/// What came back from one radio CLI command.
+///
+/// The firmware answers `CMD_RUN_CLI_COMMAND` with zero or more text frames and
+/// then a bare answer, so there are five outcomes and each one is a different
+/// thing to tell the reader. None of them is a bool: "the radio said nothing"
+/// and "the radio refused" are not the same fact, and a screen that renders them
+/// as one teaches the user to distrust both.
+sealed class RadioCliResult {
+  const RadioCliResult();
+
+  /// The radio's own words, when it said any. Present on every outcome that
+  /// carried text, including a refusal and a half-finished answer.
+  String get text;
+}
+
+/// The radio ran the command and closed the answer with `OK`.
+final class RadioCliAnswered extends RadioCliResult {
+  const RadioCliAnswered({required this.text});
+
+  @override
+  final String text;
+
+  /// The on/off state the reply states, when it states one plainly.
+  ///
+  /// This is a convenience over the radio's own text, not a second parser of the
+  /// CLI: the last whole word that is `on`/`off`/`true`/`false` wins, and
+  /// anything else is `null` so the screen shows the verbatim text rather than
+  /// guessing. A firmware that answers "buzzer: disabled" therefore reads as
+  /// unknown until someone teaches this rule that word — deliberately, because a
+  /// wrong state is worse than no state on a control that changes a radio.
+  bool? get onOff {
+    final List<String> words = text
+        .toLowerCase()
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((String w) => w.isNotEmpty)
+        .toList();
+    for (final String w in words.reversed) {
+      if (w == 'on' || w == 'true' || w == '1') return true;
+      if (w == 'off' || w == 'false' || w == '0') return false;
+    }
+    return null;
+  }
+
+  @override
+  String toString() => 'RadioCliAnswered("$text")';
+}
+
+/// The radio refused the command, with its own error code when it sent one.
+final class RadioCliRejected extends RadioCliResult {
+  const RadioCliRejected({required this.code, required this.text});
+
+  final int? code;
+
+  @override
+  final String text;
+
+  @override
+  String toString() => 'RadioCliRejected(err $code, "$text")';
+}
+
+/// Nothing closed the answer inside the window. The link may still be fine and
+/// the radio still working: a command that produces no output is answered by the
+/// same OK as one that produces ten lines, so silence is a missing answer, not a
+/// verdict.
+final class RadioCliSilent extends RadioCliResult {
+  const RadioCliSilent({this.partial = ''});
+
+  /// The lines that did arrive before the window closed, if any.
+  final String partial;
+
+  @override
+  String get text => partial;
+
+  @override
+  String toString() => 'RadioCliSilent("$partial")';
+}
+
+/// A command is already waiting for its answer, so this one was not sent.
+final class RadioCliBusy extends RadioCliResult {
+  const RadioCliBusy();
+
+  @override
+  String get text => '';
+
+  @override
+  String toString() => 'RadioCliBusy()';
+}
+
+/// There is no usable link: not connected, or the send failed.
+final class RadioCliUnavailable extends RadioCliResult {
+  const RadioCliUnavailable({this.detail = ''});
+
+  final String detail;
+
+  @override
+  String get text => '';
+
+  @override
+  String toString() => 'RadioCliUnavailable("$detail")';
 }

@@ -2196,6 +2196,27 @@
   "diagnosticsRadioChangedLine": "この無線機は前回まで使っていたものではありません(前回 {previous}、今回 {current})。履歴・タグ・お気に入り・ブロックはアプリ側のものなので残ります。連絡先テーブル・チャンネル・無線設定は無線機側のものなので、この無線機の内容になります。",
   "diagnosticsRadioChangedAccept": "この無線機を使う",
   "failureAirtimeBudget": "この1時間でアプリの送信時間の上限に達したため、送信していません。時間の経過とともにまた送信できます。",
+  "failureLinkTimeout": "無線リンクを時間内に開けませんでした。送信はしていません。もう一度お試しください。",
+  "@failureLinkTimeout": {},
+  "diagnosticsHandshakeLine": "リンクのハンドシェイク: {started} 回開始、{timedOut} 回応答なし",
+  "@diagnosticsHandshakeLine": {
+    "placeholders": {
+      "started": {
+        "type": "String"
+      },
+      "timedOut": {
+        "type": "String"
+      }
+    }
+  },
+  "diagnosticsLinkCloseLine": "完了しなかったリンク切断: {count} 回",
+  "@diagnosticsLinkCloseLine": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "airtimeSpentLine": "この1時間の送信時間: {spent} / {budget}",
   "airtimeSpentLineUnlimited": "この1時間の送信時間: {spent}(上限なし)",
   "airtimeRefusedCount": "{count} 件が上限で拒否されました",
@@ -2575,6 +2596,17 @@
   "storageClearCache": "キャッシュしたタイルを削除",
   "storageCacheCleared": "キャッシュしたタイルを削除しました。ダウンロード済みの地域は残ります。",
   "storageHistory": "メッセージ履歴 {kb} KB（密封）",
+  "storagePlaces": "場所 {n} / {cap} 件",
+  "storageTrail": "軌跡 {n} 点 / {cap} 点、7日間",
+  "storageMedia": "未完了のメディア送信 {n} 件",
+  "storageClearAll": "アプリが保持したデータをすべて削除",
+  "storageClearAllTitle": "すべて削除しますか？",
+  "storageClearAllGoes": "このアプリが保持していたメッセージ履歴、場所、移動の軌跡、未完了のメディア記録、キャッシュした地図タイルを削除します。",
+  "storageClearAllStays": "無線機には影響しません。無線機自身の連絡先表、チャンネル、設定は残り、送信済みのメッセージは取り消されません。アプリの設定と、ダウンロード済みの地図地域も残ります。",
+  "storageClearAllTypeWord": "確認のため {word} と入力",
+  "storageClearAllConfirm": "削除",
+  "storageClearAllDone": "削除しました。無線機と設定はそのままです。",
+  "storageClearAllPartly": "{total} 件中 {unfinished} 件を削除できませんでした。残っているものはここに表示されます。無線機と設定はそのままです。",
   "mediaReachScope": "無線機の地域スコープ「{scope}」で送信されます。その地域で電波が届く全員が受信します。",
   "mediaReachNoScope": "無線機に地域スコープが設定されていないため、電波が届く全員が受信します。",
   "mediaReachUnknown": "到達範囲は無線機のスコープ次第で、まだ報告されていません。写真は受信確認されません。",
@@ -2664,5 +2696,115 @@
     }
   },
   "deviceRadio2Never": "第2プロファイル: 今回は受信なし",
-  "deviceRadio2Note": "第2プロファイルは無線機の送信時間の96〜99%を使います（100パケットで計測）。そのため切り替えは無線機側の設定で行い、このアプリでは変更しません。両方のプロファイルのフレームは受信しますが、第2プロファイル自体のパラメータは表示しません。"
+  "deviceRadio2Note": "第2プロファイルは無線機の送信時間の96〜99%を使います（100パケットで計測）。そのため切り替えは無線機側の設定で行い、このアプリでは変更しません。両方のプロファイルのフレームは受信しますが、第2プロファイル自体のパラメータは表示しません。",
+  "deviceReadoutQuerying": "無線機に問い合わせ中…",
+  "deviceReadoutFirmware": "ファームウェア: {value}",
+  "@deviceReadoutFirmware": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceReadoutBuild": "ビルド: {value}",
+  "@deviceReadoutBuild": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceReadoutManufacturer": "製造元: {value}",
+  "@deviceReadoutManufacturer": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceReadoutContacts": "最大コンタクト数: {maxContacts} · チャンネル: {channels}",
+  "@deviceReadoutContacts": {
+    "placeholders": {
+      "maxContacts": {
+        "type": "int"
+      },
+      "channels": {
+        "type": "int"
+      }
+    }
+  },
+  "deviceReadoutBlePin": "BLE PIN: {value}",
+  "@deviceReadoutBlePin": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "deviceReadoutPathHash": "パスハッシュ: {bytes} バイト",
+  "@deviceReadoutPathHash": {
+    "placeholders": {
+      "bytes": {
+        "type": "int"
+      }
+    }
+  },
+  "deviceReadoutBattery": "バッテリー: {value}",
+  "@deviceReadoutBattery": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceBatteryValue": "{volts}V（約{percent}%）",
+  "@deviceBatteryValue": {
+    "placeholders": {
+      "volts": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "deviceAirtimeLimit": "送信時間上限: {share}%（af {af}）",
+  "@deviceAirtimeLimit": {
+    "placeholders": {
+      "share": {
+        "type": "int"
+      },
+      "af": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceAirtimeLimitUnknown": "送信時間上限: —",
+  "deviceRepeatRanges": "中継: {ranges} MHz",
+  "@deviceRepeatRanges": {
+    "placeholders": {
+      "ranges": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceRepeatNone": "中継: 報告なし",
+  "deviceRepeatUnknown": "中継: —",
+  "diagnosticsSectionRadioAlerts": "無線機のアラート",
+  "diagnosticsRadioAlertsWhy": "無線機自身のブザーと振動で、無線機のルールに従って鳴ります。このアプリからは鳴らしません。スマートフォンが離れていても無線機側に設定が残ります。",
+  "diagnosticsBuzzer": "ブザー",
+  "diagnosticsVibration": "振動",
+  "diagnosticsAlertNotRead": "未取得",
+  "diagnosticsAlertReading": "無線機に問い合わせ中",
+  "diagnosticsAlertRead": "無線機に問い合わせる",
+  "diagnosticsAlertOn": "オン",
+  "diagnosticsAlertOff": "オフ",
+  "diagnosticsAlertDone": "無線機が受け付けました。",
+  "diagnosticsAlertSaid": "無線機の応答: {text}",
+  "diagnosticsAlertRefused": "無線機が拒否しました: {cause}",
+  "diagnosticsAlertRefusedSaid": "無線機が拒否しました: {cause}。応答: {text}",
+  "diagnosticsAlertSilent": "6秒以内に応答がありません。無線機が実行した可能性はあります。",
+  "diagnosticsAlertSilentPartial": "6秒以内に応答がありません。応答: {text}",
+  "diagnosticsAlertBusy": "別のコマンドがまだ応答待ちです。",
+  "diagnosticsAlertUnavailable": "接続がないため、何も送信していません。"
 }
