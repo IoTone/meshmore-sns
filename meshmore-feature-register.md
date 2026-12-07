@@ -328,7 +328,7 @@ is a named gap, not a silent one.
 | Key-bound confirm/refute over a DM | **BUILT 2026-11-07** | `PlaceComposer.replyKeyed` (`places/place_sender.dart`) sends the same `[CONFIRM:<id8>]` / `[REFUTE:<id8>]` grammar as a direct message to the place's own reporter key, which the tally records as `keyBound` rather than `claimed` — a channel message carries a name, and any channel-key holder can type any name. The place sheet offers the pair only when the place carried a key and a radio is present (no silent fallback to channel), and it takes from the same place budget, so a key-bound reply is not a way around the rate limit. Tests: `test/places/place_composer_test.dart` |
 | Forwarding a message to another thread | **BUILT 2026-11-07** | Forward is a row in the message actions sheet (`chat/chat_actions.dart`): it asks which conversation through the shared picker, **appends** the text to that thread's draft (`chat/draft_store.dart`, sealed per radio and conversation) so a half-typed sentence there is kept, opens the thread, and says it landed. It is a draft rather than a send on purpose — the words arrive in a composer the user can edit or cancel, which is also what makes a forward safe on a shared mesh. Test: `test/chat/draft_store_test.dart` |
 | Storage, visible per store | **CLOSED 2026-11-08 — every store states its own number, and there is one delete** | The block now names places (rows of 500), the movement trail (points of 2000 over seven days, whichever binds first), the media journal (unfinished transfers) and the sealed history's record size, beside the map store's own byte counter. A store that is not in the tree is absent rather than shown as a zero that would read as "empty", and no figure is estimated: the media journal counts transfers, not bytes, and says so. **The single "clear everything" action exists**, and is honest about two things. It lists exactly what goes (sealed chat history, places, the trail, the media inbox, cached map tiles) and what survives (the paired radio, the radio's own contact table, settings, downloaded packs that can be re-fetched), and it requires the word DELETE typed before the confirm enables. It also reports what happened: each clear runs under a bounded wait, so a store that hangs or throws cannot leave the user with a confirmed dialog and no sentence — all five is `storageClearAllDone`, anything less is `storageClearAllPartly(n, total)`. The history path goes through `MeshcoreController.clearAllHistory()`, which empties the in-memory rows, the dropped tally and the sealed record, because clearing only the file would let the next message write the rows back. `ChatStore.clear()` now zeroes its published byte count for the same reason. Tests: `test/ui/storage_use_block_test.dart` |
-| Places at rest | BUILT 2026-11-05 | Place rows, confirmations and the ledger lived in `mm.places.v1` in plain preferences while the history beside them was sealed. They are on the same named-record store now: `PlaceStore` writes the `places` record through `EncryptedStore` with the same AES-256-GCM Keystore key, the pre-migration document is moved with write-then-read-back-then-delete (so a crash between the steps leaves a duplicate, never a loss), a filesystem failure is a recorded `writeFailed` rather than an uncaught async error, and a lost key keeps the file and says so instead of sealing new rows under a new key. Tests: `test/places/places_sealed_test.dart` (the move, the second launch reading the sealed copy, and the no-key case that leaves the plaintext alone), plus the existing store suites on the new seams. The privacy text says places are encrypted now, and still names the trail, coverage and geofences as clear because they are what the map draws live **Extended the same day:** the movement trail and the geofences were the last two location stores in plain preferences and went through one shared helper, `lib/meshcore/secure/sealed_document.dart` (read sealed, migrate with write-read-compare-delete, record a failure rather than throw), with their tests on the same seams. Coverage stays session-only by decision, so it writes nothing at all, and the privacy text now names no location store as clear. |
+| Places at rest | BUILT 2026-11-05 | Place rows, confirmations and the ledger lived in `mm.places.v1` in plain preferences while the history beside them was sealed. They are on the same named-record store now: `PlaceStore` writes the `places` record through `EncryptedStore` with the same AES-256-GCM Keystore key, the pre-migration document is moved with write-then-read-back-then-delete (so a crash between the steps leaves a duplicate, never a loss), a filesystem failure is a recorded `writeFailed` rather than an uncaught async error, and a lost key keeps the file and says so instead of sealing new rows under a new key. Tests: `test/places/places_sealed_test.dart` (the move, the second launch reading the sealed copy, and the no-key case that leaves the plaintext alone), plus the existing store suites on the new seams. The privacy text says places are encrypted now, and still names the trail, coverage and geofences as clear because they are what the map draws live **Extended the same day:** the movement trail and the geofences were the last two location stores in plain preferences and went through one shared helper, `lib/meshcore/secure/sealed_document.dart` (read sealed, migrate with write-read-compare-delete, record a failure rather than throw), with their tests on the same seams. Coverage stays session-only by decision, so it writes nothing at all, and the privacy text now names no location store as clear. **Corrected 2026-11-14:** coverage cells are persisted in plain preferences (`lib/meshcore/coverage_store.dart:34`, `mm.coverage.v1`, loaded at `meshcore_controller.dart:1039`), and the app's terms text says so (`termsLocalBody`). The session-only decision in `meshmore-telemetry-coverage-spec.md:201-204` was not kept, and the privacy text is the accurate side. |
 | Two-profile radio2 control | **CLOSED 2026-11-08 — reported, not switched (D8.27)** | The row asked for a staged switch through `radio_config_transaction.dart`. That cannot be built as written: the companion codec has no command that sets a second profile, so the app could not stage or revert one even with a screen. What is built is the honest half and what plan §W3 actually requires — the cost is stated where the status is. A frame on the second profile (`0x1B`/`0x84` via byte `0xA1`) records `MeshcoreController.radio2LastSeen`, and Device configuration prints "second profile: heard 5 min ago" above a note that the profile takes 96–99 % of the radio's transmit time, measured over 100 packets. Silence reads "nothing heard this session" rather than "one profile", because a quiet second profile looks identical to none. Tests: `test/meshcore/radio_profile_test.dart` (both carrier frames, primary and untagged ignored, the timestamp moves forward), `test/screens/device_config_readout_test.dart` (both states, EN and JA, and the cost line) |
 | Identity replacement carry-over | **CORRECTED 2026-11-07 — the carry-over was never needed** | D8.7 assumed tags, favourites, blocks and peer profiles were keyed to the radio and had to be copied across. They are not: `favorite_store`, `known_store`, `node_tags_store`, `block_store` and `peer/peer_profiles.dart` are all keyed by the **node**, not by the radio, so a replacement radio inherits them by construction and the copy this row asked for would have duplicated them. What is genuinely per-radio is the radio's own contact table, its channels and its settings — fetched from the radio, so they are simply the new one's — and drafts, which are per-radio on purpose (`chat/draft_store.dart` scopes a draft to the radio it was aimed at). The detection (`meshcore/radio_identity_store.dart`) and the one-tap acknowledgement both exist in Diagnostics; the **copy was wrong** and said the history was not carried over, which reads as lost messages. It now says what actually happens. A test pins the sentence's two halves so it cannot drift back |
 | Multi-radio ownership | SPECIFIED — one session exists, no switch surface | D8.9: one active session, explicit switch, an in-flight send reads unknown never failed. Closes with a radio picker in the link chip that refuses to switch while a send is unanswered (or marks it unknown), built on the same `_channelDataTail` serialisation the sends already use |
@@ -348,6 +348,115 @@ is a named gap, not a silent one.
 | Device matrix, roughly forty behaviours | **PART RUN 2026-11-10 on the motorola edge 2024 (Android 16 / API 36)** | Run and passing on hardware: the installed artefact (19 libraries, 16 KB ok on the APK pulled back off the phone), a cold start in 3.4–3.7 s to LINKED with 350 contacts, recorded voice end to end (ceiling at 20 s with the sheet's own detection, 700C 12 packets, the Public refusal, and a send on `#cos` receipted as 12 accepted), preview playback through `MediaPlayer`/`AudioTrack`, the notes sheet, a photo send (18 packets, ~12 s airtime, M1 encode 140–289 ms per ladder attempt at 180x240, PSS flat), the keep-alive foreground notification, and survival of 75 s of forced deep idle with the link intact. Not run, with the reason recorded in `STATUS.md`: the alarm's hold-to-raise (a synthesised swipe is a drag, and a real hold broadcasts a live SOS), the locked-screen half (a device PIN is set), notification tap-through (no inbound message arrived while backgrounded), the radio power-cycle reconnect (the radio is not in hand), and the air-layer capture (the Heltec did not answer on `ttyACM0`). About thirty behaviours remain |
 | iOS | AGAINST this phase | Deprioritised by decision, not by omission |
 | All-preset audit | BUILT for the shell, the settings screens, the tools, the field routes and the dialogs; open for what no test can judge | The floor sweep renders 55 surfaces at 320 dp and 200 % text, and a per-preset pass shows each of the six shell views, fifteen routes (docs, networks, about, docs hub, the four tool screens, SOS, check-in, pairing) and four more deep routes in **every** preset the enum holds — today eleven, and the sweep loops the enum rather than a list, so a preset added tomorrow is covered without an edit here. Dialogs, which cannot scroll out of an overflow, are rendered per preset separately. That pass found three real overflows in one skin's dashboard that an earlier version missed because it never re-tapped the Dashboard. **Still open:** contrast judgement where a pair is mixed (an accent on a tinted surface), and how a preset reads on hardware — a widget test can prove it does not overflow, not that it looks right. The dark skins' control boundaries, the one measured gap this row used to carry, are closed (D11.5) |
+
+---
+
+## 11. The 2026-11-14 pass: what the audit found, and what changed
+
+The owner reported three things in one sitting — the Device configuration screen is "irregularly done", the themes
+have "no sound", and the app should name the radio specifically. Each was checked against the tree before anything
+was touched, and each turned out to be a real defect with a measurement behind it.
+
+### The action-shape inconsistency (UX)
+
+The complaint was exact. `lib/screens/device_config_screen.dart` carried **four button families in one scroll view**
+in three placements: a Material filled pill for Apply radio params, two Material outlined pills for the location
+helpers, and dense right-aligned `MmAction`s floating under full-width fields for Set name and Set advert location.
+Two enabled policies sat beside each other (disabled when not ready for two of the three writes, enabled-with-a-toast
+for the third, the R25+3 decision) so the same act behaved differently depending on which field it belonged to. The
+advert-source `SegmentedButton` wrote to the radio the moment it was tapped while the name and the coordinates waited
+behind their own buttons: two commit models inside one section.
+
+**Fixed 2026-11-14.** `MmAction` gained `primary` (the group's own write in the same family, filled with the accent,
+keeping the 48 dp floor, the padding and the skin's corner shape) and `MmActionRow` became the one host for a group's
+actions — start-aligned under the fields it commits, ladder spacing, wrapping rather than overflowing. The advert
+source stages in `_advertPolicy` and travels with the coordinates in one write (`_applyAdvert`, 0x0E then 0x26). All
+three writes stay tappable and name the missing MeshCore radio instead of going grey. The hand-rolled `CHANNELS`
+header became an `MmSectionHeader`. `test/screens/device_config_actions_test.dart` holds the shape, and
+`test/ui/action_family_guard_test.dart` is the ratchet: per-file baselines of Material action families across
+`lib/screens`, checked in both directions, with Device configuration asserted at zero and no baseline entry.
+Twenty files still hold 55 sites, each named with what it is.
+
+### "The themes have no sound" (R12)
+
+They had sound. `AssetAudioPack` reached the assets, `audioplayers` fired, and the shell asked for a cue on every view
+change (`home_shell.dart:234`). The **files** were the defect. Measured on the handset: a cue was 30-150 ms long and
+peaked at -10 to -15 dBFS, so at the phone's media volume of 3/15 (about -14 dB) the audible peak sat near -24 dBFS.
+
+**Fixed 2026-11-14.** `brand/_audio_pack.py` now holds every cue to a perception floor per kind (reached by
+time-stretching the motif, so a 30 ms blip becomes a 90 ms blip rather than a different note) and a peak target of
+-1.5 dBFS, lower for the looping scan drone. All 209 files regenerated: every cue at its floor or longer, peak
+-1.5 dBFS, RMS about -15.9 dBFS, 8 to 13 dB above where it was. `AssetAudioPack` also lost two defects that cost cues
+outright: it played through `USAGE_MEDIA` and took audio focus (so a cue interrupted whatever was playing, and a
+denied focus request was a cue that never played) and it called `stop()` before every play on a player in the default
+release mode (tearing down the buffer between cues, so two quick swipes lost the first). It is sonification with no
+focus, low-latency with `ReleaseMode.stop`, and it plays at `ThemeController.cueVolume` — a new persisted control in
+Personalisation beside the master switch, with a "Hear this theme" action. Picking a theme now plays that theme's own
+discovery cue. `test/cue/cue_pack_loudness_test.dart` parses all 209 WAVs and fails on a cue shorter than its floor, a
+peak under -4.4 dBFS, an RMS under -22 dBFS, or a drone over -4.2 dBFS.
+
+### What the hardware actually is, 2026-11-14
+
+| unit | state |
+| --- | --- |
+| Seeed Wio Tracker L1 Pro | companion, renamed `m0` from the app's Device configuration. **The rename does not survive a radio power cycle on this firmware** (1.17.1): it is written with `CMD_SET_ADVERT_NAME` → `savePrefs()` (`examples/companion_radio/MyMesh.cpp:1219-1225`) and reads back correctly in the same session, then reverts. Open: whether that is the Wio's NVS write or a firmware prefs bug |
+| Heltec WiFi LoRa 32 V4 | flashed 2026-11-14 from `meshcore-fw-alerts` (upstream `meshcore-dev/MeshCore`, detached at `685a869`) with `heltec_v4_companion_radio_ble`, so it is a BLE companion now and both apps can use a radio. It advertises as `MeshCore-HELTEC-BASE`; its node name was stored by an earlier flash and is still one field away from `h0` |
+
+### The second 2026-11-14 pass
+
+Four more reports arrived in the same session, and each was a defect with a line behind it.
+
+**The radio is named, and About has a door.** The naming ruling of 2026-11-06 is built (`cda6fad3`): the journey
+surfaces say MeshCore radio and the radio's own panels say LoRa radio, 28 and 3 occurrences in `lib/l10n/app_en.arb`,
+with the Japanese in lockstep and the settings hub's group label `LORA RADIO` because its siblings are upper case in
+the ARB. The About page lost the copyright line and gained the project site
+(`lib/screens/about_screen.dart:51`, `https://offlinesns.pages.dev/en/tboc/meshmore-sns/#/`), and its three Material
+buttons became `MmAction`s. No dedicated naming guard test exists: the strings are pinned by the screen tests that
+assert them (`test/screens/pair_radio_screen_test.dart`, `chat_screen_test.dart`, `first_run_intro_screen_test.dart`,
+`test/shell/home_shell_test.dart`).
+
+**The map has one appearance menu.** The basemap was a second control with its own sheet, so "what the map shows" was
+two menus. The ground is the first section of the Layers sheet now, each source with its own attribution, the sheet is
+titled Layers, and the column is one cell shorter (`StreetMapView.controlCount` is 5).
+
+**The dial obeys pause, and the compass line belongs to the views that draw a bearing.** Pause stopped the poll timer
+but left the sweep running, so the line kept coming round over a frozen picture. Pause stops both and Play restarts
+both, with reduce-motion still winning. The "turn the phone right round" line used to appear on every view, including
+the weather report, and now sits under the header on the radar and the mesh tree only, and the magnetometer stops when
+neither is showing. The quarter-turn click is `HapticFeedback.lightImpact` rather than `selectionClick`, because
+Flutter's selection click is Android's CLOCK_TICK, which this handset does not implement.
+
+**Notifications that were silent, a grid at one frame a second, and a fence that fired on every launch** (`6feb9a69`).
+The keep-alive service was started once per ready edge with no retry, so one refusal left the session unprotected and
+the only trace was a settings subtitle. There is a watchdog now (`meshcore_controller.dart:465`), the settings row
+states what is running rather than what is switched on, and the catch-up digest is cleared when a new window opens so
+`onlyAlertOnce` cannot silence every burst after the first. A reconnect is only a backlog after an absence of twenty
+seconds (`notification_service.dart:304`), and the open-thread suppression reads the platform lifecycle at the moment
+of the check. The heat view's clock runs at frame rate with the heat maps cached at one hertz, which is what the owner
+saw as one frame a second. The grid remembers its view and its legend across a restart. A geofence's inside state is
+part of the stored fence, so opening the app inside a fence no longer fires an entry that never happened, and deleting
+a fence or clearing its log asks first.
+
+### Still open after this pass
+
+| Item | State |
+| --- | --- |
+| Notification with the app closed, 5 and 30 minutes | **Not run.** The steps are in `docs/MISSING-WORK.md` §9. The code defects that made it likely to fail are fixed (`6feb9a69`), so the test now measures the platform rather than the app |
+| Rename the Heltec to `h0` | One field in Device configuration, needs the app pointed at that radio rather than at `m0` |
+| Duty-cycle cutoff toggle with the time left in the hour | **Not built** (owner ruling 2026-11-06, register §9). `MeshcoreController.airtimeRemaining` exists (`meshcore_controller.dart:1323`), so it is a switch and a line |
+| Radio rename persistence | Above: the write succeeds and does not survive a power cycle on 1.17.1 |
+| Geofence cue and notification | The spec asks for `geofenceEnter`/`geofenceExit` and an OS notification (`meshmore-sns-geofence-tracking.md:110-116`). The code plays `CueKind.alert` (`main.dart:346`) and posts nothing. See `docs/INDEX.md` for the contradiction row |
+| Place destination channel | A dropped place goes to the active channel and the app never says so, and `Place` has no channel field (`lib/places/place.dart`). See `docs/INDEX.md` |
+
+### Documented corrections
+
+Ten rows in this register and in `meshmore-sns-UX-spec.md` were stale against the tree when the 2026-11-14 sweep read
+them. The ones this pass verified directly: Fira Mono is bundled and used by two presets (`pubspec.yaml:243`,
+`lib/theme/mm_skin.dart:394,425`), so the open decision at row 296 is closed; the repeater CLI console is called
+(`diagnostics_screen.dart:100`), so row 93's "no code under `lib/` calls it" is wrong; the OTA gate is read by
+`firmware_screen.dart:83`, so row 336 is wrong; the Settings export entry exists (`app_settings_screen.dart:400`), so
+row 67 is wrong; the crash guard resolves Japanese (`boot_guard.dart:80-86`), so row 347 is wrong; and every
+`IconButton` in `lib/screens` carries a tooltip, so row 214's icon-only claim is wrong.
 
 ---
 

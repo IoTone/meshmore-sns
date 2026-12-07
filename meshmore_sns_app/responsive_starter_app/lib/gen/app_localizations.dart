@@ -323,7 +323,7 @@ abstract class AppLocalizations {
   /// No description provided for @dashboardRadio.
   ///
   /// In en, this message translates to:
-  /// **'RADIO'**
+  /// **'LoRa radio'**
   String get dashboardRadio;
 
   /// No description provided for @dashForestCanopy.
@@ -563,7 +563,7 @@ abstract class AppLocalizations {
   /// No description provided for @linkChipConnect.
   ///
   /// In en, this message translates to:
-  /// **'Connect a radio'**
+  /// **'Connect a MeshCore radio'**
   String get linkChipConnect;
 
   /// No description provided for @linkChipSemantics.
@@ -761,13 +761,13 @@ abstract class AppLocalizations {
   /// No description provided for @deviceMgrPairNew.
   ///
   /// In en, this message translates to:
-  /// **'Pair a new radio'**
+  /// **'Pair a new MeshCore radio'**
   String get deviceMgrPairNew;
 
   /// No description provided for @pairTitle.
   ///
   /// In en, this message translates to:
-  /// **'Pair a radio'**
+  /// **'Pair a MeshCore radio'**
   String get pairTitle;
 
   /// No description provided for @pairStepOf.
@@ -827,7 +827,7 @@ abstract class AppLocalizations {
   /// No description provided for @pairScanTitle.
   ///
   /// In en, this message translates to:
-  /// **'Looking for radios'**
+  /// **'Looking for MeshCore radios'**
   String get pairScanTitle;
 
   /// No description provided for @pairScanBody.
@@ -875,7 +875,7 @@ abstract class AppLocalizations {
   /// No description provided for @pairConfirmTitle.
   ///
   /// In en, this message translates to:
-  /// **'Radio connected'**
+  /// **'MeshCore radio connected'**
   String get pairConfirmTitle;
 
   /// No description provided for @pairConfirmBody.
@@ -899,13 +899,13 @@ abstract class AppLocalizations {
   /// No description provided for @pairConfirmUse.
   ///
   /// In en, this message translates to:
-  /// **'Use this radio'**
+  /// **'Use this MeshCore radio'**
   String get pairConfirmUse;
 
   /// No description provided for @pairChooseAnother.
   ///
   /// In en, this message translates to:
-  /// **'Choose another radio'**
+  /// **'Choose another MeshCore radio'**
   String get pairChooseAnother;
 
   /// No description provided for @settingsHeading.
@@ -919,6 +919,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stay connected in background'**
   String get settingsBackgroundTitle;
+
+  /// No description provided for @settingsBackgroundNotRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'On, but the service is not running. Open the app again to restart it.'**
+  String get settingsBackgroundNotRunning;
 
   /// No description provided for @settingsBackgroundOn.
   ///
@@ -1136,12 +1142,6 @@ abstract class AppLocalizations {
   /// **'What is stored, what leaves the device, and why each permission is asked for'**
   String get termsSettingsSubtitle;
 
-  /// No description provided for @aboutCopyright.
-  ///
-  /// In en, this message translates to:
-  /// **'Copyright (c) 2026 IoTone, Inc.'**
-  String get aboutCopyright;
-
   /// No description provided for @aboutSubtitleEn.
   ///
   /// In en, this message translates to:
@@ -1159,6 +1159,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A MeshCore companion client.'**
   String get aboutDescription;
+
+  /// No description provided for @aboutProjectSite.
+  ///
+  /// In en, this message translates to:
+  /// **'The project site'**
+  String get aboutProjectSite;
 
   /// No description provided for @aboutLicense.
   ///
@@ -1286,6 +1292,24 @@ abstract class AppLocalizations {
   /// **'On by default; augmentation only'**
   String get personalizationAudioMasterEnabled;
 
+  /// No description provided for @personalizationCueVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Cue volume'**
+  String get personalizationCueVolume;
+
+  /// No description provided for @personalizationCueVolumeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} % of the phone\'s media volume'**
+  String personalizationCueVolumeSubtitle(Object percent);
+
+  /// No description provided for @personalizationCuePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Hear this theme'**
+  String get personalizationCuePreview;
+
   /// No description provided for @dashboardAudioMute.
   ///
   /// In en, this message translates to:
@@ -1307,13 +1331,13 @@ abstract class AppLocalizations {
   /// No description provided for @demoTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Demo mode — no radio. Explore channels, settings and docs without a companion.'**
+  /// **'Demo mode — no MeshCore radio. Explore channels, settings and docs without a companion.'**
   String get demoTooltip;
 
   /// No description provided for @demoModeRow.
   ///
   /// In en, this message translates to:
-  /// **'No radio'**
+  /// **'No MeshCore radio'**
   String get demoModeRow;
 
   /// No description provided for @demoModeSubtitle.
@@ -1379,7 +1403,7 @@ abstract class AppLocalizations {
   /// No description provided for @firstRunSkip.
   ///
   /// In en, this message translates to:
-  /// **'Explore in demo mode (no radio)'**
+  /// **'Explore in demo mode (no MeshCore radio)'**
   String get firstRunSkip;
 
   /// No description provided for @firstRunDeniedTransient.
@@ -1601,7 +1625,7 @@ abstract class AppLocalizations {
   /// No description provided for @nodesStatusOffline.
   ///
   /// In en, this message translates to:
-  /// **'Not connected — open Connect a radio'**
+  /// **'Not connected — open Connect a MeshCore radio'**
   String get nodesStatusOffline;
 
   /// No description provided for @nodesFarBadge.
@@ -1625,7 +1649,7 @@ abstract class AppLocalizations {
   /// No description provided for @nodesEmptyOffline.
   ///
   /// In en, this message translates to:
-  /// **'Connect a radio to discover nearby nodes.'**
+  /// **'Connect a MeshCore radio to discover nearby nodes.'**
   String get nodesEmptyOffline;
 
   /// No description provided for @nodesFavTooltip.
@@ -2291,7 +2315,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsGroupRadio.
   ///
   /// In en, this message translates to:
-  /// **'RADIO'**
+  /// **'LORA RADIO'**
   String get settingsGroupRadio;
 
   /// No description provided for @settingsGroupApp.
@@ -2345,7 +2369,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsHubDiagnostics.
   ///
   /// In en, this message translates to:
-  /// **'Radio connection'**
+  /// **'MeshCore radio connection'**
   String get settingsHubDiagnostics;
 
   /// No description provided for @bootStarting.
@@ -2381,7 +2405,7 @@ abstract class AppLocalizations {
   /// No description provided for @bootOffline.
   ///
   /// In en, this message translates to:
-  /// **'OFFLINE — open Connect a radio'**
+  /// **'OFFLINE — open Connect a MeshCore radio'**
   String get bootOffline;
 
   /// No description provided for @bootSkip.
@@ -2969,7 +2993,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceContactsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Radio contacts'**
+  /// **'MeshCore radio contacts'**
   String get deviceContactsTitle;
 
   /// No description provided for @deviceContactsRefresh.
@@ -3983,7 +4007,7 @@ abstract class AppLocalizations {
   /// No description provided for @channelsOfflineHint.
   ///
   /// In en, this message translates to:
-  /// **'Connect a radio (Diagnostics) to edit channels.'**
+  /// **'Connect a MeshCore radio (Diagnostics) to edit channels.'**
   String get channelsOfflineHint;
 
   /// No description provided for @channelCreateCreated.
@@ -4045,6 +4069,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Every channel slot on this radio is in use. Free one on the channels screen first.'**
   String get channelCreateNoSlot;
+
+  /// No description provided for @channelCreateAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Slot and key'**
+  String get channelCreateAdvanced;
+
+  /// No description provided for @channelCreateSlotTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel slot'**
+  String get channelCreateSlotTile;
+
+  /// No description provided for @channelCreateSlotHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The first free slot is used unless you pick one.'**
+  String get channelCreateSlotHint;
+
+  /// No description provided for @channelCreateSlotNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Slot {n}'**
+  String channelCreateSlotNumber(int n);
+
+  /// No description provided for @channelCreateKeyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Key, 32 hex characters'**
+  String get channelCreateKeyLabel;
+
+  /// No description provided for @channelCreateKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the key another client gave you'**
+  String get channelCreateKeyHint;
+
+  /// No description provided for @channelCreateKeyHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'A pasted key wins over the name.'**
+  String get channelCreateKeyHelp;
+
+  /// No description provided for @channelCreateKeyRandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate'**
+  String get channelCreateKeyRandom;
 
   /// No description provided for @channelCreateExists.
   ///
@@ -4745,7 +4817,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceRadioParams.
   ///
   /// In en, this message translates to:
-  /// **'Radio'**
+  /// **'LoRa radio'**
   String get deviceRadioParams;
 
   /// No description provided for @deviceIdentityAdvert.
@@ -4883,7 +4955,7 @@ abstract class AppLocalizations {
   /// No description provided for @radioHealthTitle.
   ///
   /// In en, this message translates to:
-  /// **'Radio health'**
+  /// **'MeshCore radio health'**
   String get radioHealthTitle;
 
   /// No description provided for @radioHealthRead.
@@ -4961,7 +5033,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceConnectFirst.
   ///
   /// In en, this message translates to:
-  /// **'Connect a radio first (Diagnostics & connect).'**
+  /// **'Connect a MeshCore radio first (Diagnostics & connect).'**
   String get deviceConnectFirst;
 
   /// No description provided for @deviceAdvertName.
@@ -5141,7 +5213,7 @@ abstract class AppLocalizations {
   /// No description provided for @diagnosticsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Radio diagnostics'**
+  /// **'MeshCore radio diagnostics'**
   String get diagnosticsTitle;
 
   /// No description provided for @diagnosticsRawFrameLog.
@@ -5483,7 +5555,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolsOffline.
   ///
   /// In en, this message translates to:
-  /// **'Not connected — the tools need the radio. Open Connect a radio'**
+  /// **'Not connected — the tools need the MeshCore radio. Open Connect a MeshCore radio'**
   String get toolsOffline;
 
   /// No description provided for @toolsRunning.
@@ -5561,7 +5633,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolStatsName.
   ///
   /// In en, this message translates to:
-  /// **'Radio stats'**
+  /// **'MeshCore radio stats'**
   String get toolStatsName;
 
   /// No description provided for @toolStatsSub.
@@ -5705,7 +5777,7 @@ abstract class AppLocalizations {
   /// No description provided for @statsSectionRadio.
   ///
   /// In en, this message translates to:
-  /// **'RADIO'**
+  /// **'LoRa radio'**
   String get statsSectionRadio;
 
   /// No description provided for @statsSectionPackets.
@@ -6397,12 +6469,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Viewed tiles only: the server forbids bulk download'**
   String get mapsSourceViewOnly;
-
-  /// No description provided for @mapsSourcePick.
-  ///
-  /// In en, this message translates to:
-  /// **'Basemap'**
-  String get mapsSourcePick;
 
   /// No description provided for @packStateDownloading.
   ///
@@ -7098,7 +7164,7 @@ abstract class AppLocalizations {
   /// No description provided for @diagnosticsPairRadio.
   ///
   /// In en, this message translates to:
-  /// **'Pair a radio'**
+  /// **'Pair a MeshCore radio'**
   String get diagnosticsPairRadio;
 
   /// No description provided for @diagnosticsForgetConfirmTitle.
@@ -7551,6 +7617,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'About 1 km'**
   String get placePrecision1000;
+
+  /// No description provided for @placeRadioRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio did not take it, so the place is not on the air.'**
+  String get placeRadioRefused;
+
+  /// No description provided for @placeGoesTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Goes to {channel}'**
+  String placeGoesTo(Object channel);
 
   /// No description provided for @placeSent.
   ///
@@ -8776,6 +8854,30 @@ abstract class AppLocalizations {
   /// **'Drawing a fence.'**
   String get geofenceDrawStarted;
 
+  /// No description provided for @geofenceDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this fence?'**
+  String get geofenceDeleteConfirmTitle;
+
+  /// No description provided for @geofenceDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its crossings go with it. The area itself is not changed.'**
+  String get geofenceDeleteConfirmBody;
+
+  /// No description provided for @geofenceClearLogConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the crossing log?'**
+  String get geofenceClearLogConfirmTitle;
+
+  /// No description provided for @geofenceClearLogConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Every recorded crossing is deleted. The fences stay.'**
+  String get geofenceClearLogConfirmBody;
+
   /// No description provided for @geofenceTitle.
   ///
   /// In en, this message translates to:
@@ -9547,7 +9649,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolsGroupDiagnostics.
   ///
   /// In en, this message translates to:
-  /// **'Radio diagnostics'**
+  /// **'MeshCore radio diagnostics'**
   String get toolsGroupDiagnostics;
 
   /// No description provided for @nodeMarkerSemantics.
@@ -9847,13 +9949,13 @@ abstract class AppLocalizations {
   /// No description provided for @chatNoRadio.
   ///
   /// In en, this message translates to:
-  /// **'No radio connected'**
+  /// **'No MeshCore radio connected'**
   String get chatNoRadio;
 
   /// No description provided for @chatConnectRadio.
   ///
   /// In en, this message translates to:
-  /// **'Connect a radio'**
+  /// **'Connect a MeshCore radio'**
   String get chatConnectRadio;
 
   /// No description provided for @chatConnecting.
@@ -11131,13 +11233,13 @@ abstract class AppLocalizations {
   /// No description provided for @mapOverlaysTitle.
   ///
   /// In en, this message translates to:
-  /// **'What the map shows'**
+  /// **'Layers'**
   String get mapOverlaysTitle;
 
   /// No description provided for @connectTitle.
   ///
   /// In en, this message translates to:
-  /// **'Connect a radio'**
+  /// **'Connect a MeshCore radio'**
   String get connectTitle;
 
   /// No description provided for @mapKeyTitle.

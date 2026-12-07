@@ -38,12 +38,29 @@ class WeatherView extends StatefulWidget {
 }
 
 class _WeatherViewState extends State<WeatherView> {
+  /// Held so dispose can release it: a `dispose` has no context to read.
+  MeshcoreController? _controller;
+  /// The poller asks peers for readings only while somebody is looking at
+  /// readings. Stated here rather than at app level: the app being open is not
+  /// interest, and asking the mesh for telemetry on the chat tab is airtime
+  /// nobody asked for.
+  /// Released in dispose, after the frame: the widget is going away and its
+  /// context must not be used to look the controller up.
+  @override
+  void dispose() {
+    _controller?.releaseTelemetryInterest();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    // Somebody is looking at readings, so the poller may ask for them.
+    _controller = context.read<MeshcoreController>();
+    _controller!.holdTelemetryInterest();
     // Refetch our own telemetry on open so self environment (if the
     // device reports it) is current. Peer readings come from the
-    // background poller.
+    // background poller, which runs only while this interest is held.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final MeshcoreController mc = context.read<MeshcoreController>();
@@ -255,9 +272,14 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The reader's scale, through the one spelling the app has for it. These
+    // three numbers and the tile below were hard-coded `toStringAsFixed(1)°`
+    // with no unit at all, while the microclimate bubble two sections up
+    // already used `MmFormat.temperature` — so a reader on Fahrenheit saw °F
+    // in one place and an unlabelled Celsius number in the other.
     Widget stat(String label, double c) => Column(
           children: <Widget>[
-            Text('${c.toStringAsFixed(1)}°',
+            Text(MmFormat.temperature(c, prefs: context.formatPrefs),
                 style: TextStyle(
                     color: temperatureColor(c),
                     fontSize: context.skin.type.size(22),
@@ -344,7 +366,7 @@ class _ReadingTile extends StatelessWidget {
           borderRadius: mmRadius(context, 10),
         ),
         child: Text(
-          c != null ? '${c.toStringAsFixed(1)}°' : '—',
+          MmFormat.temperature(c, prefs: context.formatPrefs),
           style: TextStyle(
               color: c != null ? temperatureColor(c) : cs.onSurfaceVariant,
               fontWeight: FontWeight.w700,

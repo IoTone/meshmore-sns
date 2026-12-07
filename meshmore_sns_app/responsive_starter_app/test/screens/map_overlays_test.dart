@@ -113,6 +113,20 @@ void main() {
 
     // The sheet is already open (above); switching the layer on is one tap, and
     // the sheet is dismissed afterwards so the map itself can be tapped.
+    // The sheet lists the basemap sources first now, so at 200 % text on a
+    // 320 dp phone the density switch is below the fold. A reader scrolls; the
+    // test does the same rather than pretending the row is on screen.
+    await t.scrollUntilVisible(
+      find.byKey(const ValueKey<String>('map-density-toggle')),
+      120,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey<String>('map-overlays-sheet')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await t.ensureVisible(
+        find.byKey(const ValueKey<String>('map-density-toggle')));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey<String>('map-density-toggle')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 300));
@@ -157,8 +171,8 @@ void main() {
     final Iterable<Semantics> counts = t
         .widgetList<Semantics>(find.byType(Semantics))
         .where((Semantics s) =>
-            (s.properties.label ?? '').contains('in this square'));
-    expect(counts, isNotEmpty, reason: 'a square carries a labelled count');
+            (s.properties.label ?? '').contains('in this cell'));
+    expect(counts, isNotEmpty, reason: 'a cell carries a labelled count');
     // The label the widget actually carries, rather than a guess at which
     // square is first: how many nodes share one depends on the zoom's cell size.
     final String label = counts.first.properties.label!;
@@ -202,6 +216,20 @@ void main() {
     // the density layer opens the sheet first — which is also the shortest
     // statement of what a reader does.
     await t.tap(find.byKey(const ValueKey<String>('map-overlays-button')));
+    await t.pumpAndSettle();
+    // The sheet lists the basemap sources first now, so at 200 % text on a
+    // 320 dp phone the density switch is below the fold. A reader scrolls; the
+    // test does the same rather than pretending the row is on screen.
+    await t.scrollUntilVisible(
+      find.byKey(const ValueKey<String>('map-density-toggle')),
+      120,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey<String>('map-overlays-sheet')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await t.ensureVisible(
+        find.byKey(const ValueKey<String>('map-density-toggle')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey<String>('map-density-toggle')));
     await t.pump();

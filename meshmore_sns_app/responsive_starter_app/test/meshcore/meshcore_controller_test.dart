@@ -308,6 +308,10 @@ void main() {
       fake.emit(contactFrame(firstByte: 0xAA, type: 1, outPath: <int>[]));
       await Future<void>.delayed(Duration.zero);
 
+      // The poller runs only while a screen that shows readings is open: the app
+      // being foregrounded is not interest, and asking the mesh for telemetry on
+      // the chat tab is airtime nobody asked for.
+      ctrl.holdTelemetryInterest();
       fake.sent.clear(); // drop the on-ready self request
       await Future<void>.delayed(const Duration(milliseconds: 60));
       expect(fake.sent.any((f) => f.isNotEmpty && f[0] == 0x27), isTrue,
@@ -2382,17 +2386,29 @@ class _RefusingKeepalive implements BackgroundKeepalive {
   int stops = 0;
   bool refuse = true;
 
+  /// What the OS would say. A refused start leaves nothing running, which is
+  /// the whole point of the retry: the old model claimed "running" because a
+  /// start had been *attempted*, so the retry could never fire.
+  bool running = false;
+
   @override
   Future<void> start() async {
     starts++;
     if (refuse) {
       throw StateError('ForegroundServiceStartNotAllowedException');
     }
+    running = true;
   }
 
   @override
-  Future<void> stop() async => stops++;
+  Future<void> stop() async {
+    stops++;
+    running = false;
+  }
 
   @override
-  Future<bool> get isRunning async => starts > stops && !refuse;
+  Future<bool> get isRunning async => running;
+
+  @override
+  bool get supported => true;
 }

@@ -21,6 +21,7 @@ import '../geofence/geofence_engine.dart';
 import '../maps/geofence_render.dart';
 import '../geofence/geofence_store.dart';
 import '../maps/basemap.dart';
+import '../cue/cue_service.dart';
 import '../maps/density_overlay.dart';
 import '../maps/hex_field.dart';
 import '../maps/message_bubble.dart';
@@ -109,11 +110,14 @@ class StreetMapView extends StatefulWidget {
   static const double controlCell = 48;
   static const double controlsInset = 12;
 
-  /// How many cells the column draws today: zoom in, zoom out, recentre,
-  /// basemap, overlays, report a place. Pinned by
-  /// `test/screens/map_chrome_test.dart` so a new control has to update this
-  /// rather than silently misplacing whatever is placed beside the column.
-  static const int controlCount = 6;
+  /// How many cells the column draws today: layers, zoom in, zoom out,
+  /// recentre, report a place. Pinned by `test/screens/map_chrome_test.dart` so
+  /// a new control has to update this rather than silently misplacing whatever
+  /// is placed beside the column.
+  ///
+  /// The basemap cell is gone: the ground is the first section of the layers
+  /// sheet now, because "what the map shows" was two menus.
+  static const int controlCount = 5;
 
   /// Bottom edge of the column when the host adds [extras] controls.
   static double controlsBottomFor(int extras) =>
@@ -184,10 +188,57 @@ class StreetMapView extends StatefulWidget {
       final LatLng live = LatLng(selfLat, selfLon);
       if (pts.isEmpty || pts.last != live) pts.add(live);
     }
-    if (pts.length < trailMinPoints) return const <LatLng>[];
+    // **A trail is a walk, not a join-the-dots.** The recorded fixes are whatever
+    // the radio and the phone reported, and one of them can be wrong: a fix that
+    // arrives with a stale or transposed position puts a point kilometres away,
+    // and joining it drew a line straight across the map — the "green line
+    // extending out" the owner saw, with nothing on screen to say it was a bad
+    // sample rather than a route. Only the last contiguous run is drawn: a gap
+    // larger than `trailMaxGapMeters` starts a new run, and everything before it
+    // is dropped rather than connected.
+    final List<LatLng> run = <LatLng>[];
+    for (final LatLng p in pts) {
+      if (run.isNotEmpty) {
+        final double gap =
+            const Distance().as(LengthUnit.Meter, run.last, p);
+        if (gap > trailMaxGapMeters) run.clear();
+      }
+      run.add(p);
+    }
+    if (run.length < trailMinPoints) return const <LatLng>[];
     final double span =
-        const Distance().as(LengthUnit.Meter, pts.first, pts.last);
-    return span < trailMinSpanMeters ? const <LatLng>[] : pts;
+        const Distance().as(LengthUnit.Meter, run.first, run.last);
+    return span < trailMinSpanMeters ? const <LatLng>[] : run;
+  }
+
+  /// The largest gap a trail will join, in metres.
+  ///
+  /// Two kilometres is two minutes of driving and well under the shortest useful
+  /// LoRa link, so a gap that big is a bad sample rather than a walk. Anything
+  /// further apart is a different walk.
+  static const double trailMaxGapMeters = 2000;
+
+  /// Which gestures the map itself may claim.
+  ///
+  /// A drag that starts on a corner handle belongs to the handle: the map's pan
+  /// and the handle's pan are both in the arena for it, and the map won, which is
+  /// why the screen said "drag a corner to move it" while the picture slid and
+  /// the corner stayed. While a finger is down on a handle the map's pan is
+  /// removed; pinch and wheel zoom stay, because they are two-finger or not a
+  /// pan and cannot be confused with a handle drag.
+  @visibleForTesting
+  static int mapFlagsFor({
+    required bool interactive,
+    required bool draggingCorner,
+  }) {
+    if (!interactive) return InteractiveFlag.none;
+    if (draggingCorner) {
+      return InteractiveFlag.pinchZoom | InteractiveFlag.scrollWheelZoom;
+    }
+    return InteractiveFlag.drag |
+        InteractiveFlag.pinchZoom |
+        InteractiveFlag.scrollWheelZoom |
+        InteractiveFlag.doubleTapZoom;
   }
 
   @override
@@ -238,6 +289,12 @@ class _StreetMapViewState extends State<StreetMapView> {
   /// ladder, which cannot follow a property line or a parking row; drawing one
   /// is the gesture that makes the shape the reader's.
   List<LatLng> _draft = const <LatLng>[];
+
+  /// True while a finger is on a corner handle.
+  ///
+  /// See `interactionOptions` above: the map must not pan a drag that belongs to
+  /// a corner, and this is the flag that tells it so.
+  bool _draggingCorner = false;
 
   /// The equal-area density overlay, off by default: it is a reading about the
   /// mesh, not a record of it, so it is something to ask for rather than
@@ -710,6 +767,9 @@ class _StreetMapViewState extends State<StreetMapView> {
       ),
     );
     if (made == null || !mounted || fences == null) return;
+    // The State's own context, not the parameter: the parameter is the caller's
+    // and cannot be trusted across the await that just happened.
+    final CueService? cue = this.context.cue;
     await fences.addFence(
       label: made.label.isEmpty
           ? l.geofenceDefaultName(fences.fences.length + 1)
@@ -718,6 +778,10 @@ class _StreetMapViewState extends State<StreetMapView> {
       longitude: point.longitude,
       radiusMeters: made.radiusMeters,
     );
+    // Silence after a save reads as a save that failed. `taskOk` is the pack's
+    // "a thing worked" tone; there is no fence-specific cue and inventing one
+    // would mean nineteen new files per theme for one action.
+    cue?.play(CueKind.taskOk);
   }
 
   /// Begin drawing a fence, with the long-press point as its first corner.
@@ -776,12 +840,14 @@ class _StreetMapViewState extends State<StreetMapView> {
       ),
     );
     if (made == null || !mounted || fences == null) return;
+    final CueService? cue = context.cue;
     await fences.addPolygonFence(
       label: made.label.isEmpty
           ? l.geofenceDefaultName(fences.fences.length + 1)
           : made.label,
       polygon: corners,
     );
+    cue?.play(CueKind.taskOk);
     if (mounted) setState(() => _draft = const <LatLng>[]);
   }
 
@@ -828,6 +894,12 @@ class _StreetMapViewState extends State<StreetMapView> {
     if (!_showDensity) return;
     for (final HexCell cell in _densityCells) {
       if (hexContains(cell.centre, _hexRadiusMetres, point)) {
+        // A cell with nothing in it is not a thing to open. The sheet used to
+        // appear for any hexagon under the finger, titled "0 nodes" over an
+        // empty list, which reads as a broken tap rather than as an empty
+        // cell. A tap on empty ground does nothing, and so does a tap on an
+        // empty cell.
+        if (cell.points.isEmpty) return;
         final MeshcoreController mc =
             Provider.of<MeshcoreController>(context, listen: false);
         _showDensityCell(context, mc, cell);
@@ -927,6 +999,9 @@ class _StreetMapViewState extends State<StreetMapView> {
 
   Future<void> _showDensityCell(
       BuildContext ctx, MeshcoreController mc, HexCell cell) {
+    // Belt and braces: the tap path already refuses an empty cell, and this is
+    // the one place that would otherwise draw a sheet about nothing.
+    if (cell.points.isEmpty) return Future<void>.value();
     final Map<String, DiscoveredNode> byKey = <String, DiscoveredNode>{
       for (final DiscoveredNode n in mc.nodes) n.pubKeyHex: n,
     };
@@ -1031,28 +1106,13 @@ class _StreetMapViewState extends State<StreetMapView> {
     });
   }
 
-  /// The basemap picker: the app's one pick-one-of-N sheet, with each source's
-  /// own attribution under it so the choice and the credit are read together.
-  Future<void> _pickBasemap(
-    BuildContext context,
-    AppLocalizations l,
-    List<MapSource> sources, {
-    required String current,
-  }) async {
-    final String? id = await showMmPicker<String>(
-      context: context,
-      title: l.mapsSourcePick,
-      current: current,
-      items: <MmPickerItem<String>>[
-        for (final MapSource s in sources)
-          MmPickerItem<String>.option(
-            s.id,
-            s.name,
-            detail: s.attribution.isEmpty ? null : s.attribution,
-          ),
-      ],
-    );
-    if (id == null || !mounted) return;
+  /// Choose the basemap, from the one place the map's own appearance is set.
+  ///
+  /// This used to be a second control in the map's column with its own sheet,
+  /// so "what the map shows" was two menus: one for the ground and one for
+  /// everything drawn on it. The owner asked for one, and the ground is the
+  /// first thing a layer panel lists.
+  void _applySourceId(String id) {
     setState(() {
       if (id == kOsmVector.id) {
         _rasterOverride = null;
@@ -1213,8 +1273,9 @@ class _StreetMapViewState extends State<StreetMapView> {
     BuildContext context,
     AppLocalizations l,
     MapsController? maps,
-    List<MapSource> sources,
-  ) async {
+    List<MapSource> sources, {
+    required String currentSourceId,
+  }) async {
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -1240,6 +1301,39 @@ class _StreetMapViewState extends State<StreetMapView> {
                           letterSpacing: 1.4,
                           fontWeight: FontWeight.w600)),
                 ),
+                // The ground first: a layer panel that lists what is drawn on
+                // the map and not what the map is drawn on is half a panel.
+                // Each source carries its own attribution, so the choice and
+                // the credit are read together.
+                for (final MapSource src in sources)
+                  ListTile(
+                    key: ValueKey<String>('map-basemap-${src.id}'),
+                    dense: true,
+                    leading: Icon(
+                      src.id == currentSourceId
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      color: src.id == currentSourceId
+                          ? skin.color.accent
+                          : skin.color.fgMuted,
+                    ),
+                    title: Text(src.name,
+                        style: TextStyle(
+                            color: skin.color.fg,
+                            fontSize: skin.type.sizeBody)),
+                    subtitle: src.attribution.isEmpty
+                        ? null
+                        : Text(src.attribution,
+                            style: TextStyle(
+                                color: skin.color.fgMuted,
+                                fontSize: skin.type.sizeSm)),
+                    onTap: () {
+                      _applySourceId(src.id);
+                      setSheet(() {});
+                      setState(() {});
+                    },
+                  ),
+                Divider(color: cs.outlineVariant, height: 16),
                 SwitchListTile(
                   key: const ValueKey<String>('map-density-toggle'),
                   value: _showDensity,
@@ -1479,10 +1573,20 @@ class _StreetMapViewState extends State<StreetMapView> {
       last: _saved,
       fresh: _viewState?.freshView,
     );
-    final bool hasPersonalPosition = start.source == MapCentreSource.phone ||
-        start.source == MapCentreSource.radio;
-    final double? selfLat = hasPersonalPosition ? start.centre.latitude : null;
-    final double? selfLon = hasPersonalPosition ? start.centre.longitude : null;
+    // **Where *we* are is a fact about the radio, not about the camera.**
+    //
+    // This used to be read off the camera ladder: "the centre came from the phone
+    // or the radio, therefore we have a fix". The ladder prefers a recent view
+    // and then the remembered one, so in the two commonest cases — the reader
+    // panned a moment ago, or the app restored last week's view — the screen said
+    // "Your position is not known yet" while the marker, the trail's last point
+    // and every reach estimate were drawn from wherever the camera happened to
+    // be. That is the banner the owner saw over a radio that had a position, and
+    // the stray line is the same bug: the trail was anchored on the camera.
+    final OwnLocation? own = mc.ownLocation;
+    final bool hasPersonalPosition = own != null;
+    final double? selfLat = own?.latitude;
+    final double? selfLon = own?.longitude;
     final bool hasFix = hasPersonalPosition;
 
     // The density squares, computed once per build rather than per layer: the
@@ -1703,12 +1807,19 @@ class _StreetMapViewState extends State<StreetMapView> {
               interactionOptions: InteractionOptions(
                 // Pan + pinch + scroll-wheel zoom; no rotation
                 // (heading still works via the self-marker arrow).
-                flags: widget.interactive
-                    ? InteractiveFlag.drag |
-                        InteractiveFlag.pinchZoom |
-                        InteractiveFlag.scrollWheelZoom |
-                        InteractiveFlag.doubleTapZoom
-                    : InteractiveFlag.none,
+                //
+                // **Map panning is off while a corner is being dragged.** The
+                // map's own pan recogniser and the handle's both claim a drag
+                // that starts on the handle, and the map won: the reader saw
+                // the picture slide and the corner stay put, which is what "you
+                // cannot drag a corner" means. The flag is set on pointer-down
+                // on a handle and cleared on release, so panning is normal
+                // everywhere else and only a drag that starts on a corner is
+                // denied to the map.
+                flags: StreetMapView.mapFlagsFor(
+                  interactive: widget.interactive,
+                  draggingCorner: _draggingCorner,
+                ),
               ),
               onPositionChanged: (MapCamera cam, bool hasGesture) {
                 // A gesture is the user's own move: it suppresses the
@@ -1988,39 +2099,61 @@ class _StreetMapViewState extends State<StreetMapView> {
                         // the outline reads as a sequence rather than a scatter.
                         width: 48,
                         height: 48,
-                        // A drag handle is a control, so it says what it is:
-                        // a screen reader that finds an unlabelled gesture area
+                        // A drag handle is a control, so it says what it is: a
+                        // screen reader that finds an unlabelled gesture area
                         // has found something it cannot describe.
                         child: Semantics(
                           label: l.geofenceCornerHandle(i + 1),
-                          child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onPanUpdate: (DragUpdateDetails d) =>
-                              _moveCorner(i, d.delta),
-                          child: Center(
-                            child: Container(
-                              width: 26,
-                              height: 26,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: context.skin.color.base,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                    color: context.skin.color.alert,
-                                    width: 2.5),
-                              ),
-                              child: Text(
-                                '${i + 1}',
-                                style: TextStyle(
-                                  color: context.skin.color.alert,
-                                  fontSize: context.skin.type.size(11),
-                                  fontWeight: FontWeight.w700,
-                                  height: 1,
+                          // The Listener is what makes the drag *work*: it takes
+                          // the raw pointer, and while a finger is down on a
+                          // handle the map's own pan is switched off
+                          // (`interactionOptions`), so the two recognisers never
+                          // compete for the same gesture.
+                          child: Listener(
+                            onPointerDown: (_) {
+                              if (!_draggingCorner) {
+                                setState(() => _draggingCorner = true);
+                              }
+                            },
+                            onPointerUp: (_) {
+                              if (_draggingCorner) {
+                                setState(() => _draggingCorner = false);
+                              }
+                            },
+                            onPointerCancel: (_) {
+                              if (_draggingCorner) {
+                                setState(() => _draggingCorner = false);
+                              }
+                            },
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onPanUpdate: (DragUpdateDetails d) =>
+                                  _moveCorner(i, d.delta),
+                              child: Center(
+                                child: Container(
+                                  width: 26,
+                                  height: 26,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: context.skin.color.base,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                        color: context.skin.color.alert,
+                                        width: 2.5),
+                                  ),
+                                  child: Text(
+                                    '${i + 1}',
+                                    style: TextStyle(
+                                      color: context.skin.color.alert,
+                                      fontSize: context.skin.type.size(11),
+                                      fontWeight: FontWeight.w700,
+                                      height: 1,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
                         ),
                       ),
                   ],
@@ -2399,7 +2532,9 @@ class _StreetMapViewState extends State<StreetMapView> {
                   icon: Icon(_anyOverlayShown(maps)
                       ? Icons.layers
                       : Icons.layers_outlined),
-                  onPressed: () => _showOverlays(context, l, maps, sources),
+                  onPressed: () => _showOverlays(context, l, maps, sources,
+                      currentSourceId:
+                          vectorDrawn ? kOsmVector.id : shownSource.id),
                 ),
                 IconButton(
                   tooltip: l.gridZoomTighter,
@@ -2436,27 +2571,6 @@ class _StreetMapViewState extends State<StreetMapView> {
                       _askForFix();
                     }
                   },
-                ),
-                // R25+3 / R61 — basemap picker.
-                //
-                // A `PopupMenuButton`, until the owner read it on the device:
-                // a bare list floating over the map with no title, no tick and
-                // the skin's type and shape nowhere in it, which is the one
-                // shape R104 removed from the grid's pickers. It is the app's
-                // own picker now — a sheet with the source named, the current
-                // one ticked and an attribution line, because a picker that
-                // names a source without its credit is a licensing gap as well
-                // as a plain-looking menu.
-                IconButton(
-                  key: const ValueKey<String>('map-basemap-picker'),
-                  tooltip: l.mapsSourcePick,
-                  iconSize: 18,
-                  constraints: const BoxConstraints(
-                      minWidth: StreetMapView.controlCell,
-                      minHeight: StreetMapView.controlCell),
-                  icon: const Icon(Icons.map),
-                  onPressed: () => _pickBasemap(context, l, sources,
-                      current: vectorDrawn ? kOsmVector.id : shownSource.id),
                 ),
                 // Reporting a place is a control in this column, not a panel
                 // on the left: a labelled box at the bottom left overlapped the
