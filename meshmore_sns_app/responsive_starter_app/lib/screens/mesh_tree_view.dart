@@ -222,10 +222,22 @@ class _MeshTreeViewState extends State<MeshTreeView> {
   Future<void> _learnRoutes(MeshcoreController mc) async {
     setState(() => _learning = true);
     try {
+      final int before = mc.nodes.length;
+      final int routesBefore = MeshGraph.fromController(mc).routed;
       await mc.requestContacts();
-      // The frames arrive as they arrive; give the table a moment to land so a
-      // reader who pressed the button sees it end, not a spinner forever.
-      await Future<void>.delayed(const Duration(milliseconds: 600));
+      // Wait for the table to actually change rather than for a fixed 600 ms:
+      // the frames arrive as they arrive, so a slow radio showed "done" before
+      // any route had landed and a fast one kept the spinner up for nothing.
+      // Either a node appears or a peer gains a route; after three seconds the
+      // answer is "nothing came back", which is itself worth showing.
+      final Stopwatch waited = Stopwatch()..start();
+      while (mounted && waited.elapsed < const Duration(seconds: 3)) {
+        if (mc.nodes.length != before ||
+            MeshGraph.fromController(mc).routed != routesBefore) {
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
     } finally {
       if (mounted) setState(() => _learning = false);
     }
@@ -234,11 +246,13 @@ class _MeshTreeViewState extends State<MeshTreeView> {
   bool _learning = false;
 
   void _recenter() {
-    // Re-enable auto-fit *and* do the fitting. The ticker that used to lerp the
-    // transform every frame is gone with the force simulation, so setting the
-    // flag alone left the button doing nothing at all.
+    // Re-enable auto-fit *and* do the fitting, in one frame. The ticker that
+    // used to lerp the transform every frame is gone with the force simulation,
+    // so a non-immediate call scheduled nothing to finish the ease: one tap moved
+    // the camera 18 % of the way and the rebuild then hid the button, leaving a
+    // user who had panned away with no way back.
     setState(() => _autoFit = true);
-    _fitToContent();
+    _fitToContent(immediate: true);
   }
 
   /// Rebuild the radial tree when the graph's node-set or the viewport
@@ -292,9 +306,15 @@ class _MeshTreeViewState extends State<MeshTreeView> {
   }
 
   void _maybeShowDetail(MeshcoreController mc, Offset tap) {
-    // Hit-test by finding the closest node within ~24 px.
+    // Hit-test by finding the closest node within 24 *screen* pixels. The
+    // positions are in child coordinates and the child is inside an
+    // `InteractiveViewer` down to 0.1×, so a fixed 24 in child space is a 2.4 px
+    // target at fit zoom — smaller than a fingertip — and 96 px at 4×. Dividing
+    // by the live scale keeps the target the size of the finger at every zoom.
+    final double scale = _transform.value.getMaxScaleOnAxis();
+    final double reach = 24 / (scale <= 0 ? 1 : scale);
     String? hitId;
-    double bestD2 = 24 * 24.0;
+    double bestD2 = reach * reach;
     _positions.forEach((String id, NodePosition p) {
       final double dx = p.x - tap.dx;
       final double dy = p.y - tap.dy;
@@ -499,7 +519,13 @@ class _MeshTreeViewState extends State<MeshTreeView> {
               // measured. Offering the slider anyway is what made the ladder
               // read as broken — every stop below All drew the same empty tree,
               // and the notice blamed a hop count the reader could not act on.
-              child: graph.routed == 0
+              //
+              // And only when there is a tree to explain: with no peers at all
+              // the empty notice is already saying it, and two panels describing
+              // an empty mesh in different words is one too many.
+              child: graph.nodes.length <= 1
+                  ? const SizedBox.shrink()
+                  : graph.routed == 0
                   ? Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 8),
@@ -701,7 +727,10 @@ class _MeshTreePainter extends CustomPainter {
     // "everything learned three hops out", and the outermost ring, labelled
     // with a question mark, is the peers nobody has a route for.
     final RadialLayout? r = radial;
-    if (r != null && r.rings > 0) {
+    // A ring label is the scale of a picture. With nothing circled there is no
+    // scale to state, and the single outer ring drew only its number — a bare
+    // "1" floating at the rim of an empty dial.
+    if (r != null && r.rings > 0 && r.places.length > 1) {
       final Offset c0 = size.center(Offset.zero);
       final double maxR =
           math.max(24, math.min(size.width, size.height) / 2 - 34);

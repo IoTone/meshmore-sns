@@ -520,7 +520,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get termsLocalBody =>
-      'Messages, contacts, channels and settings are stored on this device. Message history, places, the movement trail and geofences are encrypted with a key this phone holds and cannot export. Coverage cells are session-only, so nothing about them is written at all. Cloud backup and device transfer are off for everything, so a new phone does not silently inherit it. Deleting the app deletes that data.';
+      'Messages, contacts, channels and settings are stored on this device. Message history, places, the movement trail and geofences are encrypted with a key this phone holds and cannot export. Coverage cells and the last day of channel activity are kept too, so the map and the activity report survive a restart: they are not encrypted, and Delete everything removes them with the rest. Cloud backup and device transfer are off for everything, so a new phone does not silently inherit it. Deleting the app deletes that data.';
 
   @override
   String get termsSectionLeaves => 'WHAT LEAVES THE DEVICE';
@@ -3744,9 +3744,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mapsLayerNotLoaded => 'Not downloaded yet';
-
-  @override
   String get mapsLayerName => 'Name';
 
   @override
@@ -6407,14 +6404,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapCoverageShow => 'Coverage shading';
 
   @override
-  String get mapCoverageHide => 'Hide coverage shading';
-
-  @override
   String get heatEmpty => 'No chatter overheard here in the last hour.';
 
   @override
   String get elevationEmpty =>
       'Nobody has reported an altitude yet. Ask a peer that carries a sensor, or wait for one to advertise.';
+
+  @override
+  String get mapOverlaysTitle => 'What the map shows';
 
   @override
   String get mapKeyTitle => 'Map key';
@@ -6438,15 +6435,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapKeyDensity => 'Nodes per square';
 
   @override
+  String get mapKeyCoverage => 'Reception, from adverts you heard';
+
+  @override
+  String get mapKeyGeofence => 'A fence you set';
+
+  @override
+  String get mapKeyTrail => 'Your own track';
+
+  @override
+  String get mapKeyMessage => 'A node that just sent a message';
+
+  @override
   String mapMessageBubble(String name) {
     return 'A message from $name just arrived';
   }
 
   @override
   String get mapDensityShow => 'Node density per cell';
-
-  @override
-  String get mapDensityHide => 'Hide node density';
 
   @override
   String mapDensityCellTitle(int count) {
@@ -6461,7 +6467,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String mapDensityCellArea(String size) {
-    return '$size squares, so every cell covers the same ground area.';
+    return '$size across, so every cell covers the same ground area.';
   }
 
   @override
@@ -6497,7 +6503,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String mapDensityCellSize(String size) {
-    return 'Squares: nodes per $size';
+    return 'Cells: nodes per $size';
   }
 
   @override

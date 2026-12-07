@@ -983,7 +983,7 @@ abstract class AppLocalizations {
   /// No description provided for @termsLocalBody.
   ///
   /// In en, this message translates to:
-  /// **'Messages, contacts, channels and settings are stored on this device. Message history, places, the movement trail and geofences are encrypted with a key this phone holds and cannot export. Coverage cells are session-only, so nothing about them is written at all. Cloud backup and device transfer are off for everything, so a new phone does not silently inherit it. Deleting the app deletes that data.'**
+  /// **'Messages, contacts, channels and settings are stored on this device. Message history, places, the movement trail and geofences are encrypted with a key this phone holds and cannot export. Coverage cells and the last day of channel activity are kept too, so the map and the activity report survive a restart: they are not encrypted, and Delete everything removes them with the rest. Cloud backup and device transfer are off for everything, so a new phone does not silently inherit it. Deleting the app deletes that data.'**
   String get termsLocalBody;
 
   /// No description provided for @termsSectionLeaves.
@@ -6362,12 +6362,6 @@ abstract class AppLocalizations {
   /// **'{n} features'**
   String mapsLayerFeatures(int n);
 
-  /// No description provided for @mapsLayerNotLoaded.
-  ///
-  /// In en, this message translates to:
-  /// **'Not downloaded yet'**
-  String get mapsLayerNotLoaded;
-
   /// No description provided for @mapsLayerName.
   ///
   /// In en, this message translates to:
@@ -10696,12 +10690,6 @@ abstract class AppLocalizations {
   /// **'Coverage shading'**
   String get mapCoverageShow;
 
-  /// No description provided for @mapCoverageHide.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide coverage shading'**
-  String get mapCoverageHide;
-
   /// No description provided for @heatEmpty.
   ///
   /// In en, this message translates to:
@@ -10713,6 +10701,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nobody has reported an altitude yet. Ask a peer that carries a sensor, or wait for one to advertise.'**
   String get elevationEmpty;
+
+  /// No description provided for @mapOverlaysTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What the map shows'**
+  String get mapOverlaysTitle;
 
   /// No description provided for @mapKeyTitle.
   ///
@@ -10756,6 +10750,30 @@ abstract class AppLocalizations {
   /// **'Nodes per square'**
   String get mapKeyDensity;
 
+  /// No description provided for @mapKeyCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Reception, from adverts you heard'**
+  String get mapKeyCoverage;
+
+  /// No description provided for @mapKeyGeofence.
+  ///
+  /// In en, this message translates to:
+  /// **'A fence you set'**
+  String get mapKeyGeofence;
+
+  /// No description provided for @mapKeyTrail.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own track'**
+  String get mapKeyTrail;
+
+  /// No description provided for @mapKeyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'A node that just sent a message'**
+  String get mapKeyMessage;
+
   /// Screen-reader label for the bubble drawn on the map at a node that has just sent a message; shown for one minute.
   ///
   /// In en, this message translates to:
@@ -10768,12 +10786,6 @@ abstract class AppLocalizations {
   /// **'Node density per cell'**
   String get mapDensityShow;
 
-  /// No description provided for @mapDensityHide.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide node density'**
-  String get mapDensityHide;
-
   /// No description provided for @mapDensityCellTitle.
   ///
   /// In en, this message translates to:
@@ -10783,7 +10795,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapDensityCellArea.
   ///
   /// In en, this message translates to:
-  /// **'{size} squares, so every cell covers the same ground area.'**
+  /// **'{size} across, so every cell covers the same ground area.'**
   String mapDensityCellArea(String size);
 
   /// No description provided for @mapDensityCellOpen.
@@ -10819,7 +10831,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapDensityCellSize.
   ///
   /// In en, this message translates to:
-  /// **'Squares: nodes per {size}'**
+  /// **'Cells: nodes per {size}'**
   String mapDensityCellSize(String size);
 
   /// No description provided for @actionReplyMention.

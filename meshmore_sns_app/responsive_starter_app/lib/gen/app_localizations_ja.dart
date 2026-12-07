@@ -493,7 +493,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get termsLocalBody =>
-      'メッセージ、連絡先、チャンネル、設定はこの端末に保存されます。メッセージ履歴・地点・移動軌跡・ジオフェンスは、この端末が保持し書き出せない鍵で暗号化されます。受信範囲のセルはセッション中のみで、一切書き込まれません。クラウドバックアップと端末間の移行はすべて無効なので、新しい端末が知らないうちに引き継ぐことはありません。アプリを削除すると、そのデータも削除されます。';
+      'メッセージ、連絡先、チャンネル、設定はこの端末に保存されます。メッセージ履歴・地点・移動軌跡・ジオフェンスは、この端末が保持し書き出せない鍵で暗号化されます。受信範囲のセルと直近1日分のチャンネル活動も保存されるため、再起動後もマップと活動レポートは残ります。これらは暗号化されず、「すべて削除」で他と合わせて削除されます。クラウドバックアップと端末間の移行はすべて無効なので、新しい端末が知らないうちに引き継ぐことはありません。アプリを削除すると、そのデータも削除されます。';
 
   @override
   String get termsSectionLeaves => '端末の外に出るもの';
@@ -3595,9 +3595,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get mapsLayerNotLoaded => '未ダウンロード';
-
-  @override
   String get mapsLayerName => '名前';
 
   @override
@@ -6149,13 +6146,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mapCoverageShow => 'カバレッジ表示';
 
   @override
-  String get mapCoverageHide => 'カバレッジ表示を隠す';
-
-  @override
   String get heatEmpty => 'この1時間、この範囲で交信は聞こえていません。';
 
   @override
   String get elevationEmpty => 'まだ誰も高度を報告していません。センサーを持つ相手に問い合わせるか、広告を待ってください。';
+
+  @override
+  String get mapOverlaysTitle => 'マップに表示するもの';
 
   @override
   String get mapKeyTitle => '地図の凡例';
@@ -6179,15 +6176,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mapKeyDensity => '区画あたりのノード数';
 
   @override
+  String get mapKeyCoverage => '受信できたアドバートからの受信状況';
+
+  @override
+  String get mapKeyGeofence => '設定したフェンス';
+
+  @override
+  String get mapKeyTrail => '自分の軌跡';
+
+  @override
+  String get mapKeyMessage => '直前にメッセージを送ったノード';
+
+  @override
   String mapMessageBubble(String name) {
     return '$name からメッセージが届きました';
   }
 
   @override
   String get mapDensityShow => 'セルごとのノード密度';
-
-  @override
-  String get mapDensityHide => 'ノード密度を隠す';
 
   @override
   String mapDensityCellTitle(int count) {
@@ -6202,7 +6208,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String mapDensityCellArea(String size) {
-    return '$size の区画で、どのセルも同じ面積です。';
+    return '$size ごと。どのセルも同じ面積です。';
   }
 
   @override
@@ -6237,7 +6243,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String mapDensityCellSize(String size) {
-    return '四角 = $size あたりのノード数';
+    return 'セル: $size あたりのノード数';
   }
 
   @override

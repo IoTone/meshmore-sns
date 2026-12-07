@@ -20,6 +20,7 @@ import '../geofence/geofence_store.dart';
 import '../maps/basemap.dart';
 import '../maps/coverage_quilt.dart';
 import '../maps/density_overlay.dart';
+import '../maps/hex_field.dart';
 import '../maps/message_bubble.dart';
 import '../theme/viz_palette.dart';
 import '../maps/basemap_prefs.dart';
@@ -95,18 +96,21 @@ class StreetMapView extends StatefulWidget {
   static const LatLng browseCentre = MapCentre.worldCentre;
   static const double browseZoom = MapCentre.worldZoom;
 
-  /// R70 — the control column's geometry, shared with the Map tab's
-  /// edge band so the band's inset is derived, not a magic number: five
-  /// controls (zoom in, zoom out, recentre, basemap picker, tile
-  /// toggle), each 48 dp, `controlsInset` from the top-right corner.
+  /// The control column's cell size and inset, in logical pixels.
+  ///
+  /// The column is one right-hand edge with one cell per tool, so anything
+  /// placed on the right edge has to know how wide it is: `controlsInset` from
+  /// the screen edge plus one cell is where the map itself begins.
   static const double controlCell = 48;
-  static const int controlCount = 7;
   static const double controlsInset = 12;
-  static const double controlsBottom =
-      controlsInset + controlCount * controlCell;
 
-  /// Bottom edge of the column when the host adds [extras] controls, so the
-  /// Map tab's edge band starts below the last button rather than under it.
+  /// How many cells the column draws today: zoom in, zoom out, recentre,
+  /// basemap, overlays, report a place. Pinned by
+  /// `test/screens/map_chrome_test.dart` so a new control has to update this
+  /// rather than silently misplacing whatever is placed beside the column.
+  static const int controlCount = 6;
+
+  /// Bottom edge of the column when the host adds [extras] controls.
   static double controlsBottomFor(int extras) =>
       controlsInset + (controlCount + extras) * controlCell;
 
@@ -223,7 +227,13 @@ class _StreetMapViewState extends State<StreetMapView> {
 
   /// The squares last drawn, so a tap on the map can name the one it landed in.
   /// Rebuilt with the layer, because the set depends on where the nodes are.
-  List<DensityCell> _densityCells = const <DensityCell>[];
+  List<HexCell> _densityCells = const <HexCell>[];
+
+  /// The hexagon's circumradius, in metres, for the current zoom: a cell that is
+  /// legible as a shape at street zoom and does not become a mosaic at a city
+  /// view. Unlike the squares this replaces, the *ground* area stays fixed while
+  /// the zoom changes within a band, so the field is read as one thing.
+  double _hexRadiusMetres = kDefaultHexCircumradiusMetres;
   bool _centered = false;
 
   /// The view the user left, read once at startup. It is step three of the
@@ -276,38 +286,89 @@ class _StreetMapViewState extends State<StreetMapView> {
   /// touched from a timer or an async callback.
   bool _vectorSkin = false;
 
-  void _scheduleWarm() {
+  void _scheduleWarm({bool moved = false}) {
     _warm?.cancel();
+    // A moving camera kills the warm-up in flight. Without this the queue kept
+    // walking a ring around the place the user had already left — up to 36
+    // sequential requests — while the tiles they were actually looking at
+    // queued behind it. That is the "the tile queue gets bogged and stays
+    // alive" report.
+    if (moved) _warmGenerationOf?.call();
     _warm = Timer(const Duration(milliseconds: 500), _warmAround);
   }
+
+  /// Cancels warm-up work in the controller, when there is a controller.
+  void Function()? _warmGenerationOf;
+
+  /// The most tiles one warm-up may queue. A screenful at street zoom is a
+  /// dozen; at world zoom it is one. The cap is what stops a wide view from
+  /// putting a hundred requests in front of the tile the reader is looking at.
+  static const int kMaxWarmTiles = 18;
+
 
   /// True when the view on screen is outside every finished region pack
   /// while the map has no connection: the one case where "no tiles" is a
   /// fact to say out loud rather than a tile that has not arrived.
   bool _outsidePacks = false;
 
+  /// Warm the tiles the next gesture will need, and only those.
+  ///
+  /// The scopes, in the order a reader meets them:
+  ///
+  ///  * **this zoom, one tile beyond the viewport** — the pan that is about to
+  ///    happen, and never more than a screenful plus a ring;
+  ///  * **the next zoom in, for the middle of the viewport** — a zoom in lands
+  ///    on the centre, and fetching every child of a full screen is four times
+  ///    the screen for a fifth of the benefit;
+  ///  * **the zoom out levels up to two steps** — a zoom out draws from parents
+  ///    immediately instead of showing blank until the finer tiles fail.
+  ///
+  /// Everything here runs on one generation token: [MapsController.cancelPrefetch]
+  /// bumps it, and a loop from an older view stops at its next tile instead of
+  /// finishing a list nobody is looking at.
   Future<void> _warmAround() async {
     if (!mounted || !_vectorSkin) return;
     final MapsController? maps =
         Provider.of<MapsController?>(context, listen: false);
     if (maps == null || !maps.online || !maps.viewIdle) return;
+    _warmGenerationOf = maps.cancelPrefetch;
+    final int generation = maps.warmGeneration;
     final MapCamera cam = _map.camera;
     final int z = cam.zoom.round().clamp(0, kOsmVector.maxNativeZoom);
     final LatLngBounds b = cam.visibleBounds;
-    final TileRange r = tileRange(
-        GeoBox(south: b.south, west: b.west, north: b.north, east: b.east), z);
-    _noteCoverage(maps, GeoBox(
-        south: b.south, west: b.west, north: b.north, east: b.east), z);
+    final GeoBox box =
+        GeoBox(south: b.south, west: b.west, north: b.north, east: b.east);
+    final TileRange r = tileRange(box, z);
+    _noteCoverage(maps, box, z);
+
+    // A ring of one tile around the viewport, capped: a very zoomed-out view can
+    // cover hundreds of tiles, and a hundred queued requests is the bog.
     final List<(int, int, int)> ring = <(int, int, int)>[];
-    for (int x = r.minX - 1; x <= r.maxX + 1 && ring.length < 24; x++) {
-      for (int y = r.minY - 1; y <= r.maxY + 1 && ring.length < 24; y++) {
+    for (int x = r.minX - 1; x <= r.maxX + 1 && ring.length < kMaxWarmTiles; x++) {
+      for (int y = r.minY - 1;
+          y <= r.maxY + 1 && ring.length < kMaxWarmTiles;
+          y++) {
         ring.add((z, x, y));
       }
     }
-    await maps.prefetch(kOsmVector, ring);
-    // R114 — the parents of what is on screen, so a zoom out draws a coarser
-    // picture straight away instead of waiting for the finer tiles to fail.
-    await maps.prefetchParents(kOsmVector, ring);
+    // One budget for the whole warm-up, not one per phase: three phases with
+    // their own limits enqueued more after a settle than the thing they replaced
+    // (46 against 36), which is the "queue gets bogged" report with a fresh coat
+    // of paint.
+    int left = kMaxWarmTiles;
+    final int gotRing =
+        await maps.prefetch(kOsmVector, ring, limit: left, generation: generation);
+    left -= gotRing;
+    if (left > 0) {
+      // R114 — parents, so a zoom out draws a coarser picture straight away.
+      left -= await maps.prefetchParents(kOsmVector, ring,
+          limit: math.min(left, 8), generation: generation);
+    }
+    if (left > 0) {
+      // Children of the middle, so a zoom in has detail rather than a blur.
+      await maps.prefetchChildren(kOsmVector, centreTiles(r),
+          limit: left, generation: generation);
+    }
   }
 
   /// The self marker's bearing comes from the **phone's magnetometer**
@@ -436,6 +497,9 @@ class _StreetMapViewState extends State<StreetMapView> {
 
   @override
   void dispose() {
+    // Leaving the map stops the warm-up: an in-flight loop that keeps walking
+    // its list after the tab is gone is the literal reading of "it stays alive".
+    _warmGenerationOf?.call();
     _bubbleTick?.cancel();
     _warm?.cancel();
     _saveView?.cancel();
@@ -453,8 +517,8 @@ class _StreetMapViewState extends State<StreetMapView> {
   /// a tap on empty map outside every square still does nothing.
   void _onMapTap(TapPosition _, LatLng point) {
     if (!_showDensity) return;
-    for (final DensityCell cell in _densityCells) {
-      if (cellContains(cell, point)) {
+    for (final HexCell cell in _densityCells) {
+      if (hexContains(cell.centre, _hexRadiusMetres, point)) {
         final MeshcoreController mc =
             Provider.of<MeshcoreController>(context, listen: false);
         _showDensityCell(context, mc, cell);
@@ -463,17 +527,87 @@ class _StreetMapViewState extends State<StreetMapView> {
     }
   }
 
+  /// The camera's visible box, or null before the map has been laid out.
+  ///
+  /// `MapController.camera` throws until the map has rendered once, and this
+  /// build runs on the first frame — before that. Reading it unguarded is a
+  /// crash on every cold open, which is exactly what the basemap picker test
+  /// caught.
+  /// The box the field covers: the viewport, unless no node is in it.
+  ///
+  /// A map whose fix has drifted can show a viewport with nothing in it, and then
+  /// the honest field is the one around the nodes the layer is a reading of —
+  /// otherwise the switch turns on and appears to do nothing at all. The check is
+  /// a plain containment test, so it costs one comparison per node.
+  GeoBox _fieldBox(List<DensityPoint> points) {
+    final GeoBox? visible = _visibleBox();
+    if (visible == null) return _nodeBox(points);
+    final bool any = points.any((DensityPoint p) =>
+        p.lat >= visible.south &&
+        p.lat <= visible.north &&
+        p.lon >= visible.west &&
+        p.lon <= visible.east);
+    return any ? visible : _nodeBox(points);
+  }
+
+  /// A box around the nodes themselves, for the first frame — before the map has
+  /// been laid out there is no viewport yet, and a fixed box around a centre that
+  /// may be the world's origin put the field in the wrong hemisphere.
+  GeoBox _nodeBox(List<DensityPoint> points) {
+    double south = 90, west = 180, north = -90, east = -180;
+    for (final DensityPoint p in points) {
+      if (p.lat < south) south = p.lat;
+      if (p.lat > north) north = p.lat;
+      if (p.lon < west) west = p.lon;
+      if (p.lon > east) east = p.lon;
+    }
+    if (south > north) {
+      return const GeoBox(south: -0.01, west: -0.01, north: 0.01, east: 0.01);
+    }
+    const double pad = 0.004;
+    return GeoBox(
+        south: south - pad, west: west - pad, north: north + pad, east: east + pad);
+  }
+
+  /// The part of the ground this map is showing, as a box.
+  ///
+  /// Computed from the camera's centre, the laid-out size and the zoom's metres
+  /// per pixel rather than read from `visibleBounds`: that getter is only valid
+  /// once the map has painted, and this build runs first — and when it did answer
+  /// it described a rectangle the hexagon lattice only half covered.
+  GeoBox? _visibleBox() {
+    try {
+      final MapCamera cam = _map.camera;
+      final math.Point<double> size = cam.nonRotatedSize;
+      if (size.x <= 0 || size.y <= 0) return null;
+      final double mpp = StreetMapView.metersPerPixel(
+          cam.zoom, cam.center.latitude);
+      final double halfLat = size.y / 2 * mpp / kMetresPerDegLatHex;
+      final double cosLat =
+          math.cos(cam.center.latitude * math.pi / 180).abs().clamp(0.05, 1.0);
+      final double halfLon = size.x / 2 * mpp / (kMetresPerDegLatHex * cosLat);
+      return GeoBox(
+        south: cam.center.latitude - halfLat,
+        north: cam.center.latitude + halfLat,
+        west: cam.center.longitude - halfLon,
+        east: cam.center.longitude + halfLon,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// The cell size of the layer currently drawn, so the sheet can say what one
   /// square covers. Kept as a field because the sheet outlives the build.
   double _densityCellMetresShown = kDensityCellMetres;
 
   Future<void> _showDensityCell(
-      BuildContext ctx, MeshcoreController mc, DensityCell cell) {
+      BuildContext ctx, MeshcoreController mc, HexCell cell) {
     final Map<String, DiscoveredNode> byKey = <String, DiscoveredNode>{
       for (final DiscoveredNode n in mc.nodes) n.pubKeyHex: n,
     };
     final List<DiscoveredNode> inside = <DiscoveredNode>[
-      for (final String k in cell.pubKeys)
+      for (final String k in cell.points)
         if (byKey[k] != null) byKey[k]!,
     ];
     final AppLocalizations l = AppLocalizations.of(ctx);
@@ -615,6 +749,7 @@ class _StreetMapViewState extends State<StreetMapView> {
       showDragHandle: true,
       builder: (BuildContext c) {
         final MmSkin skin = c.skin;
+        final ColorScheme cs = Theme.of(c).colorScheme;
         Widget row(Widget glyph, String label) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               child: Row(
@@ -686,6 +821,35 @@ class _StreetMapViewState extends State<StreetMapView> {
                         .accent
                         .withValues(alpha: 0.35)),
                   l.mapKeyDensity),
+              // The rest of what this map draws. The key named six of the marks
+              // and left the four layers that change what the map *means*
+              // unlabelled, which is how three different coloured things came to
+              // look like one.
+              row(
+                  Container(
+                    width: 20,
+                    height: 12,
+                    decoration: BoxDecoration(
+                        color: cs.secondary.withValues(alpha: 0.35),
+                        border: Border.all(color: cs.secondary)),
+                  ),
+                  l.mapKeyCoverage),
+              row(
+                  Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: skin.color.alert, width: 2)),
+                  ),
+                  l.mapKeyGeofence),
+              row(
+                  Container(
+                    width: 20,
+                    height: 3,
+                    color: cs.secondary.withValues(alpha: 0.7)),
+                  l.mapKeyTrail),
+              row(circle(VizPalette.companion), l.mapKeyMessage),
             ],
           ),
         );
@@ -693,15 +857,24 @@ class _StreetMapViewState extends State<StreetMapView> {
     );
   }
 
-  /// The event-layer switches. A sheet rather than a menu because there is one
-  /// switch per layer and turning three on is three taps, not three openings;
-  /// and because a `Switch` here is the same control the layers are managed
-  /// with in Settings, in the skin's own colours.
-  Future<void> _showLayers(
+  /// Whether anything the overlays sheet owns is currently drawn, so the one
+  /// control can say so at a glance.
+  bool _anyOverlayShown(MapsController? maps) =>
+      _showDensity ||
+      _showCoverage ||
+      (maps?.layers.any((EventLayer e) => e.visible) ?? false);
+
+  /// Everything the map shows, in one sheet.
+  ///
+  /// The map had eleven controls down its right edge — a column taller than a
+  /// phone is wide — and five of them were one switch each. A reader who wants to
+  /// change what the map shows has one place to look now, and the column is short
+  /// enough to leave the map itself a full edge.
+  Future<void> _showOverlays(
     BuildContext context,
     AppLocalizations l,
     MapsController? maps,
-    List<EventLayer> layers,
+    List<MapSource> sources,
   ) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -709,71 +882,110 @@ class _StreetMapViewState extends State<StreetMapView> {
       isScrollControlled: true,
       builder: (BuildContext c) {
         final MmSkin skin = c.skin;
-        return SafeArea(
-          top: false,
-          child: ListView(
-            key: const ValueKey<String>('map-layers-sheet'),
-            shrinkWrap: true,
-            padding: const EdgeInsets.only(bottom: 12),
-            children: <Widget>[
-              Padding(
-                padding: EdgeInsets.fromLTRB(skin.space.step(7),
-                    skin.space.step(2), skin.space.step(7), skin.space.step(3)),
-                child: Text(l.mapsLayers,
-                    style: TextStyle(
-                        color: skin.color.fgMuted,
-                        fontSize: skin.type.sizeSm,
-                        letterSpacing: 1.4,
-                        fontWeight: FontWeight.w600)),
-              ),
-              if (layers.isEmpty)
+        final ColorScheme cs = Theme.of(c).colorScheme;
+        final List<EventLayer> layers = maps?.layers ?? const <EventLayer>[];
+        return StatefulBuilder(
+          builder: (BuildContext c2, StateSetter setSheet) => SafeArea(
+            top: false,
+            child: ListView(
+              key: const ValueKey<String>('map-overlays-sheet'),
+              shrinkWrap: true,
+              padding: const EdgeInsets.only(bottom: 12),
+              children: <Widget>[
                 Padding(
-                  padding:
-                      EdgeInsets.symmetric(horizontal: skin.space.step(7)),
-                  child: Text(l.mapsNoLayersShort,
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                  child: Text(l.mapOverlaysTitle,
                       style: TextStyle(
                           color: skin.color.fgMuted,
-                          fontSize: skin.type.sizeBody)),
-                )
-              else
-                for (final EventLayer e in layers)
-                  SwitchListTile(
-                    key: ValueKey<String>('map-layer-${e.id}'),
-                    value: e.visible,
-                    onChanged: (bool v) => maps?.setLayerVisible(e, v),
-                    secondary: Icon(
-                      // A layer that is on but has nothing to draw says so,
-                      // instead of looking like an empty map.
-                      e.visible && !(maps?.isLayerLoaded(e) ?? false)
-                          ? Icons.error_outline
-                          : Icons.layers_outlined,
-                      color: e.visible && !(maps?.isLayerLoaded(e) ?? false)
-                          ? skin.color.alert
-                          : skin.color.fgMuted,
-                    ),
-                    title: Text(e.name,
-                        style: TextStyle(
-                            color: skin.color.fg,
-                            fontSize: skin.type.sizeBodyLg)),
-                    subtitle: Text(
-                        e.visible && !(maps?.isLayerLoaded(e) ?? false)
-                            ? l.mapsLayerNotLoaded
-                            : Uri.parse(e.url).host,
+                          fontSize: skin.type.sizeSm,
+                          letterSpacing: 1.4,
+                          fontWeight: FontWeight.w600)),
+                ),
+                SwitchListTile(
+                  key: const ValueKey<String>('map-density-toggle'),
+                  value: _showDensity,
+                  title: Text(l.mapDensityShow,
+                      style: TextStyle(
+                          color: skin.color.fg, fontSize: skin.type.sizeBody)),
+                  subtitle: _showDensity
+                      ? Text(
+                          l.mapDensityCellSize(
+                              densityCellLabel(_densityCellMetresShown)),
+                          style: TextStyle(
+                              color: skin.color.fgMuted,
+                              fontSize: skin.type.sizeSm))
+                      : null,
+                  onChanged: (bool v) {
+                    setSheet(() => _showDensity = v);
+                    setState(() {});
+                  },
+                ),
+                SwitchListTile(
+                  key: const ValueKey<String>('map-coverage-toggle'),
+                  value: _showCoverage,
+                  title: Text(l.mapCoverageShow,
+                      style: TextStyle(
+                          color: skin.color.fg, fontSize: skin.type.sizeBody)),
+                  onChanged: (bool v) {
+                    setSheet(() => _showCoverage = v);
+                    setState(() {});
+                  },
+                ),
+                Divider(color: cs.outlineVariant, height: 16),
+                if (layers.isEmpty)
+                  // Said out loud rather than left blank: an overlay section
+                  // with nothing under it reads as a loading state.
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                    child: Text(l.mapsNoLayersShort,
+                        key: const ValueKey<String>('map-overlays-no-layers'),
                         style: TextStyle(
                             color: skin.color.fgMuted,
                             fontSize: skin.type.sizeSm)),
                   ),
-              // No "manage" row: the column has its own offline-maps control
-              // now, so this sheet is about which layers are on, and nothing
-              // else. Two routes to the same screen, one of them labelled with
-              // the wrong name, was the confusion.
-
-            ],
+                if (layers.isNotEmpty) ...<Widget>[
+                  for (final EventLayer e in layers)
+                    SwitchListTile(
+                      key: ValueKey<String>('map-layer-${e.id}'),
+                      value: e.visible,
+                      title: Text(e.name,
+                          style: TextStyle(
+                              color: skin.color.fg,
+                              fontSize: skin.type.sizeBody)),
+                      onChanged: (bool v) {
+                        maps?.setLayerVisible(e, v);
+                        setSheet(() {});
+                        setState(() {});
+                      },
+                    ),
+                ],
+                Divider(color: cs.outlineVariant, height: 16),
+                ListTile(
+                  key: const ValueKey<String>('map-key-button'),
+                  leading: Icon(Icons.key_outlined, color: skin.color.accent),
+                  title: Text(l.mapKeyTitle,
+                      style: TextStyle(
+                          color: skin.color.fg, fontSize: skin.type.sizeBody)),
+                  onTap: () => _showKey(context, l),
+                ),
+                ListTile(
+                  key: const ValueKey<String>('map-offline-maps-button'),
+                  leading: Icon(Icons.download_for_offline_outlined,
+                      color: skin.color.accent),
+                  title: Text(l.mapsTitle,
+                      style: TextStyle(
+                          color: skin.color.fg, fontSize: skin.type.sizeBody)),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => c.push('/settings/maps'),
+                ),
+              ],
+            ),
           ),
         );
       },
     );
   }
+
 
   /// Drops a pin where the long-press landed and reports it on the active
   /// channel. The budget, the label check and the identity check all answer
@@ -918,7 +1130,10 @@ class _StreetMapViewState extends State<StreetMapView> {
       metresPerPixel: StreetMapView.metersPerPixel(
           _zoom, hasFix ? start.centre.latitude : 39),
     );
-    _densityCellMetresShown = densityCellMetres;
+    // The chip states the cell it is actually drawing. The hexagon's width is
+    // √3·R across the flats, which is the distance a reader can compare with the
+    // blocks under it.
+    _densityCellMetresShown = math.sqrt(3) * _hexRadiusMetres;
     // Fill and number appear and disappear together, or a filled square with no
     // number reads as a large node pin. Hysteresis: appear at the readable size,
     // leave only once comfortably below it, so a pinch on the boundary does not
@@ -934,6 +1149,16 @@ class _StreetMapViewState extends State<StreetMapView> {
         if (mounted) setState(() => _densityCellsDrawn = wantCells);
       });
     }
+    // The hexagon radius follows the zoom in bands, so the ground area is a
+    // constant inside each band rather than creeping with every pinch.
+    final double pxPerMetre = 1 /
+        StreetMapView.metersPerPixel(
+            _zoom, hasFix ? start.centre.latitude : 39);
+    _hexRadiusMetres = hexRadiusForViewport(
+      metresPerPixel: 1 / pxPerMetre,
+      viewportWidthPx: MediaQuery.sizeOf(context).width,
+      viewportHeightPx: MediaQuery.sizeOf(context).height * 0.6,
+    );
     final List<DensityPoint> densityPoints = _showDensity
         ? <DensityPoint>[
             for (final DiscoveredNode n in mc.nodes)
@@ -941,25 +1166,28 @@ class _StreetMapViewState extends State<StreetMapView> {
                 (lat: n.latitude!, lon: n.longitude!, pubKey: n.pubKeyHex),
           ]
         : const <DensityPoint>[];
-    List<DensityCell> density = const <DensityCell>[];
-    if (densityPoints.isNotEmpty) {
-      double sumLat = 0;
-      double sumLon = 0;
-      for (final DensityPoint p in densityPoints) {
-        sumLat += p.lat;
-        sumLon += p.lon;
-      }
-      density = densityCells(
-        points: densityPoints,
-        anchor: hasFix
-            ? start.centre
-            : LatLng(sumLat / densityPoints.length, sumLon / densityPoints.length),
-        cellMetres: densityCellMetres,
-      );
-    }
+    // The field, not a scatter of boxes: `hexField` returns every hexagon that
+    // holds a node, each the same ground area within a zoom band, and the shade
+    // comes from the count. The lattice is anchored to the visible box's own
+    // north-west corner, so panning moves the field with the ground instead of
+    // re-anchoring it on the operator's fix (which made the old squares step as
+    // they walked).
+    // ignore: avoid_print
+
+    final List<HexCell> hexes = densityPoints.isEmpty
+        ? const <HexCell>[]
+        : hexField(
+            points: densityPoints,
+            box: _fieldBox(densityPoints),
+            circumradiusMetres: _hexRadiusMetres,
+            includeEmpty: true,
+            // A 48 px hexagon tiles a phone screen into about four hundred, so
+            // the bound is the viewport rather than a budget for a scatter.
+            maxCells: 800,
+          );
     // The tap handler reads this, and it is the same list the layer draws, so
-    // the square that opens is the square that was tapped.
-    _densityCells = density;
+    // the cell that opens is the cell that was tapped.
+    _densityCells = hexes;
 
     // The Map tab always draws: the world view is a real answer to "where am
     // I", and the owner asked for exactly that when no position is known. This
@@ -1026,6 +1254,11 @@ class _StreetMapViewState extends State<StreetMapView> {
     // with no position is left out rather than pinned to our own fix: a bubble
     // at the wrong place is a worse answer than no bubble.
     final DateTime now = DateTime.now();
+    // One copy of the coverage record for the whole build. The getter returns an
+    // unmodifiable copy, so reading it twice per build copies a mesh-sized map
+    // twice.
+    final Map<String, int> coverage = mc.coverageCells;
+
     final List<MessageBubbleMark> bubbles = <MessageBubbleMark>[
       for (final MapEntry<String, DateTime> e in mc.recentSpeakers.entries)
         if (now.difference(e.value) <= MeshcoreController.recentSpeakerWindow)
@@ -1077,7 +1310,7 @@ class _StreetMapViewState extends State<StreetMapView> {
                   _zoom = cam.zoom;
                   _rememberView();
                 }
-                _scheduleWarm();
+                _scheduleWarm(moved: true);
               },
               // A long-press drops a place where the finger is: the map point
               // is what the user aimed at, so the report travels at exact
@@ -1114,10 +1347,14 @@ class _StreetMapViewState extends State<StreetMapView> {
               // (that view was a second map doing the map's job). Drawn under
               // the reach circles so a cell never hides a range, and only when
               // there is something to draw.
-              if (_showCoverage && mc.coverageCells.isNotEmpty)
+              // Bound once. `mc.coverageCells` copies the whole record into an
+              // unmodifiable map on every call, and this read it twice per
+              // rebuild — on a mesh that has heard a few thousand adverts that is
+              // two full map copies for one layer.
+              if (coverage.isNotEmpty && _showCoverage)
                 PolygonLayer(
                   polygons: coveragePolygons(
-                    cells: mc.coverageCells,
+                    cells: coverage,
                     nowUnix: DateTime.now().millisecondsSinceEpoch ~/ 1000,
                     color: cs.secondary,
                   ),
@@ -1127,16 +1364,32 @@ class _StreetMapViewState extends State<StreetMapView> {
               // way the radar cannot. Under the pins and the reach circles,
               // over the quilt, because a cell is about where nodes are and a
               // ring is about how far they reach.
-              if (density.isNotEmpty && _densityCellsDrawn)
-                PolygonLayer<DensityCell>(
-                  // The skin's viz accent, not the theme's primary: a cell
-                  // drawn in primary over this skin's own basemap was
-                  // invisible on the phone, which the synthetic width test
-                  // could not see. The palette exists for exactly this.
-                  polygons: densityPolygons(
-                    cells: density,
-                    color: VizPalette.of(context.skin).accent,
-                  ),
+              if (hexes.isNotEmpty && _densityCellsDrawn)
+                PolygonLayer<HexCell>(
+                  // A continuous field rather than a scatter of boxes: every
+                  // hexagon is the same ground area at every zoom, and its shade
+                  // is its count. The skin's viz accent, not the theme's primary:
+                  // a cell drawn in primary over this skin's own basemap was
+                  // invisible on the phone.
+                  polygons: <Polygon<HexCell>>[
+                    for (final HexCell c in hexes)
+                      Polygon<HexCell>(
+                        points: hexCorners(c.centre, _hexRadiusMetres),
+                        hitValue: c,
+                        // The fill carries the count and the ink; the *edge* is
+                        // what makes it a field. An accent-coloured lattice over
+                        // a satellite photograph disappeared into the vegetation
+                        // it was measuring, so the line is the skin's foreground
+                        // — the one colour guaranteed to differ from the ground
+                        // it is drawn on — and the fill keeps the accent.
+                        color: VizPalette.of(context.skin)
+                            .accent
+                            .withValues(alpha: hexAlpha(c.count)),
+                        borderColor: cs.onSurface
+                            .withValues(alpha: c.count == 0 ? 0.22 : 0.55),
+                        borderStrokeWidth: c.count == 0 ? 0.7 : 1.1,
+                      ),
+                  ],
                 ),
               // R61 — event maps (festival streets, courses, camps).
               const EventLayersOverlay(),
@@ -1312,15 +1565,23 @@ class _StreetMapViewState extends State<StreetMapView> {
               // pin's own box covers its cell's centre, which is where a badge
               // there would sit — and a tap meant for the square opened the
               // node instead.
-              if (density.isNotEmpty && _densityCellsDrawn)
+              if (hexes.isNotEmpty && _densityCellsDrawn)
                 MarkerLayer(
                   markers: <Marker>[
-                    for (final DensityCell c in density)
+                    // Only cells that hold something get a number. The field
+                    // is a continuous lattice now, so the empty cells are drawn
+                    // as faint shapes; a "0" badge on each of them was a row of
+                    // chips across the top of the map.
+                    for (final HexCell c in hexes)
+                      if (c.count > 0)
                       Marker(
                         point: c.centre,
                         width: 48,
                         height: 48,
-                        alignment: Alignment.topRight,
+                        // Centred on the cell's own centre. `topRight` put the
+                        // badge's corner at the centre, so it covered the cell
+                        // that was tapped and three neighbours with it.
+                        alignment: Alignment.center,
                         child: Semantics(
                           key: ValueKey<String>('density-count-${c.id}'),
                           button: true,
@@ -1471,7 +1732,7 @@ class _StreetMapViewState extends State<StreetMapView> {
           ),
         // The density cell size, stated where the counts are: a count only means
         // something next to the distance it is a count per.
-        if (density.isNotEmpty)
+        if (hexes.isNotEmpty)
           Positioned(
             left: StreetMapView.controlsInset,
             bottom: 92,
@@ -1511,31 +1772,22 @@ class _StreetMapViewState extends State<StreetMapView> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
+                // One control for everything the map *shows*: the density
+                // field, the reception quilt, the event layers and the key. Four
+                // separate buttons put four cells in a column that was already
+                // taller than the phone, and a reader who wanted two overlays had
+                // to find two buttons that each said one word.
                 IconButton(
-                  key: const ValueKey<String>('map-density-toggle'),
-                  tooltip:
-                      _showDensity ? l.mapDensityHide : l.mapDensityShow,
+                  key: const ValueKey<String>('map-overlays-button'),
+                  tooltip: l.mapOverlaysTitle,
                   iconSize: 18,
                   constraints: const BoxConstraints(
                       minWidth: StreetMapView.controlCell,
                       minHeight: StreetMapView.controlCell),
-                  icon: Icon(_showDensity ? Icons.blur_on : Icons.blur_off),
-                  onPressed: () =>
-                      setState(() => _showDensity = !_showDensity),
-                ),
-                IconButton(
-                  key: const ValueKey<String>('map-coverage-toggle'),
-                  tooltip:
-                      _showCoverage ? l.mapCoverageHide : l.mapCoverageShow,
-                  iconSize: 18,
-                  constraints: const BoxConstraints(
-                      minWidth: StreetMapView.controlCell,
-                      minHeight: StreetMapView.controlCell),
-                  icon: Icon(_showCoverage
-                      ? Icons.grid_on
-                      : Icons.grid_off_outlined),
-                  onPressed: () =>
-                      setState(() => _showCoverage = !_showCoverage),
+                  icon: Icon(_anyOverlayShown(maps)
+                      ? Icons.auto_awesome
+                      : Icons.auto_awesome_outlined),
+                  onPressed: () => _showOverlays(context, l, maps, sources),
                 ),
                 IconButton(
                   tooltip: l.gridZoomTighter,
@@ -1594,56 +1846,6 @@ class _StreetMapViewState extends State<StreetMapView> {
                   onPressed: () => _pickBasemap(context, l, sources,
                       current: vectorDrawn ? kOsmVector.id : shownSource.id),
                 ),
-                // R90 — event maps belong on the map. They used to be a
-                // switch buried in Settings > Offline maps, which is where
-                // you manage a layer, not where you look at one. Visibility
-                // toggles here; add / refresh / delete stays in Settings.
-                Builder(
-                  builder: (BuildContext ctx) {
-                    final MapsController? maps =
-                        Provider.of<MapsController?>(ctx);
-                    final List<EventLayer> layers =
-                        maps?.layers ?? const <EventLayer>[];
-                    final bool anyShown =
-                        layers.any((EventLayer e) => e.visible);
-                    // Visibility is a set of switches, not a menu of
-                    // commands: the same reason the basemap picker above is a
-                    // sheet. `CheckedPopupMenuItem` drew a framework checkbox
-                    // in the framework's ink, closed on every tap so two layers
-                    // were two openings, and its tick was the only place the
-                    // skin's colour did not reach.
-                    return IconButton(
-                      key: const ValueKey<String>('map-layers-menu'),
-                      tooltip: l.mapsLayers,
-                      iconSize: 18,
-                      constraints: const BoxConstraints(
-                          minWidth: StreetMapView.controlCell,
-                          minHeight: StreetMapView.controlCell),
-                      icon:
-                          Icon(anyShown ? Icons.layers : Icons.layers_outlined),
-                      onPressed: () => _showLayers(ctx, l, maps, layers),
-                    );
-                  },
-                ),
-                // Offline maps, one tap. It used to be two: the layers sheet
-                // ended in "Manage event maps…", which named event maps and
-                // landed on the offline map settings — the owner's report was
-                // that the label did not say where it went. The control says
-                // what it is and goes there.
-                Builder(
-                  builder: (BuildContext ctx) {
-                    return IconButton(
-                      key: const ValueKey<String>('map-offline-maps-button'),
-                      tooltip: l.mapsTitle,
-                      iconSize: 18,
-                      constraints: const BoxConstraints(
-                          minWidth: StreetMapView.controlCell,
-                          minHeight: StreetMapView.controlCell),
-                      icon: const Icon(Icons.download_for_offline_outlined),
-                      onPressed: () => ctx.push('/settings/maps'),
-                    );
-                  },
-                ),
                 // Reporting a place is a control in this column, not a panel
                 // on the left: a labelled box at the bottom left overlapped the
                 // density chip above the attribution, and put one map tool on
@@ -1660,20 +1862,6 @@ class _StreetMapViewState extends State<StreetMapView> {
                   icon: const Icon(Icons.add_location_alt_outlined),
                   onPressed: () => _createPlace(context, _map.camera.center),
                 ),
-                // What the marks mean. The map draws a coloured square, a
-                // circle, a ring, a lattice and an arrow, and nothing on it
-                // said which was which — the owner's "there is no key view
-                // button on the map".
-                IconButton(
-                  key: const ValueKey<String>('map-key-button'),
-                  tooltip: l.mapKeyTitle,
-                  iconSize: 18,
-                  constraints: const BoxConstraints(
-                      minWidth: StreetMapView.controlCell,
-                      minHeight: StreetMapView.controlCell),
-                  icon: const Icon(Icons.key_outlined),
-                  onPressed: () => _showKey(context, l),
-                ),
                 // Host tools (the Map tab's offline maps and places) join the
                 // same column, under the built-in controls, so every map tool
                 // sits on one edge instead of two.
@@ -1688,7 +1876,10 @@ class _StreetMapViewState extends State<StreetMapView> {
         if (_outsidePacks && !(maps?.online ?? true))
           Positioned(
             left: 12,
-            right: 12,
+            // Clear of the right-hand control column, whose top cell is the
+            // density toggle: the banner and "you are offline" co-occur, so this
+            // used to cover the control exactly when it mattered.
+            right: StreetMapView.controlsInset + StreetMapView.controlCell,
             top: 12,
             child: IgnorePointer(
               child: Container(

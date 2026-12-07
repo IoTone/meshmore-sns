@@ -219,23 +219,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
         // would be wrong (a reconnect may still deliver), so they keep
         // their own watchdogs and the queue is cleared so the *next* OK is
         // not credited to a command that may never be answered.
-        for (final String id in _ledger.reset()) {
-          // A marker dropped by the link is not an answer. A chat row waiting
-          // on it reads unknown rather than being left in `sending` forever.
-          if (id == _channelDataMarker) {
-            _completeChannelData(const DecodeFailure(
-              MeshcoreDecodeError(DecodeErrorKind.empty, 'link lost'),
-            ));
-          } else if (id == _configMarker) {
-            _completeRadioConfig(const RadioAnswer.silent());
-          } else if (id == _rawSendMarker) {
-            abandonRawSend();
-          } else if (id == _toolSendMarker || id == _advertSendMarker) {
-            _dropPending(id);
-          } else {
-            _uncertainOutgoing(id, 'link lost before the radio answered');
-          }
-        }
+        _voidPendingCommands('link lost before the radio answered');
         // A radio-config write in flight on that link will never be answered
         // now. Report it as silent rather than let the caller wait out the
         // timeout for an answer that cannot come.
@@ -844,6 +828,44 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     _phoneFix = null;
     notifyListeners();
   }
+
+  StreamSubscription<PhoneFix>? _ownFixSub;
+
+  /// Keep our own position live while the app is open.
+  ///
+  /// The map, the radar and every distance in the app read [ownLocation], and
+  /// the only thing that ever refreshed it was an on-demand fix ("Find me") or
+  /// the auto-publish controller, which is off unless the user turned it on. So
+  /// a phone that walked two kilometres with the map open kept drawing its own
+  /// marker where it started — the owner's "the location is not updating live,
+  /// it still shows a different part of the city".
+  ///
+  /// The stream is cheap by construction: medium accuracy with a distance
+  /// filter, so it reports when the phone has moved rather than on a clock, and
+  /// it never prompts — a permission that was never granted leaves the stream
+  /// silent rather than raising a dialog from a background path.
+  void startOwnLocationStream({int distanceFilterMeters = 20}) {
+    if (_ownFixSub != null) return;
+    try {
+      _ownFixSub = _location
+          .positionStream(distanceFilterMeters: distanceFilterMeters)
+          .listen(cachePhoneFix, onError: (Object _) {});
+    } catch (_) {
+      // A platform that cannot open the stream (no permission recorded yet, no
+      // location hardware) is a state, not an error: the app falls back to the
+      // on-demand fix and the banner that asks for one.
+      _ownFixSub = null;
+    }
+  }
+
+  /// Stop the live position stream. Called from `dispose`.
+  Future<void> stopOwnLocationStream() async {
+    await _ownFixSub?.cancel();
+    _ownFixSub = null;
+  }
+
+  /// Whether the live position stream is running.
+  bool get ownLocationStreamRunning => _ownFixSub != null;
 
   /// Cache an externally-acquired [PhoneFix] as our phone-side
   /// own-location. Used by `AutoPublishController` (R36) which
@@ -1954,6 +1976,16 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
       await ChatStore.saveDropped(<String, int>{});
     }
     await ChatStore.clear();
+    // The meshbook is a *copy* of the last 24 h of channel text, kept in
+    // SharedPreferences and remembered across launches, and the coverage record
+    // is a trail-shaped set of cells. Both survived "delete everything the app
+    // kept", which left a readable copy of yesterday's conversation on disk after
+    // the app said it had been deleted.
+    _meshbook.clearAll();
+    _meshbookSaveTimer?.cancel();
+    await _meshbook.clearPersisted();
+    _coverage.clear();
+    unawaited(CoverageStore.clear());
     notifyListeners();
   }
 
@@ -2265,7 +2297,40 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   /// than here. Draining is what keeps those rows from waiting forever.
   void _resolveSwept() => _resolveExpired(_ledger.drainSwept());
 
+  /// How many commands in a row have run out of time without an answer.
+  int _consecutiveSilentCommands = 0;
+
+  /// Silence from a radio that is still connected is a fault, not congestion.
+  ///
+  /// The link can stay up while the firmware stops answering: a wedged companion
+  /// loop, or another central accepted and starved. Nothing used to notice — the
+  /// app read LINKED, every send became `unknown` after its watchdog, and no path
+  /// led to a reconnect. Three unanswered commands in a row is the threshold here:
+  /// a busy radio occasionally drops one, and three is what a report of "it says
+  /// connected and does nothing" looks like.
+  static const int silentCommandLimit = 3;
+
+  @visibleForTesting
+  void noteCommandAnswered() => _consecutiveSilentCommands = 0;
+
+  void _noteCommandsExpired(int count) {
+    if (count <= 0) return;
+    _consecutiveSilentCommands += count;
+    if (_consecutiveSilentCommands < silentCommandLimit) return;
+    if (_state != MeshcoreConnectionState.ready) return;
+    _consecutiveSilentCommands = 0;
+    // Report it before tearing the link down, so Diagnostics has the reason.
+    _error = 'the radio stopped answering; reconnecting';
+    // A silent radio gets the existing ladder, not a new one: disconnect marks
+    // the stop manual, so the reconnect is re-armed explicitly here.
+    unawaited(disconnect().then((_) async {
+      _manualDisconnect = false;
+      autoConnectIfPaired();
+    }));
+  }
+
   void _resolveExpired(List<String> ids) {
+    _noteCommandsExpired(ids.length);
     for (final String id in ids) {
       if (id == _toolSendMarker ||
           id == _advertSendMarker ||
@@ -2428,7 +2493,13 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   /// The wire carries no correlation tag, so order is the only evidence
   /// there is. A reply for the other kind is therefore *not* skipped past
   /// the head: the ledger counts it as unclaimed and the caller gets null.
-  CommandEntry? _takePending(CommandAnswer answer) => _ledger.claim(answer);
+  CommandEntry? _takePending(CommandAnswer answer) {
+    final CommandEntry? entry = _ledger.claim(answer);
+    // Any answer at all — even one with nothing at the head to take — proves the
+    // radio is alive, which is what the silence counter is measuring.
+    noteCommandAnswered();
+    return entry;
+  }
 
   void _trackDelivery(MeshcoreInbound f) {
     _trackDeliveryInner(f);
@@ -2830,6 +2901,11 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
           peerPubKeyHex: toPubKeyHex,
           delivery: m.delivery,
           expectedAck: m.expectedAck,
+          // The explanation travels with the row. Recreating it without these
+          // two left a failed message with no cause after a key link: the row
+          // still said failed and could no longer say why.
+          failReason: m.failReason,
+          failCause: m.failCause,
         );
         msgChanged = true;
       }
@@ -3097,12 +3173,19 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     final ContactMessage cm = f.message;
     final String prefixHex = _hex(cm.pubKeyPrefix);
     if (_seenInbound('d|$prefixHex|${cm.timestamp}|${cm.text}')) return;
+    // A six-byte prefix that matches two nodes is not evidence for either: the
+    // first match used to win, so one peer's message was filed under another's
+    // key, and the thread, its read mark and any block decision followed the
+    // wrong node. Ambiguous keeps the prefix, which is a thread the reader can
+    // still see, and attributes nothing.
     String? peer;
     for (final DiscoveredNode n in _nodes.values) {
-      if (n.pubKeyHex.startsWith(prefixHex)) {
-        peer = n.pubKeyHex;
+      if (!n.pubKeyHex.startsWith(prefixHex)) continue;
+      if (peer != null) {
+        peer = null;
         break;
       }
+      peer = n.pubKeyHex;
     }
     final ChatMessage m = ChatMessage(
       channelIdx: -1,
@@ -3133,7 +3216,13 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
         changed = true;
       }
     }
-    if (changed) unawaited(KnownStore.save(_known));
+    if (changed) {
+      unawaited(KnownStore.save(_known));
+      // A node that just became known is a fact the fabric, the tree and the map
+      // all draw. Persisting it without telling anyone left the "known" pulse up
+      // to whatever unrelated frame happened to arrive next.
+      notifyListeners();
+    }
   }
 
   void _ingestChat(MeshcoreInbound f) {
@@ -5983,7 +6072,45 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     await _transport?.close();
     _transport = null;
     _state = MeshcoreConnectionState.disconnected;
+    // A disconnect the app starts is as final as one the radio reports, and only
+    // the reported one used to void the ledger. `BleMeshcoreTransport.close`
+    // cancels its own connection subscription before disconnecting, so the `false`
+    // never reached the connection: after a local disconnect the ledger, the
+    // contact-sync flags and `selfInfo` all still described the closed link, and a
+    // reconnect inside the watchdog window credited the first answer on the new
+    // link to a command sent over the old one.
+    _voidPendingCommands('disconnected before the radio answered');
+    _contactIdleTimer?.cancel();
+    _contactIdleTimer = null;
+    _probing = false;
+    _contactsSyncRequested = false;
+    _floodScopeAsked = false;
     notifyListeners();
+  }
+
+  /// Every queued command loses its answer when the link goes.
+  ///
+  /// Extracted so the two paths that end a link — the radio reporting it and the
+  /// app closing it — cannot drift apart, which is exactly how the local one came
+  /// to keep a ledger alive.
+  void _voidPendingCommands(String why) {
+    for (final String id in _ledger.reset()) {
+      // A marker dropped by the link is not an answer. A chat row waiting on it
+      // reads unknown rather than being left in `sending` forever.
+      if (id == _channelDataMarker) {
+        _completeChannelData(const DecodeFailure(
+          MeshcoreDecodeError(DecodeErrorKind.empty, 'link lost'),
+        ));
+      } else if (id == _configMarker) {
+        _completeRadioConfig(const RadioAnswer.silent());
+      } else if (id == _rawSendMarker) {
+        abandonRawSend();
+      } else if (id == _toolSendMarker || id == _advertSendMarker) {
+        _dropPending(id);
+      } else {
+        _uncertainOutgoing(id, why);
+      }
+    }
   }
 
   /// Label of the saved paired device (loaded lazily for the UI).
@@ -6286,6 +6413,8 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   @override
   void dispose() {
     _manualDisconnect = true;
+    // The live position stream outlives a radio, not the app.
+    unawaited(stopOwnLocationStream());
     _reconnectGen++; // invalidate any pending scheduled retry
     _scanTimer?.cancel();
     _battTimer?.cancel();

@@ -272,7 +272,7 @@
   "termsTitle": "Terms and privacy",
   "termsLead": "This app talks to a mesh radio. There is no account, no cloud and no analytics.",
   "termsSectionLocal": "WHAT STAYS ON THIS DEVICE",
-  "termsLocalBody": "Messages, contacts, channels and settings are stored on this device. Message history, places, the movement trail and geofences are encrypted with a key this phone holds and cannot export. Coverage cells are session-only, so nothing about them is written at all. Cloud backup and device transfer are off for everything, so a new phone does not silently inherit it. Deleting the app deletes that data.",
+  "termsLocalBody": "Messages, contacts, channels and settings are stored on this device. Message history, places, the movement trail and geofences are encrypted with a key this phone holds and cannot export. Coverage cells and the last day of channel activity are kept too, so the map and the activity report survive a restart: they are not encrypted, and Delete everything removes them with the rest. Cloud backup and device transfer are off for everything, so a new phone does not silently inherit it. Deleting the app deletes that data.",
   "termsSectionLeaves": "WHAT LEAVES THE DEVICE",
   "termsLeavesBody": "Two things leave this device. What you send goes out over the radio you are connected to: messages, positions and reactions. And the map asks a tile server for map squares, which tells that server roughly where you are looking; the map names the source it is using. Offline map packs are off by default and are fetched only after you turn them on. Nothing else leaves. Files you export are yours to place.",
   "termsSectionPermissions": "PERMISSIONS AND WHY",
@@ -2423,7 +2423,6 @@
     }
   },
   "mapsLayerFeatures": "{n} features",
-  "mapsLayerNotLoaded": "Not downloaded yet",
   "@mapsLayerFeatures": {
     "placeholders": {
       "n": {
@@ -4336,9 +4335,9 @@
   "voiceNotesSession": "Kept on this phone until the app closes. A note is not saved to history.",
   "gridRangeAuto": "Auto",
   "mapCoverageShow": "Coverage shading",
-  "mapCoverageHide": "Hide coverage shading",
   "heatEmpty": "No chatter overheard here in the last hour.",
   "elevationEmpty": "Nobody has reported an altitude yet. Ask a peer that carries a sensor, or wait for one to advertise.",
+  "mapOverlaysTitle": "What the map shows",
   "mapKeyTitle": "Map key",
   "mapKeyRepeater": "Repeater",
   "mapKeyClient": "Client radio",
@@ -4346,6 +4345,10 @@
   "mapKeyHeading": "Which way the phone points",
   "mapKeyReach": "Estimated reach of a peer",
   "mapKeyDensity": "Nodes per square",
+  "mapKeyCoverage": "Reception, from adverts you heard",
+  "mapKeyGeofence": "A fence you set",
+  "mapKeyTrail": "Your own track",
+  "mapKeyMessage": "A node that just sent a message",
   "mapMessageBubble": "A message from {name} just arrived",
   "@mapMessageBubble": {
     "description": "Screen-reader label for the bubble drawn on the map at a node that has just sent a message; shown for one minute.",
@@ -4356,7 +4359,6 @@
     }
   },
   "mapDensityShow": "Node density per cell",
-  "mapDensityHide": "Hide node density",
   "mapDensityCellTitle": "{count, plural, =1{1 node in this square} other{{count} nodes in this square}}",
   "@mapDensityCellTitle": {
     "placeholders": {
@@ -4365,7 +4367,7 @@
       }
     }
   },
-  "mapDensityCellArea": "{size} squares, so every cell covers the same ground area.",
+  "mapDensityCellArea": "{size} across, so every cell covers the same ground area.",
   "@mapDensityCellArea": {
     "placeholders": {
       "size": {
@@ -4392,7 +4394,7 @@
       }
     }
   },
-  "mapDensityCellSize": "Squares: nodes per {size}",
+  "mapDensityCellSize": "Cells: nodes per {size}",
   "@mapDensityCellSize": {
     "placeholders": {
       "size": {
