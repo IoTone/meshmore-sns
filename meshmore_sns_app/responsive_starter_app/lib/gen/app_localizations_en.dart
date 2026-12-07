@@ -1351,7 +1351,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventAdvert(String name) {
-    return 'advert · $name';
+    return '$name announced itself';
   }
 
   @override
@@ -1366,7 +1366,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventContact(String name) {
-    return 'contact · $name';
+    return '$name is in the contact table';
   }
 
   @override
@@ -1376,15 +1376,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventDeviceError(String code) {
-    return 'device error (code $code)';
+    return 'the MeshCore radio reported an error ($code)';
   }
 
   @override
-  String get eventDeviceClockSynced => 'device clock in sync';
+  String get eventDeviceClockSynced => 'the MeshCore radio\'s clock is in sync';
 
   @override
   String eventDeviceClockSkew(String seconds) {
-    return 'device clock read (offset ${seconds}s)';
+    return 'the MeshCore radio\'s clock is ${seconds}s off';
   }
 
   @override
@@ -1392,20 +1392,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventDeviceInfo(String version) {
-    return 'device $version';
+    return 'the MeshCore radio is running $version';
   }
 
   @override
   String eventSelfInfo(String name) {
-    return 'self-info · $name';
+    return 'the MeshCore radio checked in · $name';
   }
 
   @override
-  String get eventQueuedWaiting => 'queued items waiting';
+  String get eventQueuedWaiting => 'messages are queued on the MeshCore radio';
 
   @override
   String eventQueuedWaitingN(String count) {
-    return 'queued items waiting ($count)';
+    return '$count messages are queued on the MeshCore radio';
   }
 
   @override
@@ -6264,7 +6264,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageClearAllGoes =>
-      'This deletes the message history this app kept, places, the movement trail, unfinished media records and cached map tiles.';
+      'This deletes the message history this app kept, places, the movement trail, unfinished media records, the tool runs and their tables, and cached map tiles.';
 
   @override
   String get storageClearAllStays =>
@@ -6959,4 +6959,49 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get toolHistoryClearBody =>
       'Every stored tool run goes, with its table. The tools themselves are unchanged.';
+
+  @override
+  String storageToolRuns(int n, int cap, String size) {
+    return 'Tool runs $n of $cap, $size of tables';
+  }
+
+  @override
+  String get geofenceReshapeGone =>
+      'That fence is gone, so the new shape was not saved.';
+
+  @override
+  String mediaReceivedForeign(int n) {
+    return '$n more arrived in a codec this build does not carry, so they cannot be shown here.';
+  }
+
+  @override
+  String diagnosticsUnansweredLine(int n) {
+    return '$n commands were never answered';
+  }
+
+  @override
+  String diagnosticsReactionsOrphanedLine(int n) {
+    return '$n reactions named a message this window no longer holds';
+  }
+
+  @override
+  String diagnosticsTelemetryAskedLine(int n) {
+    return '$n telemetry requests sent this session';
+  }
+
+  @override
+  String mapsPackRate(String rate, String eta) {
+    return '$rate tiles a second · $eta';
+  }
+
+  @override
+  String get mapsEtaUnderMinute => 'less than a minute left';
+
+  @override
+  String mapsEtaMinutes(int n) {
+    return 'about $n min left';
+  }
+
+  @override
+  String get mapsEtaUnknown => 'estimating the time left';
 }

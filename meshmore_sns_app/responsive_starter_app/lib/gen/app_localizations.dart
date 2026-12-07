@@ -2423,7 +2423,7 @@ abstract class AppLocalizations {
   /// No description provided for @eventAdvert.
   ///
   /// In en, this message translates to:
-  /// **'advert · {name}'**
+  /// **'{name} announced itself'**
   String eventAdvert(String name);
 
   /// No description provided for @eventChannelMsg.
@@ -2441,7 +2441,7 @@ abstract class AppLocalizations {
   /// No description provided for @eventContact.
   ///
   /// In en, this message translates to:
-  /// **'contact · {name}'**
+  /// **'{name} is in the contact table'**
   String eventContact(String name);
 
   /// No description provided for @eventBattery.
@@ -2453,19 +2453,19 @@ abstract class AppLocalizations {
   /// No description provided for @eventDeviceError.
   ///
   /// In en, this message translates to:
-  /// **'device error (code {code})'**
+  /// **'the MeshCore radio reported an error ({code})'**
   String eventDeviceError(String code);
 
   /// No description provided for @eventDeviceClockSynced.
   ///
   /// In en, this message translates to:
-  /// **'device clock in sync'**
+  /// **'the MeshCore radio\'s clock is in sync'**
   String get eventDeviceClockSynced;
 
   /// No description provided for @eventDeviceClockSkew.
   ///
   /// In en, this message translates to:
-  /// **'device clock read (offset {seconds}s)'**
+  /// **'the MeshCore radio\'s clock is {seconds}s off'**
   String eventDeviceClockSkew(String seconds);
 
   /// No description provided for @eventMsgSent.
@@ -2477,25 +2477,25 @@ abstract class AppLocalizations {
   /// No description provided for @eventDeviceInfo.
   ///
   /// In en, this message translates to:
-  /// **'device {version}'**
+  /// **'the MeshCore radio is running {version}'**
   String eventDeviceInfo(String version);
 
   /// No description provided for @eventSelfInfo.
   ///
   /// In en, this message translates to:
-  /// **'self-info · {name}'**
+  /// **'the MeshCore radio checked in · {name}'**
   String eventSelfInfo(String name);
 
   /// No description provided for @eventQueuedWaiting.
   ///
   /// In en, this message translates to:
-  /// **'queued items waiting'**
+  /// **'messages are queued on the MeshCore radio'**
   String get eventQueuedWaiting;
 
   /// No description provided for @eventQueuedWaitingN.
   ///
   /// In en, this message translates to:
-  /// **'queued items waiting ({count})'**
+  /// **'{count} messages are queued on the MeshCore radio'**
   String eventQueuedWaitingN(String count);
 
   /// No description provided for @chatManageChannels.
@@ -10465,7 +10465,7 @@ abstract class AppLocalizations {
   /// No description provided for @storageClearAllGoes.
   ///
   /// In en, this message translates to:
-  /// **'This deletes the message history this app kept, places, the movement trail, unfinished media records and cached map tiles.'**
+  /// **'This deletes the message history this app kept, places, the movement trail, unfinished media records, the tool runs and their tables, and cached map tiles.'**
   String get storageClearAllGoes;
 
   /// No description provided for @storageClearAllStays.
@@ -11595,6 +11595,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Every stored tool run goes, with its table. The tools themselves are unchanged.'**
   String get toolHistoryClearBody;
+
+  /// The tool history store's own size, in the storage block. States both the run count and the table bytes, because the store bounds both.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool runs {n} of {cap}, {size} of tables'**
+  String storageToolRuns(int n, int cap, String size);
+
+  /// No description provided for @geofenceReshapeGone.
+  ///
+  /// In en, this message translates to:
+  /// **'That fence is gone, so the new shape was not saved.'**
+  String get geofenceReshapeGone;
+
+  /// Names pictures that arrived in AEIC, MeshCore Open's neural codec, which this build does not ship. Without this line an arriving picture looks like nobody sending one.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} more arrived in a codec this build does not carry, so they cannot be shown here.'**
+  String mediaReceivedForeign(int n);
+
+  /// Diagnostics fact: commands that reached the ledger's timeout with no answer from the radio.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} commands were never answered'**
+  String diagnosticsUnansweredLine(int n);
+
+  /// Diagnostics fact: reaction lines that could not be attached to a message, so they were kept as ordinary lines.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} reactions named a message this window no longer holds'**
+  String diagnosticsReactionsOrphanedLine(int n);
+
+  /// Diagnostics fact: how many frames the app sent asking peers for readings, which is the airtime cost of the telemetry poller.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} telemetry requests sent this session'**
+  String diagnosticsTelemetryAskedLine(int n);
+
+  /// Under a downloading pack: the measured rate and the estimate for the rest of the pass.
+  ///
+  /// In en, this message translates to:
+  /// **'{rate} tiles a second · {eta}'**
+  String mapsPackRate(String rate, String eta);
+
+  /// No description provided for @mapsEtaUnderMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'less than a minute left'**
+  String get mapsEtaUnderMinute;
+
+  /// No description provided for @mapsEtaMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'about {n} min left'**
+  String mapsEtaMinutes(int n);
+
+  /// No description provided for @mapsEtaUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'estimating the time left'**
+  String get mapsEtaUnknown;
 }
 
 class _AppLocalizationsDelegate

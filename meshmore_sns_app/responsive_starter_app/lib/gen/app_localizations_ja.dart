@@ -1294,7 +1294,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String eventAdvert(String name) {
-    return 'アドバート · $name';
+    return '$name が存在を知らせました';
   }
 
   @override
@@ -1309,7 +1309,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String eventContact(String name) {
-    return 'コンタクト · $name';
+    return '$name が連絡先に入りました';
   }
 
   @override
@@ -1319,15 +1319,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String eventDeviceError(String code) {
-    return 'デバイスエラー (コード $code)';
+    return 'MeshCore 無線機がエラーを返しました（$code）';
   }
 
   @override
-  String get eventDeviceClockSynced => 'デバイス時計 同期';
+  String get eventDeviceClockSynced => 'MeshCore 無線機の時計は一致しています';
 
   @override
   String eventDeviceClockSkew(String seconds) {
-    return 'デバイス時計 読取 (オフセット ${seconds}s)';
+    return 'MeshCore 無線機の時計は $seconds 秒ずれています';
   }
 
   @override
@@ -1335,20 +1335,20 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String eventDeviceInfo(String version) {
-    return 'デバイス $version';
+    return 'MeshCore 無線機のファームウェアは $version';
   }
 
   @override
   String eventSelfInfo(String name) {
-    return 'セルフ情報 · $name';
+    return 'MeshCore 無線機が応答しました · $name';
   }
 
   @override
-  String get eventQueuedWaiting => 'キュー待機中';
+  String get eventQueuedWaiting => 'MeshCore 無線機に未配信のメッセージがあります';
 
   @override
   String eventQueuedWaitingN(String count) {
-    return 'キュー待機中 ($count)';
+    return 'MeshCore 無線機に $count 件の未配信メッセージがあります';
   }
 
   @override
@@ -6015,7 +6015,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get storageClearAllGoes =>
-      'このアプリが保持していたメッセージ履歴、場所、移動の軌跡、未完了のメディア記録、キャッシュした地図タイルを削除します。';
+      'このアプリが保持していたメッセージ履歴、場所、移動の軌跡、未完了のメディア記録、ツール実行とその表、キャッシュした地図タイルを削除します。';
 
   @override
   String get storageClearAllStays =>
@@ -6682,4 +6682,48 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get toolHistoryClearBody => '保存されたツール実行とその表をすべて消去します。ツール自体は変わりません。';
+
+  @override
+  String storageToolRuns(int n, int cap, String size) {
+    return 'ツール実行 $n / $cap 件、表 $size';
+  }
+
+  @override
+  String get geofenceReshapeGone => 'そのフェンスは削除済みのため、新しい形は保存されませんでした。';
+
+  @override
+  String mediaReceivedForeign(int n) {
+    return 'このビルドが対応していないコーデックで $n 件届いたため、ここには表示できません。';
+  }
+
+  @override
+  String diagnosticsUnansweredLine(int n) {
+    return '$n 件のコマンドが応答なしで終わりました';
+  }
+
+  @override
+  String diagnosticsReactionsOrphanedLine(int n) {
+    return '$n 件のリアクションは、このウィンドウに残っていないメッセージを指していました';
+  }
+
+  @override
+  String diagnosticsTelemetryAskedLine(int n) {
+    return 'このセッションで送ったテレメトリ要求 $n 件';
+  }
+
+  @override
+  String mapsPackRate(String rate, String eta) {
+    return '毎秒 $rate タイル · $eta';
+  }
+
+  @override
+  String get mapsEtaUnderMinute => '残り 1 分未満';
+
+  @override
+  String mapsEtaMinutes(int n) {
+    return '残り約 $n 分';
+  }
+
+  @override
+  String get mapsEtaUnknown => '残り時間を計算中';
 }

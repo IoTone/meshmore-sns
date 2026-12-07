@@ -315,6 +315,7 @@ class AppSettingsScreen extends StatelessWidget {
                       ? l.settingsUnitsImperial
                       : l.settingsUnitsMetric,
                   style: TextStyle(color: cs.onSurfaceVariant)),
+              trailing: const Icon(Icons.chevron_right),
               onTap: () => _pickUnits(context, fmt, l),
             ),
             SwitchListTile(
@@ -543,10 +544,11 @@ class _NotificationsDeniedBanner extends StatelessWidget {
         return ListTile(
           leading: const Icon(Icons.notifications_off_outlined),
           title: Text(l.notifDeniedBanner),
-          trailing: TextButton(
+          trailing: MmAction(
+            label: l.deviceOpenSettings,
+            dense: true,
             onPressed: () =>
                 ctx.read<PermissionsService>().openAppSettingsPage(),
-            child: Text(l.deviceOpenSettings),
           ),
         );
       },

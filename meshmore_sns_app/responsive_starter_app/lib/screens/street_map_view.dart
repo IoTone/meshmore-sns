@@ -799,6 +799,10 @@ class _StreetMapViewState extends State<StreetMapView> {
   /// interaction, and a second implementation would drift from the first.
   String? _reshapingId;
 
+  /// The name the fence being reshaped already has, so the sheet opens on it
+  /// rather than asking for a name it would then throw away.
+  String? _reshapingLabel;
+
   /// Open an existing fence's corners for dragging.
   ///
   /// The fence is loaded into the draft and the camera is moved to it, so the
@@ -817,6 +821,7 @@ class _StreetMapViewState extends State<StreetMapView> {
     ];
     setState(() {
       _reshapingId = id;
+      _reshapingLabel = fence.label;
       _draft = corners;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -849,6 +854,7 @@ class _StreetMapViewState extends State<StreetMapView> {
   void _cancelDrawing() => setState(() {
         _draft = const <LatLng>[];
         _reshapingId = null;
+        _reshapingLabel = null;
       });
 
   /// Move one corner, from a drag on its handle.
@@ -893,15 +899,27 @@ class _StreetMapViewState extends State<StreetMapView> {
         latitude: corners.first.lat,
         longitude: corners.first.lon,
         polygon: corners,
+        // A reshape is an edit of a fence that exists, so the sheet says so and
+        // opens on the name it already has. It used to open as a new fence with
+        // an empty name field, and the name typed there was discarded.
+        editing: _reshapingId != null,
+        initialLabel: _reshapingLabel,
       ),
     );
     if (made == null || !mounted || fences == null) return;
     final CueService? cue = context.cue;
     final String? reshaping = _reshapingId;
+    bool saved;
     if (reshaping != null) {
-      // A reshape keeps the fence's identity, its name and its crossing log:
-      // the reader moved a boundary, they did not draw a new fence.
-      await fences.updatePolygon(id: reshaping, polygon: corners);
+      // A reshape keeps the fence's identity and its crossing log: the reader
+      // moved a boundary, they did not draw a new fence. The name is the one
+      // the sheet opened on, so renaming while reshaping works and an untouched
+      // field changes nothing.
+      saved = await fences.updatePolygon(
+        id: reshaping,
+        polygon: corners,
+        label: made.label,
+      );
     } else {
       await fences.addPolygonFence(
         label: made.label.isEmpty
@@ -909,14 +927,23 @@ class _StreetMapViewState extends State<StreetMapView> {
             : made.label,
         polygon: corners,
       );
+      saved = true;
     }
-    cue?.play(CueKind.taskOk);
-    if (mounted) {
-      setState(() {
-        _draft = const <LatLng>[];
-        _reshapingId = null;
-      });
+    if (!mounted) return;
+    if (saved) {
+      cue?.play(CueKind.taskOk);
+    } else {
+      // The fence was deleted while its corners were open. Saying nothing would
+      // read as a save, and the cue would confirm it.
+      ScaffoldMessenger.maybeOf(context)
+        ?..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(l.geofenceReshapeGone)));
     }
+    setState(() {
+      _draft = const <LatLng>[];
+      _reshapingId = null;
+      _reshapingLabel = null;
+    });
   }
 
   /// One fence, drawn as an area with a boundary rather than as a line.
@@ -1420,9 +1447,16 @@ class _StreetMapViewState extends State<StreetMapView> {
       builder: (BuildContext c) {
         final MmSkin skin = c.skin;
         final ColorScheme cs = Theme.of(c).colorScheme;
-        final List<EventLayer> layers = maps?.layers ?? const <EventLayer>[];
         return StatefulBuilder(
-          builder: (BuildContext c2, StateSetter setSheet) => SafeArea(
+          builder: (BuildContext c2, StateSetter setSheet) {
+          // Read the layers on every rebuild of the sheet. It used to be read
+          // once, outside the builder, so the list the switches were drawn from
+          // was captured before the tap: `setSheet` rebuilt the sheet with the
+          // same stale `visible` flags, and a layer's switch did not move until
+          // the sheet was closed and reopened.
+          final List<EventLayer> layers =
+              maps?.layers ?? const <EventLayer>[];
+          return SafeArea(
             top: false,
             child: ListView(
               key: const ValueKey<String>('map-overlays-sheet'),
@@ -1446,7 +1480,17 @@ class _StreetMapViewState extends State<StreetMapView> {
                   ListTile(
                     key: ValueKey<String>('map-basemap-${src.id}'),
                     dense: true,
-                    leading: Icon(
+                    leading: Icon(Icons.map_outlined,
+                        color: skin.color.fgMuted),
+                    title: Text(src.name,
+                        style: TextStyle(
+                            color: skin.color.fg,
+                            fontSize: skin.type.sizeBody)),
+                    // The affordance is the radio, in the trailing slot where
+                    // this app puts "which one is chosen", and there is no
+                    // chevron: this row selects the basemap where it stands, and
+                    // an arrow promised a page that never opened.
+                    trailing: Icon(
                       src.id == currentSourceId
                           ? Icons.radio_button_checked
                           : Icons.radio_button_unchecked,
@@ -1454,10 +1498,6 @@ class _StreetMapViewState extends State<StreetMapView> {
                           ? skin.color.accent
                           : skin.color.fgMuted,
                     ),
-                    title: Text(src.name,
-                        style: TextStyle(
-                            color: skin.color.fg,
-                            fontSize: skin.type.sizeBody)),
                     subtitle: src.attribution.isEmpty
                         ? null
                         : Text(src.attribution,
@@ -1525,6 +1565,7 @@ class _StreetMapViewState extends State<StreetMapView> {
                   title: Text(l.mapKeyTitle,
                       style: TextStyle(
                           color: skin.color.fg, fontSize: skin.type.sizeBody)),
+                  trailing: const Icon(Icons.chevron_right),
                   onTap: () => _showKey(context, l),
                 ),
                 ListTile(
@@ -1539,7 +1580,8 @@ class _StreetMapViewState extends State<StreetMapView> {
                 ),
               ],
             ),
-          ),
+          );
+          },
         );
       },
     );
@@ -1901,7 +1943,7 @@ class _StreetMapViewState extends State<StreetMapView> {
               point: LatLng(n.latitude!, n.longitude!),
               radius: meters,
               useRadiusInMeter: true,
-              color: const Color(0x00000000),
+              color: Colors.transparent,
               borderColor: cs.tertiary.withValues(alpha: .55),
               borderStrokeWidth: 1.0,
             ),
@@ -2080,7 +2122,7 @@ class _StreetMapViewState extends State<StreetMapView> {
                         // unreadably over OSM tiles when many circles
                         // overlap. Border carries the signal; map stays
                         // legible underneath.
-                        color: const Color(0x00000000),
+                        color: Colors.transparent,
                         borderColor: cs.tertiary.withValues(alpha: .75),
                         borderStrokeWidth: 1.4,
                       ),

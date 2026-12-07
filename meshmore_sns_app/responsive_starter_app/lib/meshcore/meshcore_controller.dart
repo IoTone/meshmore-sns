@@ -14,6 +14,10 @@ import 'package:meshcore/meshcore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'failure.dart';
 import 'link_acquire.dart';
+// A cycle on purpose: the tree's memo is keyed on this controller's identity,
+// so the controller is the only thing that can drop it. Dart resolves the
+// cycle; nothing here is initialised from `mesh_graph.dart` at load time.
+import 'mesh_graph.dart';
 
 import 'airtime.dart';
 import 'airtime_prefs.dart';
@@ -1324,9 +1328,6 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   /// The policy's allowance, or null when the policy has no cap.
   Duration? get airtimeBudget => _airtime.budget;
 
-  /// Room left in the window, or null when there is no cap.
-  Duration? get airtimeRemaining => _airtime.remaining;
-
   AirtimePolicy get airtimePolicy => _airtime.policy;
 
   /// Whether the meter refuses a send past the budget or only counts it.
@@ -2196,11 +2197,18 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   /// Messages and faults always append: two identical messages are two
   /// messages, and a repeated fault is a repeated fault.
   void _pushEvent(MeshEvent ev) {
-    if (_events.isNotEmpty && _stateKinds.contains(ev.kind)) {
-      final MeshEvent last = _events.last;
-      if (last.kind == ev.kind && _sameArgs(last.args, ev.args)) {
-        _events[_events.length - 1] =
-            MeshEvent(kind: ev.kind, args: ev.args, at: ev.at);
+    if (_stateKinds.contains(ev.kind)) {
+      // The last row of this KIND, not the last row overall. The radio polls
+      // battery and self-info on the same timer, so they alternate and two
+      // consecutive rows are never the same event: the feed on the handset read
+      // "battery 3.96V", "self-info · WIOld", "battery 3.96V", "self-info ·
+      // WIOld" — one line each per minute, which is what taught a reader to skip
+      // it. Matching on the kind keeps the row in place and refreshes its
+      // timestamp, so a state that has not changed is one row that stays fresh
+      // and a state that HAS changed is a new row.
+      final int at = _events.lastIndexWhere((MeshEvent e) => e.kind == ev.kind);
+      if (at >= 0 && _sameArgs(_events[at].args, ev.args)) {
+        _events[at] = MeshEvent(kind: ev.kind, args: ev.args, at: ev.at);
         return;
       }
     }
@@ -2463,7 +2471,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     return _messagesByChannel.putIfAbsent(
         c,
         () => _messages
-            .where((ChatMessage m) => m.channelIdx == c)
+            .where((ChatMessage m) => m.channelIdx == c && !m.hidden)
             .toList(growable: false));
   }
 
@@ -3031,6 +3039,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     return _messages
         .where((ChatMessage m) =>
             m.peerPubKeyHex != null &&
+            !m.hidden &&
             (m.peerPubKeyHex == peerPubKeyHex ||
                 m.peerPubKeyHex == prefix))
         .toList(growable: false);
@@ -3341,7 +3350,8 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   }
 
   Future<ChatMessage?> sendDirectText(
-      String peerPubKeyHex, String text, {bool urgent = false}) async {
+      String peerPubKeyHex, String text,
+      {bool urgent = false, bool hidden = false}) async {
     final String t = text.trim();
     if (t.isEmpty || !isReady || peerPubKeyHex.length < 12) return null;
     // A blocked key is refused before a row is written: there is nothing to
@@ -3371,6 +3381,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
       channelIdx: -1,
       text: t,
       outgoing: true,
+      hidden: hidden,
       peerPubKeyHex: peerPubKeyHex,
       delivery: MessageDelivery.sending,
     );
@@ -3656,9 +3667,15 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
             emoji: emoji,
             hash: hash,
           );
+    // `hidden`: the line is the wire format for a reaction, not something a
+    // reader should see in the thread. The reaction shows as a chip on the
+    // message it names, and the row exists only so the radio's acknowledgement
+    // has something to be credited to.
     final bool sent = dm
-        ? await sendDirectText(target.peerPubKeyHex!, line) != null
-        : await sendChannelTextTo(target.channelIdx, line) != null;
+        ? await sendDirectText(target.peerPubKeyHex!, line, hidden: true) !=
+            null
+        : await sendChannelTextTo(target.channelIdx, line, hidden: true) !=
+            null;
     if (!sent) return false;
     final List<String?> who = target.reactions.putIfAbsent(emoji, () => <String?>[]);
     if (!who.contains(own)) who.add(own);
@@ -4940,9 +4957,12 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
         0;
   }
 
-  /// Total telemetry requests sent this session (incremented once
-  /// per actual outbound frame, not per call). Useful for the
-  /// observability chip in the elevation view.
+  /// Total telemetry requests sent this session (incremented once per actual
+  /// outbound frame, not per call).
+  ///
+  /// Read by the diagnostics facts block, which is where a reader can see what
+  /// the telemetry poller costs. It used to say it was for "the observability
+  /// chip in the elevation view", and no chip ever read it.
   int get telemetrySendCount =>
       _telemetryAttempts.values.fold(0, (int a, int b) => a + b);
 
@@ -5254,7 +5274,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   /// See [sendDirectText] for [urgent]: an alarm is written even when the
   /// app's duty-cycle window is full, and is charged all the same.
   Future<ChatMessage?> sendChannelTextTo(int channelIdx, String text,
-      {bool urgent = false}) async {
+      {bool urgent = false, bool hidden = false}) async {
     final String t = text.trim();
     if (t.isEmpty || !isReady) return null;
     // A capability the radio has denied is a local refusal with its own
@@ -5279,6 +5299,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
       channelIdx: channelIdx,
       text: t,
       outgoing: true,
+      hidden: hidden,
       delivery: MessageDelivery.sending,
     );
     _addMessage(m);
@@ -5936,7 +5957,14 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
         _nodes.putIfAbsent(hex, () => _nodeFromContact(c));
         added = true;
       }
-      if (added) notifyListeners();
+      if (added) {
+        // The prefix cache is keyed on this revision, and a tree built before
+        // the persisted table finished loading would otherwise keep a partial
+        // prefix map until the next advert. Every other write to `_nodes` goes
+        // through `_nodesChanged`; this one did not.
+        _nodesChanged();
+        notifyListeners();
+      }
     }();
   }
 
@@ -7047,6 +7075,9 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   @override
   void dispose() {
     _manualDisconnect = true;
+    // The tree's memo is process-wide and keyed on this controller's identity,
+    // so it is dropped with the controller rather than retained by a dead one.
+    MeshGraph.clearCache();
     // The live position stream outlives a radio, not the app.
     unawaited(stopOwnLocationStream());
     _reconnectGen++; // invalidate any pending scheduled retry

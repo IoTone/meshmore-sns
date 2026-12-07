@@ -217,6 +217,18 @@ it); a reconnect was treated as a backlog even when the link had only blinked
 flag that a missed lifecycle event could leave true (`notification_focus.dart`). What is left
 here is the platform question, not the app's.
 
+**Run on 2026-11-15, and what it settled.** The phone was attached and the app
+linked to the radio. `dumpsys activity services` showed
+`com.pravera.flutter_foreground_task.service.ForegroundService` with
+`isForeground=true` and the `mm_keepalive` notification, so **question 1 is
+answered: the service does start on a fresh link.** The app was then sent to the
+background and the screen turned off at 07:26:55 UTC. Eight minutes later the
+notification list held the same 19 entries it held before, with no new message
+notification. That is not yet a result: whether any channel traffic arrived in
+those eight minutes is unproven, because the device locked and the check needs
+the owner's PIN to read the thread. The test therefore stops at the lock screen
+and the remaining steps are the owner's.
+
 **The device test that settles 2 and 3** (one sitting): turn the screen off, leave the app in
 the background, send a channel message from another node after five minutes and after thirty,
 and record whether a notification appears and whether `dumpsys activity services` still lists
@@ -295,6 +307,34 @@ that now holds it, so "built" is checkable rather than asserted.
 | **A-01, angular floors** | Closed as not applicable: a visual-angle floor needs a stated viewing distance, and the rule belongs to the XR work, which is out of scope for this repository. | `meshmore-xr/MeshmoreXR-i18n-ja.md`; §2 above |
 | **A-02, icon-only controls inside screens** | Closed by measurement: every `IconButton` in `lib/` carries a tooltip and every icon-only `InkWell`/`GestureDetector` in `lib/screens/` carries a label or a `Semantics` node. | measured 2026-11-15 over the whole tree, zero hits |
 | **R-01, the CLI surface covers two commands** | Closed as decided, not built: the typed whitelist is final (D11.11) and the twelve refused commands stay refused. The row was stale against that decision. | `packages/meshcore/lib/src/codec/cli_command.dart`; register D11.11 |
+
+### The review pass, 2026-11-15
+
+An independent review of the wave's 29 commits found six defects and one nit.
+All seven are fixed, each with the test that holds it:
+
+| Finding | Fix |
+|---|---|
+| The reshape sheet asked for a name and threw it away: it opened as a new fence with an empty field, and `updatePolygon` never read the label | The sheet opens with `editing: true` and the fence's own name, and `updatePolygon` takes an optional label. An untouched field keeps the old name (`test/geofence/geofence_controller_test.dart`) |
+| A reshape of a fence deleted while its corners were open reported success and played the success cue | `updatePolygon` returns false when the fence is gone, the cue is played only on true, and the map says the fence is gone (`geofenceReshapeGone`) |
+| One `_nodes` write skipped the revision bump, so the prefix cache could keep a partial map after the persisted table loaded | `_nodesChanged()` is called there, as the invariant at `meshcore_controller.dart:1934` says it must be |
+| `ToolHistoryStore.record` had no in-flight-load guard, so two records before the load finished could each assign `_runs` and drop one | One shared load future (`_loading`), so a record awaits the same read |
+| The tree's memo was a static keyed on `identityHashCode` and never cleared, so a dead controller's graph was retained | `MeshGraph.clearCache()` is called from `MeshcoreController.dispose` |
+| `PlaceCreateSheet.initialChannelIdx` was dead, and the fallback was not validated against the radio's slots | The message-suggestion line passes it, the caller's slot wins over the remembered one, and every candidate is checked against `mc.channels` |
+| The two scan helpers do not handle raw or triple-quoted strings, or `//` inside a row's arguments | Documented as known limits in both files: the failure direction is over-counting, which fails loudly |
+
+### The invisible-state sweep, 2026-11-15
+
+A scan for public getters that nothing in `lib/` or `test/` reads found eleven.
+Six were leftovers and are deleted (`airtimeRemaining`, a duplicate of
+`airtimeLeft`; `rightControlsBottom`, which existed for the edge bands that were
+removed; `persistQueued`, `pendingCount`, `maxBlobBytes`, `addressedTiles`).
+Three were state the app kept and no screen showed, which is the same defect as
+a received picture nothing claimed, and they are now facts on the Diagnostics
+page: commands that timed out, reactions that named a message the window no
+longer holds, and the frames the telemetry poller sent. The fourth of that kind
+was `MediaFetchService.foreignPictures`, the count of pictures that arrived in
+AEIC, and it is now a line in the received-pictures sheet.
 
 ### Still open after this pass
 

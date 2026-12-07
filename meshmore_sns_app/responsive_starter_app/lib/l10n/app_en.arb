@@ -728,7 +728,7 @@
   "bootOffline": "OFFLINE. Open Connect a MeshCore radio",
   "bootSkip": "SKIP",
   "bootSubtitle": "WAIT / 進行中",
-  "eventAdvert": "advert · {name}",
+  "eventAdvert": "{name} announced itself",
   "@eventAdvert": {
     "placeholders": {
       "name": {
@@ -755,7 +755,7 @@
       }
     }
   },
-  "eventContact": "contact · {name}",
+  "eventContact": "{name} is in the contact table",
   "@eventContact": {
     "placeholders": {
       "name": {
@@ -771,7 +771,7 @@
       }
     }
   },
-  "eventDeviceError": "device error (code {code})",
+  "eventDeviceError": "the MeshCore radio reported an error ({code})",
   "@eventDeviceError": {
     "placeholders": {
       "code": {
@@ -779,8 +779,8 @@
       }
     }
   },
-  "eventDeviceClockSynced": "device clock in sync",
-  "eventDeviceClockSkew": "device clock read (offset {seconds}s)",
+  "eventDeviceClockSynced": "the MeshCore radio's clock is in sync",
+  "eventDeviceClockSkew": "the MeshCore radio's clock is {seconds}s off",
   "@eventDeviceClockSkew": {
     "placeholders": {
       "seconds": {
@@ -789,7 +789,7 @@
     }
   },
   "eventMsgSent": "sent · the MeshCore radio acknowledged it",
-  "eventDeviceInfo": "device {version}",
+  "eventDeviceInfo": "the MeshCore radio is running {version}",
   "@eventDeviceInfo": {
     "placeholders": {
       "version": {
@@ -797,7 +797,7 @@
       }
     }
   },
-  "eventSelfInfo": "self-info · {name}",
+  "eventSelfInfo": "the MeshCore radio checked in · {name}",
   "@eventSelfInfo": {
     "placeholders": {
       "name": {
@@ -805,8 +805,8 @@
       }
     }
   },
-  "eventQueuedWaiting": "queued items waiting",
-  "eventQueuedWaitingN": "queued items waiting ({count})",
+  "eventQueuedWaiting": "messages are queued on the MeshCore radio",
+  "eventQueuedWaitingN": "{count} messages are queued on the MeshCore radio",
   "@eventQueuedWaitingN": {
     "placeholders": {
       "count": {
@@ -4210,7 +4210,7 @@
   "storageMedia": "Unfinished media transfers {n}",
   "storageClearAll": "Delete everything the app kept",
   "storageClearAllTitle": "Delete everything?",
-  "storageClearAllGoes": "This deletes the message history this app kept, places, the movement trail, unfinished media records and cached map tiles.",
+  "storageClearAllGoes": "This deletes the message history this app kept, places, the movement trail, unfinished media records, the tool runs and their tables, and cached map tiles.",
   "storageClearAllStays": "The MeshCore radio is untouched: its contacts, channels and settings stay, and a sent message is not recalled. Your settings and downloaded map regions stay too.",
   "storageClearAllTypeWord": "Type {word} to confirm",
   "storageClearAllConfirm": "Delete",
@@ -4720,5 +4720,79 @@
   "toolHistoryTableDropped": "Table dropped to stay inside the size limit. The summary is kept.",
   "toolHistoryUnreadable": "The stored history cannot be opened on this device, so it reads as empty. New runs are still kept.",
   "toolHistoryClear": "Clear history",
-  "toolHistoryClearBody": "Every stored tool run goes, with its table. The tools themselves are unchanged."
+  "toolHistoryClearBody": "Every stored tool run goes, with its table. The tools themselves are unchanged.",
+  "storageToolRuns": "Tool runs {n} of {cap}, {size} of tables",
+  "@storageToolRuns": {
+    "description": "The tool history store's own size, in the storage block. States both the run count and the table bytes, because the store bounds both.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "cap": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "geofenceReshapeGone": "That fence is gone, so the new shape was not saved.",
+  "mediaReceivedForeign": "{n} more arrived in a codec this build does not carry, so they cannot be shown here.",
+  "@mediaReceivedForeign": {
+    "description": "Names pictures that arrived in AEIC, MeshCore Open's neural codec, which this build does not ship. Without this line an arriving picture looks like nobody sending one.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "diagnosticsUnansweredLine": "{n} commands were never answered",
+  "@diagnosticsUnansweredLine": {
+    "description": "Diagnostics fact: commands that reached the ledger's timeout with no answer from the radio.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "diagnosticsReactionsOrphanedLine": "{n} reactions named a message this window no longer holds",
+  "@diagnosticsReactionsOrphanedLine": {
+    "description": "Diagnostics fact: reaction lines that could not be attached to a message, so they were kept as ordinary lines.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "diagnosticsTelemetryAskedLine": "{n} telemetry requests sent this session",
+  "@diagnosticsTelemetryAskedLine": {
+    "description": "Diagnostics fact: how many frames the app sent asking peers for readings, which is the airtime cost of the telemetry poller.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "mapsPackRate": "{rate} tiles a second · {eta}",
+  "@mapsPackRate": {
+    "description": "Under a downloading pack: the measured rate and the estimate for the rest of the pass.",
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      },
+      "eta": {
+        "type": "String"
+      }
+    }
+  },
+  "mapsEtaUnderMinute": "less than a minute left",
+  "mapsEtaMinutes": "about {n} min left",
+  "@mapsEtaMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "mapsEtaUnknown": "estimating the time left"
 }

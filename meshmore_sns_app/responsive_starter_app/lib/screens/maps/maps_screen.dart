@@ -159,9 +159,9 @@ class MapsScreen extends StatelessWidget {
             ),
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                icon: const Icon(Icons.cleaning_services_outlined),
-                label: Text(l.mapsClearView),
+              child: MmAction(
+                icon: Icons.cleaning_services_outlined,
+                label: l.mapsClearView,
                 onPressed: maps.viewBytes == 0 ? null : maps.clearViewCache,
               ),
             ),
@@ -212,7 +212,7 @@ class MapsScreen extends StatelessWidget {
                             ? l.mapsSourcePacks
                             : l.mapsSourcePacksUs)
                         : l.mapsSourceViewOnly,
-                    style: TextStyle(color: skin.color.fgMuted, fontSize: 12),
+                    style: TextStyle(color: skin.color.fgMuted, fontSize: skin.type.sizeBody),
                   ),
                   trailing: s.custom
                       ? IconButton(
@@ -229,9 +229,9 @@ class MapsScreen extends StatelessWidget {
               ),
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                icon: const Icon(Icons.add),
-                label: Text(l.mapsAddSource),
+              child: MmAction(
+                icon: Icons.add,
+                label: l.mapsAddSource,
                 onPressed: () => _addSource(context, maps),
               ),
             ),
@@ -279,6 +279,14 @@ Future<int?> pickKeepDays(BuildContext context, int current) {
 
 enum _PackAction { pause, resume, update, keep, delete }
 
+/// "about 3 min left", or "less than a minute" when the estimate is small.
+String _eta(AppLocalizations l, Duration? eta) {
+  if (eta == null) return l.mapsEtaUnknown;
+  if (eta.inSeconds < 60) return l.mapsEtaUnderMinute;
+  final int minutes = (eta.inSeconds / 60).round();
+  return l.mapsEtaMinutes(minutes);
+}
+
 class _PackRow extends StatelessWidget {
   const _PackRow({required this.pack});
   final MapPack pack;
@@ -291,7 +299,7 @@ class _PackRow extends StatelessWidget {
     final MapPack p = pack;
     final String src = maps.sourceById(p.sourceId)?.name ?? p.sourceId;
     final bool running = p.wantsWork;
-    final TextStyle sub = TextStyle(color: skin.color.fgMuted, fontSize: 12);
+    final TextStyle sub = TextStyle(color: skin.color.fgMuted, fontSize: skin.type.sizeBody);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: MmListRow(
@@ -314,6 +322,17 @@ class _PackRow extends StatelessWidget {
               '${p.missing > 0 ? ' · ${l.mapsMissing(p.missing)}' : ''}',
               style: sub,
             ),
+            // How fast, and how long. A fraction alone says nothing about
+            // whether to wait or come back later, and the download is the one
+            // thing in this app a reader sits and watches.
+            if (running && maps.packRate(p) != null)
+              Text(
+                l.mapsPackRate(
+                    maps.packRate(p)!.toStringAsFixed(1),
+                    _eta(l, maps.packEta(p))),
+                key: ValueKey<String>('pack-rate-${p.id}'),
+                style: sub,
+              ),
             Text(expiryText(l, p.expiresAtMs), style: sub),
             if (p.state != PackState.complete)
               Padding(
@@ -395,7 +414,7 @@ class _LayerRowState extends State<_LayerRow> {
     final MapsController maps = context.read<MapsController>();
     final MmSkin skin = context.skin;
     final EventLayer e = layer;
-    final TextStyle sub = TextStyle(color: skin.color.fgMuted, fontSize: 12);
+    final TextStyle sub = TextStyle(color: skin.color.fgMuted, fontSize: skin.type.sizeBody);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: MmListRow(
@@ -537,7 +556,9 @@ class _AddLayerDialogState extends State<_AddLayerDialog> {
               ),
             ),
             const SizedBox(height: 8),
-            Text(l.mapsLayerTerms, style: const TextStyle(fontSize: 12)),
+            Text(l.mapsLayerTerms,
+                style: TextStyle(
+                    fontSize: context.skin.type.sizeBody)),
             if (_error != null) ...<Widget>[
               const SizedBox(height: 8),
               ToolNotice(text: _error!, icon: Icons.error_outline),
@@ -615,7 +636,8 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
               value: _packs,
               onChanged: (bool? v) => setState(() => _packs = v ?? false),
               title: Text(l.mapsSourceAllowsPacks,
-                  style: const TextStyle(fontSize: 13)),
+                  style: TextStyle(
+                      fontSize: context.skin.type.sizeBodyLg)),
             ),
             if (_bad) ToolNotice(text: l.mapsSourceBad, icon: Icons.error_outline),
           ],
@@ -782,9 +804,10 @@ class _CatalogRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          TextButton(
+          MmAction(
+            label: l.mapsPackInstall,
+            dense: true,
             onPressed: onInstall,
-            child: Text(l.mapsPackInstall),
           ),
         ],
       ),
@@ -804,7 +827,7 @@ class _ArchiveRow extends StatelessWidget {
     final MapsController maps = context.read<MapsController>();
     final MmSkin skin = context.skin;
     final MapArchive a = archive;
-    final TextStyle sub = TextStyle(color: skin.color.fgMuted, fontSize: 12);
+    final TextStyle sub = TextStyle(color: skin.color.fgMuted, fontSize: skin.type.sizeBody);
     final int have = maps.archiveBytesOf(a);
     final bool active = a.state == ArchiveState.downloading ||
         a.state == ArchiveState.waitingForNetwork;
