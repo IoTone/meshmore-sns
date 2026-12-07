@@ -2552,6 +2552,12 @@ abstract class AppLocalizations {
   /// **'TTS reading this channel'**
   String get chatTtsActive;
 
+  /// No description provided for @chatRetentionDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 older message is gone} other{{count} older messages are gone}} — each conversation keeps its newest {cap}'**
+  String chatRetentionDropped(int count, int cap);
+
   /// No description provided for @chatEmpty.
   ///
   /// In en, this message translates to:
@@ -2581,6 +2587,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send'**
   String get chatSend;
+
+  /// No description provided for @chatBudgetRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{remaining} of {max} bytes left'**
+  String chatBudgetRemaining(int remaining, int max);
+
+  /// No description provided for @chatBudgetEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'about {remaining} of {max} bytes left — the radio\'s name is not known yet'**
+  String chatBudgetEstimate(int remaining, int max);
+
+  /// No description provided for @chatBudgetNear.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearly at the limit: the radio counts its own name in these bytes'**
+  String get chatBudgetNear;
+
+  /// No description provided for @chatBudgetTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Too long by {over} bytes — the radio would cut the rest without telling you'**
+  String chatBudgetTooLong(int over);
 
   /// No description provided for @chatMessageActions.
   ///
@@ -5366,6 +5396,12 @@ abstract class AppLocalizations {
   /// **'Not delivered — no acknowledgement or send failed'**
   String get deliveryFailed;
 
+  /// No description provided for @deliveryUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent while the app was closing — whether the radio transmitted it is not knowable'**
+  String get deliveryUnknown;
+
   /// No description provided for @settingsHubTools.
   ///
   /// In en, this message translates to:
@@ -7479,6 +7515,510 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other'**
   String get placeTypeOther;
+
+  /// No description provided for @failureUnsupportedCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio does not support that command. Its firmware is older than this app expects; update the radio or use a command it lists.'**
+  String get failureUnsupportedCommand;
+
+  /// No description provided for @failureNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio could not find the target of that request: the channel, contact or message is not on it. Refresh the contact list, then retry.'**
+  String get failureNotFound;
+
+  /// No description provided for @failureTableFull.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio\'s queue or table is full, so it refused the request. Wait for it to drain, then retry; nothing was lost.'**
+  String get failureTableFull;
+
+  /// No description provided for @failureBadState.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio is busy with another operation and cannot start this one. Wait for the current operation to finish, then retry.'**
+  String get failureBadState;
+
+  /// No description provided for @failureFileIoError.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio\'s storage refused the write. Its own log has the detail; retry once, and if it repeats the radio\'s filesystem needs attention.'**
+  String get failureFileIoError;
+
+  /// No description provided for @failureIllegalArgument.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio rejected the value or length as invalid. Check the field you changed: one value is outside what this firmware accepts.'**
+  String get failureIllegalArgument;
+
+  /// No description provided for @failureUnknownDeviceError.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio refused the request without a reason this app knows. The diagnostics page shows the raw frame.'**
+  String get failureUnknownDeviceError;
+
+  /// No description provided for @failureBlePermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth permission was refused, so the app cannot reach the radio. Allow Nearby devices for this app in Android settings, then reconnect.'**
+  String get failureBlePermissions;
+
+  /// No description provided for @failureBluetoothOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth is off. Turn it on, then reconnect.'**
+  String get failureBluetoothOff;
+
+  /// No description provided for @failureNoRadioFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No radio answered the scan. Check that the radio is powered on, in range, and not already connected to another phone.'**
+  String get failureNoRadioFound;
+
+  /// No description provided for @failurePairingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The pairing did not complete. Enter the PIN shown on the radio screen (screenless radios use 123456), then retry.'**
+  String get failurePairingFailed;
+
+  /// No description provided for @failureStalePairing.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio no longer holds this pairing. Forget it in Android Bluetooth settings, power-cycle the radio, then pair again.'**
+  String get failureStalePairing;
+
+  /// No description provided for @failurePairingNotKept.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio paired and then could not encrypt on the next connection, so it is losing its stored pairing. Power-cycle it, reopen the app and pair again; if it repeats, the radio\'s bond storage is the fault.'**
+  String get failurePairingNotKept;
+
+  /// No description provided for @failureServiceMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This device does not expose the MeshCore service, so it is probably not a MeshCore radio.'**
+  String get failureServiceMissing;
+
+  /// No description provided for @failureCharacteristicMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio\'s link is missing a characteristic the app needs. Its firmware may be older than this app expects.'**
+  String get failureCharacteristicMissing;
+
+  /// No description provided for @failureMtuTooSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone link negotiated {mtu} bytes and one radio frame needs {need}. Reconnect to negotiate again; a radio that caps the link smaller cannot carry every frame.'**
+  String failureMtuTooSmall(String mtu, String need);
+
+  /// No description provided for @failureFrameTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'A frame arrived cut short and was not decoded. The link cannot carry the radio\'s longest frames; the count is on the diagnostics page.'**
+  String get failureFrameTruncated;
+
+  /// No description provided for @failureFrameTrailingBytes.
+  ///
+  /// In en, this message translates to:
+  /// **'A frame carried bytes past its own end. The extra bytes were dropped rather than guessed at; the count is on the diagnostics page.'**
+  String get failureFrameTrailingBytes;
+
+  /// No description provided for @failureStorageFull.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone refused a write because storage is full. Nothing is being deleted silently; free space and the history stays as it is.'**
+  String get failureStorageFull;
+
+  /// No description provided for @failureRadioSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio accepted the request but did not answer in time. It may still have carried it out; check the radio before retrying.'**
+  String get failureRadioSilent;
+
+  /// No description provided for @clockUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'time unknown'**
+  String get clockUnknown;
+
+  /// No description provided for @clockJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'just now'**
+  String get clockJustNow;
+
+  /// No description provided for @clockMinutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min ago'**
+  String clockMinutesAgo(String count);
+
+  /// No description provided for @clockHoursAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} h ago'**
+  String clockHoursAgo(String count);
+
+  /// No description provided for @clockDaysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} d ago'**
+  String clockDaysAgo(String count);
+
+  /// No description provided for @clockAhead.
+  ///
+  /// In en, this message translates to:
+  /// **'sender\'s clock is {count} min ahead'**
+  String clockAhead(String count);
+
+  /// No description provided for @degradedStorageFull.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone refused a write because storage is full. Nothing was deleted to make room; free space and history continues.'**
+  String get degradedStorageFull;
+
+  /// No description provided for @degradedClockUnset.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio\'s clock has never been set, so times it reports are shown as time unknown until it is.'**
+  String get degradedClockUnset;
+
+  /// No description provided for @degradedBatteryCritical.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio\'s battery is low enough that its transmissions may be cut. Charge it before relying on a long send.'**
+  String get degradedBatteryCritical;
+
+  /// No description provided for @degradedRadioAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'No radio is connected. Everything already received stays readable; sending, telemetry and places wait until a radio connects.'**
+  String get degradedRadioAbsent;
+
+  /// No description provided for @degradedRadioSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio is paired but has not answered. It may still have carried out the last request; check the radio before retrying.'**
+  String get degradedRadioSilent;
+
+  /// No description provided for @degradedNoLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Location is off, so distances, bearings and place reports have no fix. Everything else works.'**
+  String get degradedNoLocation;
+
+  /// No description provided for @degradedMapOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Map tiles cannot be fetched. The bundled basemap and anything already on disk still draw; the rest of the app is unaffected.'**
+  String get degradedMapOffline;
+
+  /// No description provided for @sosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency'**
+  String get sosTitle;
+
+  /// No description provided for @sosEntryTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency alarm and check-in'**
+  String get sosEntryTooltip;
+
+  /// No description provided for @sosRepeatsOneHour.
+  ///
+  /// In en, this message translates to:
+  /// **'This repeats for up to one hour.'**
+  String get sosRepeatsOneHour;
+
+  /// No description provided for @sosGoesToChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel {name}'**
+  String sosGoesToChannel(String name);
+
+  /// No description provided for @sosGoesToContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No direct copies} =1{1 contact copy} other{{count} contact copies}}'**
+  String sosGoesToContacts(int count);
+
+  /// No description provided for @sosInRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody is notified unless they are in radio range.'**
+  String get sosInRange;
+
+  /// No description provided for @sosHoldToArm.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to raise the alarm'**
+  String get sosHoldToArm;
+
+  /// No description provided for @sosHoldRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep holding · {seconds}s'**
+  String sosHoldRemaining(int seconds);
+
+  /// No description provided for @sosHoldReleased.
+  ///
+  /// In en, this message translates to:
+  /// **'Released too early — nothing was sent.'**
+  String get sosHoldReleased;
+
+  /// No description provided for @sosNoRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'No radio is connected, so nothing can be sent.'**
+  String get sosNoRadio;
+
+  /// No description provided for @sosNoIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio has not reported its name, so an alarm has no callsign to carry.'**
+  String get sosNoIdentity;
+
+  /// No description provided for @sosWords.
+  ///
+  /// In en, this message translates to:
+  /// **'What is happening'**
+  String get sosWords;
+
+  /// No description provided for @sosWordsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Carried by every repeat, up to 96 bytes'**
+  String get sosWordsHint;
+
+  /// No description provided for @sosDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'Goes to'**
+  String get sosDestination;
+
+  /// No description provided for @sosEmergencyPublicKey.
+  ///
+  /// In en, this message translates to:
+  /// **'The #emergency channel\'s key is derived from its name, so anyone who knows the name can compute it and read this.'**
+  String get sosEmergencyPublicKey;
+
+  /// No description provided for @sosEmergencyRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio repeats each packet once about two minutes later; the rest of the schedule does not outlive the app.'**
+  String get sosEmergencyRepeat;
+
+  /// No description provided for @sosContactsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'With no contact copies, a channel acknowledgement can never stop this alarm.'**
+  String get sosContactsNone;
+
+  /// No description provided for @sosActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm running'**
+  String get sosActive;
+
+  /// No description provided for @sosNextSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Next in {seconds}s'**
+  String sosNextSend(int seconds);
+
+  /// No description provided for @sosElapsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Running {minutes} min'**
+  String sosElapsed(int minutes);
+
+  /// No description provided for @sosRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of {total} left'**
+  String sosRemaining(int count, int total);
+
+  /// No description provided for @sosImSafe.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m safe'**
+  String get sosImSafe;
+
+  /// No description provided for @sosImSafeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends one [SAFE] and stops the repeats.'**
+  String get sosImSafeHint;
+
+  /// No description provided for @sosStopRepeats.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop the repeats'**
+  String get sosStopRepeats;
+
+  /// No description provided for @sosStopHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stops the repeats on this phone. Nothing is sent, so nobody is told.'**
+  String get sosStopHint;
+
+  /// No description provided for @sosDefaultWords.
+  ///
+  /// In en, this message translates to:
+  /// **'I need help'**
+  String get sosDefaultWords;
+
+  /// No description provided for @sosClaimedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} claims to have seen this, on the channel. The alarm keeps going.'**
+  String sosClaimedBy(String name);
+
+  /// No description provided for @sosSeenBy.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has seen this, by direct message.'**
+  String sosSeenBy(String name);
+
+  /// No description provided for @sosAckCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} answered, but this alarm was not addressed to them.'**
+  String sosAckCounted(String name);
+
+  /// No description provided for @sosExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'The alarm has stopped repeating. It is not resolved.'**
+  String get sosExpired;
+
+  /// No description provided for @sosCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'The alarm is stopped.'**
+  String get sosCancelled;
+
+  /// No description provided for @sosAcknowledgedHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Seen'**
+  String get sosAcknowledgedHeading;
+
+  /// No description provided for @sosDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get sosDismiss;
+
+  /// No description provided for @sosRefusedAlreadyActive.
+  ///
+  /// In en, this message translates to:
+  /// **'An alarm is already running.'**
+  String get sosRefusedAlreadyActive;
+
+  /// No description provided for @sosRefusedNoDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose where the alarm goes first.'**
+  String get sosRefusedNoDestination;
+
+  /// No description provided for @sosRefusedNoWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Say what is happening first.'**
+  String get sosRefusedNoWords;
+
+  /// No description provided for @sosRefusedTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'That text is too long to carry the callsign and the position. Shorten it.'**
+  String get sosRefusedTooLong;
+
+  /// No description provided for @sosRefusedHold.
+  ///
+  /// In en, this message translates to:
+  /// **'The hold is not finished.'**
+  String get sosRefusedHold;
+
+  /// No description provided for @checkinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in'**
+  String get checkinTitle;
+
+  /// No description provided for @checkinEntryTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in'**
+  String get checkinEntryTooltip;
+
+  /// No description provided for @checkinIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'One message with a deadline. The app marks it overdue here; the radio keeps no timer.'**
+  String get checkinIntro;
+
+  /// No description provided for @checkinInMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Deadline in {minutes} min'**
+  String checkinInMinutes(int minutes);
+
+  /// No description provided for @checkinSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send check-in'**
+  String get checkinSend;
+
+  /// No description provided for @checkinOneMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'A check-in is one message and does not repeat.'**
+  String get checkinOneMessage;
+
+  /// No description provided for @checkinUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Deadline {time}'**
+  String checkinUntil(String time);
+
+  /// No description provided for @checkinWatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for an answer'**
+  String get checkinWatching;
+
+  /// No description provided for @checkinOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue — the deadline passed and no answer came back.'**
+  String get checkinOverdue;
+
+  /// No description provided for @checkinAnsweredDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'Answered, by direct message.'**
+  String get checkinAnsweredDirect;
+
+  /// No description provided for @checkinAnsweredChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Answered on the channel (claimed, not a key).'**
+  String get checkinAnsweredChannel;
+
+  /// No description provided for @checkinSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in sent. Nothing repeats.'**
+  String get checkinSent;
+
+  /// No description provided for @checkinNeedsRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'A check-in needs a connected radio and the radio\'s name.'**
+  String get checkinNeedsRadio;
 }
 
 class _AppLocalizationsDelegate

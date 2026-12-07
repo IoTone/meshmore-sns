@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:meshcore/meshcore.dart';
+import 'failure.dart';
 
 import 'background_keepalive.dart';
 import 'background_prefs.dart';
@@ -213,6 +214,7 @@ class MeshcoreController extends ChangeNotifier {
       if (_capture.length > _captureCap) _capture.removeAt(0);
     });
     _loadChatHistory();
+    unawaited(_loadDropped());
     unawaited(_meshbook.load().then((_) => notifyListeners()));
     _loadBackgroundPref();
     _loadDefaultChannel();
@@ -413,6 +415,10 @@ class MeshcoreController extends ChangeNotifier {
     if (hist.isEmpty) return;
     _messages.insertAll(0, hist);
     if (_messages.length > _messagesCap) {
+      for (final ChatMessage m
+          in _messages.getRange(0, _messages.length - _messagesCap)) {
+        _noteDropped(m);
+      }
       _messages.removeRange(0, _messages.length - _messagesCap);
     }
     _invalidateMessagesCache();
@@ -495,6 +501,7 @@ class MeshcoreController extends ChangeNotifier {
   MeshcoreConnectionState _state = MeshcoreConnectionState.disconnected;
   MeshcoreInbound? _lastFrame;
   String? _error;
+  Failure? _failure;
   BleMtuTooSmall? _mtuRefusal;
   bool _connecting = false;
   bool _manualDisconnect = false;
@@ -804,6 +811,10 @@ class MeshcoreController extends ChangeNotifier {
     return NodeProximity.unknown;
   }
   String? get error => _error;
+
+  /// The last link failure as a translated cause (APP-N2). Null when the
+  /// last attempt did not fail, or when the failure was not a link one.
+  Failure? get failure => _failure;
   bool get isConnecting => _connecting;
   bool get isReady => _state == MeshcoreConnectionState.ready;
 
@@ -870,6 +881,7 @@ class MeshcoreController extends ChangeNotifier {
       _reconnectGen++;
     }
     _error = null;
+    _failure = null;
     _mtuRefusal = null;
     notifyListeners();
     Object? failure;
@@ -888,6 +900,7 @@ class MeshcoreController extends ChangeNotifier {
       // can explain it, and do not let the reconnect policy spin on it.
       _mtuRefusal = e is BleMtuTooSmall ? e : null;
       _error = e.toString();
+      _failure = Failure.from(e);
       _state = MeshcoreConnectionState.failed;
     }
     _connecting = false;
@@ -1331,6 +1344,40 @@ class MeshcoreController extends ChangeNotifier {
   final List<ChatMessage> _messages = <ChatMessage>[];
   static const int _messagesCap = 250;
 
+  /// Rows the cap has already dropped, per thread (`ch:<idx>` / `dm:<peer>`).
+  ///
+  /// The 250-row cap used to truncate in silence, which made "where did it
+  /// go" unanswerable. The count is persisted beside the history so the
+  /// notice survives the restart that made the rows disappear.
+  final Map<String, int> _dropped = <String, int>{};
+
+  /// How many older rows this thread has lost to the cap.
+  int droppedForChannel(int idx) => _dropped['ch:$idx'] ?? 0;
+
+  /// Same, for a DM thread (keyed by the 12-hex prefix the row stores).
+  int droppedForPeer(String peerPubKeyHex) {
+    final String prefix = peerPubKeyHex.length >= 12
+        ? peerPubKeyHex.substring(0, 12)
+        : peerPubKeyHex;
+    return _dropped['dm:$prefix'] ?? 0;
+  }
+
+  /// Count [m] as a row the cap dropped, and persist the tally.
+  void _noteDropped(ChatMessage m) {
+    final String k = ChatStore.threadKeyOf(m);
+    _dropped[k] = (_dropped[k] ?? 0) + 1;
+    unawaited(ChatStore.saveDropped(Map<String, int>.from(_dropped)));
+  }
+
+  Future<void> _loadDropped() async {
+    final Map<String, int> loaded = await ChatStore.loadDropped();
+    if (loaded.isEmpty) return;
+    _dropped
+      ..clear()
+      ..addAll(loaded);
+    notifyListeners();
+  }
+
   /// Known channels by index → name. Channel 0 ("Public") always
   /// exists; the rest are filled in from `CHANNEL_INFO` replies.
   final Map<int, String> _channels = <int, String>{0: 'Public'};
@@ -1524,7 +1571,7 @@ class MeshcoreController extends ChangeNotifier {
   void _addMessage(ChatMessage m) {
     _messages.add(m);
     if (_messages.length > _messagesCap) {
-      _messages.removeAt(0);
+      _noteDropped(_messages.removeAt(0));
       // The cap-eviction may have removed a row from any channel,
       // not just `m.channelIdx`. Conservative: clear the whole cache
       // when we evict; otherwise just invalidate the affected slot.
@@ -1554,8 +1601,24 @@ class MeshcoreController extends ChangeNotifier {
   //   the device's reason (`deviceErrorReason`).
   // - delivered: a DM's PUSH_CODE_ACK arrived carrying the same
   //   expectedAck tag.
-  // - failed: the BLE send threw, the confirm watchdog fired, or a
-  //   DM's ack-timeout elapsed with no receipt.
+  // - unknown: a send the app cannot vouch for. A timer expired without
+  //   the radio's answer, or the link went away mid-send; nothing on the
+  //   phone can say whether the frame was transmitted. It is deliberately
+  //   not `failed` (APP-C3).
+  // - failed: the BLE send threw (the frame never left the app), the
+  //   radio answered `ERR` with a reason (an explicit rejection), or a
+  //   direct message passed its ack timeout *and* the 30 s grace with no
+  //   ACK.
+  //
+  // APP-C2's four rules bind the timeouts, and each one is a branch below:
+  //  1. a sync-poll timeout never fails a row — [_expireCommands] moves it
+  //     to `unknown`;
+  //  2. a channel send never fails from a timeout — channel data has no
+  //     ACK — the confirm watchdog moves it to `unknown`;
+  //  3. a DM fails only from an explicit `ERR`, or after the grace;
+  //  4. the 30 s grace lets a late ACK still resolve to delivered, so the
+  //     ack timeout moves the row to `unknown` first and only the grace
+  //     timer fails it.
   //
   // Ordering: some firmware pushes the PUSH_CODE_ACK *before* the
   // RESP_CODE_SENT confirmation (the ACK can't be matched yet — we
@@ -1592,10 +1655,14 @@ class MeshcoreController extends ChangeNotifier {
 
   void _dropPending(String id) => _ledger.drop(id);
 
-  /// Fail every command that has waited past the ledger's timeout, so a
+  /// Retire every command that has waited past the ledger's timeout, so a
   /// silent radio cannot hold the head of the queue and misroute the next
   /// reply. A marker (tool, raw, advert) has no message to fail; its
   /// removal is the whole effect.
+  ///
+  /// APP-C2 rule 1: a wait that ran out is not evidence the send failed —
+  /// the frame may still be queued on the radio — so the row becomes
+  /// `unknown`, never `failed`.
   void _expireCommands() {
     for (final String id in _ledger.expire()) {
       if (id == _toolSendMarker ||
@@ -1605,7 +1672,7 @@ class MeshcoreController extends ChangeNotifier {
           id == _channelDataMarker) {
         continue;
       }
-      _failOutgoing(id, 'no answer from the radio');
+      _uncertainOutgoing(id, 'the radio did not answer');
     }
   }
 
@@ -1614,19 +1681,43 @@ class MeshcoreController extends ChangeNotifier {
     if (c != null && !c.isCompleted) c.complete(reply);
   }
 
-  /// Fail a message that is still in flight, with a reason. Monotonic:
-  /// only a `sending` / `sent` row can move to `failed`, so a late
-  /// watchdog or ERR never overwrites `sent`-terminal or `delivered`.
+  /// Fail a message that is still in flight, with a reason. Monotonic: only
+  /// a row in one of [from] moves, so a late watchdog or ERR never overwrites
+  /// a terminal state. The caller narrows [from]: an explicit rejection
+  /// fails a `sending` row, and the end of the ack grace fails an `unknown`
+  /// one.
   void _failOutgoing(String id, String reason,
       {Set<MessageDelivery> from = const <MessageDelivery>{
         MessageDelivery.sending
-      }}) {
+      },
+      FailureCause? cause}) {
     _dropPending(id);
     _deliveryTimers.remove(id)?.cancel();
     final ChatMessage? m = _messageById(id);
     if (m == null || m.delivery == null || !from.contains(m.delivery)) return;
     m
       ..delivery = MessageDelivery.failed
+      ..failReason = reason
+      ..failCause = cause;
+    _deliveryRevision++;
+    _persistChat();
+  }
+
+  /// Mark a send the app cannot vouch for: a timer expired with no answer,
+  /// or the link went away before the radio confirmed. Monotonic like
+  /// [_failOutgoing] — only an in-flight row moves — and it keeps the
+  /// reason so the row can say why it cannot be vouched for.
+  void _uncertainOutgoing(String id, String reason) {
+    _dropPending(id);
+    _deliveryTimers.remove(id)?.cancel();
+    final ChatMessage? m = _messageById(id);
+    if (m == null || m.delivery == null) return;
+    if (m.delivery != MessageDelivery.sending &&
+        m.delivery != MessageDelivery.sent) {
+      return;
+    }
+    m
+      ..delivery = MessageDelivery.unknown
       ..failReason = reason;
     _deliveryRevision++;
     _persistChat();
@@ -1641,6 +1732,10 @@ class MeshcoreController extends ChangeNotifier {
   /// age so a never-matched ACK can't accumulate.
   final Map<int, int> _recentAcks = <int, int>{};
   static const int _recentAckTtlMs = 30000;
+
+  /// APP-C2 rule 4: how long an unanswered DM stays `unknown` before it is
+  /// failed. A late ACK anywhere in this window still resolves to delivered.
+  static const Duration _lateAckGrace = Duration(seconds: 30);
 
   /// How long to wait for the device's send confirmation before
   /// giving up on an outgoing message.
@@ -1673,7 +1768,11 @@ class MeshcoreController extends ChangeNotifier {
     _deliveryTimers[m.id]?.cancel();
     _deliveryTimers[m.id] =
         Timer(_deliveryTimeoutOverride ?? _confirmWatchdog, () {
-      _failOutgoing(m.id, 'no confirmation from the radio');
+      // APP-C2 rule 2: a channel send never fails from a timeout — the
+      // radio's `OK` is its only receipt and channel data has no ACK. A DM
+      // that never got its `RESP_CODE_SENT` is equally unprovable (rule 3
+      // allows failure only from an explicit rejection or past the grace).
+      _uncertainOutgoing(m.id, 'no confirmation from the radio');
       notifyListeners();
     });
   }
@@ -1762,6 +1861,7 @@ class MeshcoreController extends ChangeNotifier {
         return;
       }
       _failOutgoing(p.id, deviceErrorReason(f.code),
+          cause: Failure.causeForDeviceError(f.code),
           from: const <MessageDelivery>{MessageDelivery.sending});
     } else if (f is MsgSentFrame) {
       final CommandEntry? p = _takePending(CommandAnswer.sent);
@@ -1782,9 +1882,18 @@ class MeshcoreController extends ChangeNotifier {
         // Direct message: wait for the recipient ACK, bounded by the
         // device's own estimate (`estTimeoutMs`).
         _deliveryTimers[id] = Timer(_ackTimeoutFor(f.sent.estTimeoutMs), () {
-          _failOutgoing(id, 'no acknowledgement from the recipient',
-              from: const <MessageDelivery>{MessageDelivery.sent});
+          // APP-C2 rule 4: the device's estimate running out is not the
+          // end of the story — a late ACK still resolves to delivered, so
+          // the row first becomes `unknown`, and only the grace timer below
+          // fails it.
+          _uncertainOutgoing(id, 'no acknowledgement yet from the recipient');
           notifyListeners();
+          _deliveryTimers[id] =
+              Timer(_deliveryTimeoutOverride ?? _lateAckGrace, () {
+            _failOutgoing(id, 'no acknowledgement from the recipient',
+                from: const <MessageDelivery>{MessageDelivery.unknown});
+            notifyListeners();
+          });
         });
       }
       _deliveryRevision++;
@@ -1796,8 +1905,11 @@ class MeshcoreController extends ChangeNotifier {
       // choice.
       for (int i = _messages.length - 1; i >= 0; i--) {
         final ChatMessage m = _messages[i];
+        // A row inside the grace window has already moved to `unknown`;
+        // a late ACK there is exactly what rule 4 exists for.
         if (m.outgoing &&
-            m.delivery == MessageDelivery.sent &&
+            (m.delivery == MessageDelivery.sent ||
+                m.delivery == MessageDelivery.unknown) &&
             m.expectedAck == f.ackCrc) {
           m.delivery = MessageDelivery.delivered;
           _deliveryTimers.remove(m.id)?.cancel();
@@ -2122,17 +2234,24 @@ class MeshcoreController extends ChangeNotifier {
     return m;
   }
 
-  /// Re-send a `failed` outgoing message (same text, same channel or
-  /// peer), reusing its row so the history does not fill with copies.
-  /// Re-arms the same delivery tracking as a first send. Returns false
-  /// when the row is not a failed outgoing message or the radio is not
-  /// ready. The failure may have been a false negative, so the text can
-  /// reach the mesh twice; the user chose that by tapping Retry.
+  /// Re-send an outgoing message whose delivery did not settle in its
+  /// favour (same text, same channel or peer), reusing its row so the
+  /// history does not fill with copies. Re-arms the same delivery tracking
+  /// as a first send. Returns false when the row is not a `failed` or
+  /// `unknown` outgoing message or the radio is not ready.
+  ///
+  /// `unknown` retries too, and that is the point of keeping it distinct
+  /// from `failed`: a send the app could not vouch for is exactly the row a
+  /// user wants to try again, and refusing to retry it would leave a
+  /// timed-out message with no action at all. The text may already have
+  /// reached the mesh, so it can arrive twice; the user chose that by
+  /// tapping Retry.
   Future<bool> retryMessage(String id) async {
     final ChatMessage? m = _messageById(id);
     if (m == null ||
         !m.outgoing ||
-        m.delivery != MessageDelivery.failed ||
+        (m.delivery != MessageDelivery.failed &&
+            m.delivery != MessageDelivery.unknown) ||
         !isReady) {
       return false;
     }

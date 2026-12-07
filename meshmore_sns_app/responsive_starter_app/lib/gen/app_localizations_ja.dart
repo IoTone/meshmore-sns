@@ -1384,6 +1384,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatTtsActive => 'このチャンネルを TTS で読み上げ中';
 
   @override
+  String chatRetentionDropped(int count, int cap) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '古いメッセージ$count件が削除済み',
+      one: '古いメッセージ1件が削除済み',
+    );
+    return '$_temp0 — 各会話は最新の$cap件を保持します';
+  }
+
+  @override
   String get chatEmpty => '— このチャンネルにメッセージはありません —';
 
   @override
@@ -1401,6 +1412,24 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatSend => '送信';
+
+  @override
+  String chatBudgetRemaining(int remaining, int max) {
+    return '残り $remaining / $max バイト';
+  }
+
+  @override
+  String chatBudgetEstimate(int remaining, int max) {
+    return '残り約 $remaining / $max バイト — 無線機の名前はまだ不明です';
+  }
+
+  @override
+  String get chatBudgetNear => '上限が近いです:無線機は自分の名前もこのバイト数に含めます';
+
+  @override
+  String chatBudgetTooLong(int over) {
+    return '$over バイト超過 — 無線機は残りを通知せずに切り捨てます';
+  }
 
   @override
   String get chatMessageActions => 'メッセージ操作';
@@ -2990,6 +3019,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get deliveryFailed => '未配信 — 確認応答なし、または送信失敗';
 
   @override
+  String get deliveryUnknown => 'アプリ終了中に送信 — 無線機が送信したかは不明です';
+
+  @override
   String get settingsHubTools => 'ツール';
 
   @override
@@ -4187,4 +4219,321 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get placeTypeOther => 'その他';
+
+  @override
+  String get failureUnsupportedCommand =>
+      'ラジオはこのコマンドに対応していません。ファームウェアがこのアプリの想定より古い可能性があります。ラジオを更新するか、対応しているコマンドを使ってください。';
+
+  @override
+  String get failureNotFound =>
+      'ラジオはその要求の対象（チャンネル・連絡先・メッセージ）を見つけられませんでした。連絡先を更新してから再試行してください。';
+
+  @override
+  String get failureTableFull =>
+      'ラジオのキューまたはテーブルが満杯のため、要求を拒否しました。空くのを待ってから再試行してください。失われたものはありません。';
+
+  @override
+  String get failureBadState =>
+      'ラジオは別の操作の実行中で、これを開始できません。現在の操作が終わってから再試行してください。';
+
+  @override
+  String get failureFileIoError =>
+      'ラジオのストレージが書き込みを拒否しました。詳細はラジオ側のログにあります。一度再試行し、繰り返す場合はラジオのファイルシステムを確認してください。';
+
+  @override
+  String get failureIllegalArgument =>
+      'ラジオは値または長さを不正として拒否しました。変更した項目を確認してください。このファームウェアが受け付けない値が 1 つあります。';
+
+  @override
+  String get failureUnknownDeviceError =>
+      'ラジオはこのアプリが知らない理由で要求を拒否しました。診断ページに生のフレームが表示されます。';
+
+  @override
+  String get failureBlePermissions =>
+      'Bluetooth の権限が拒否されたため、ラジオに接続できません。Android の設定でこのアプリに「付近のデバイス」を許可し、再接続してください。';
+
+  @override
+  String get failureBluetoothOff => 'Bluetooth がオフです。オンにしてから再接続してください。';
+
+  @override
+  String get failureNoRadioFound =>
+      'スキャンに応答したラジオがありません。ラジオの電源・距離・他のスマートフォンへの接続を確認してください。';
+
+  @override
+  String get failurePairingFailed =>
+      'ペアリングが完了しませんでした。ラジオの画面に表示された PIN を入力し（画面のないラジオは 123456）、再試行してください。';
+
+  @override
+  String get failureStalePairing =>
+      'ラジオはこのペアリングを保持していません。Android の Bluetooth 設定で削除し、ラジオの電源を入れ直してから再ペアリングしてください。';
+
+  @override
+  String get failurePairingNotKept =>
+      'ラジオはペアリング後に次の接続で暗号化できず、保存したペアリングを失っています。電源を入れ直してアプリを開き直し、再ペアリングしてください。繰り返す場合はラジオのボンド保存側の問題です。';
+
+  @override
+  String get failureServiceMissing =>
+      'このデバイスは MeshCore サービスを公開していないため、MeshCore ラジオではない可能性があります。';
+
+  @override
+  String get failureCharacteristicMissing =>
+      'ラジオのリンクに、アプリが必要とするキャラクタリスティックがありません。ファームウェアがこのアプリの想定より古い可能性があります。';
+
+  @override
+  String failureMtuTooSmall(String mtu, String need) {
+    return 'このリンクは $mtu バイトでネゴシエートしましたが、ラジオの 1 フレームには $need 必要です。再接続して再交渉してください。リンクをそれ以上に広げられないラジオは全フレームを送れません。';
+  }
+
+  @override
+  String get failureFrameTruncated =>
+      'フレームが途中で切れて届き、デコードできませんでした。リンクがラジオの最長フレームを運べません。件数は診断ページに表示されます。';
+
+  @override
+  String get failureFrameTrailingBytes =>
+      'フレームの終端より後ろに余分なバイトがありました。推測せずに破棄しました。件数は診断ページに表示されます。';
+
+  @override
+  String get failureStorageFull =>
+      'ストレージが満杯のため書き込みを拒否しました。無言で削除はしていません。空き容量を確保してください。履歴はそのまま残ります。';
+
+  @override
+  String get failureRadioSilent =>
+      'ラジオは要求を受け取りましたが、時間内に応答しませんでした。実行済みの可能性があります。再試行の前にラジオを確認してください。';
+
+  @override
+  String get clockUnknown => '時刻不明';
+
+  @override
+  String get clockJustNow => 'たった今';
+
+  @override
+  String clockMinutesAgo(String count) {
+    return '$count 分前';
+  }
+
+  @override
+  String clockHoursAgo(String count) {
+    return '$count 時間前';
+  }
+
+  @override
+  String clockDaysAgo(String count) {
+    return '$count 日前';
+  }
+
+  @override
+  String clockAhead(String count) {
+    return '送信側の時計が $count 分進んでいます';
+  }
+
+  @override
+  String get degradedStorageFull =>
+      'ストレージが満杯のため、この端末は書き込みを拒否しました。容量を空けるために削除はしていません。空き容量を確保すれば履歴は継続します。';
+
+  @override
+  String get degradedClockUnset =>
+      'ラジオの時計が一度も設定されていないため、ラジオが報告する時刻は「時刻不明」と表示されます。';
+
+  @override
+  String get degradedBatteryCritical =>
+      'ラジオの電池残量が少なく、送信が途中で切れる可能性があります。長い送信の前に充電してください。';
+
+  @override
+  String get degradedRadioAbsent =>
+      'ラジオが接続されていません。受信済みの内容は読めます。送信・テレメトリ・プレイスはラジオが接続するまで待機します。';
+
+  @override
+  String get degradedRadioSilent =>
+      'ラジオはペアリングされていますが応答しません。直前の要求は実行済みの可能性があります。再試行の前にラジオを確認してください。';
+
+  @override
+  String get degradedNoLocation =>
+      '位置情報が無効のため、距離・方位・プレイス報告の基準がありません。それ以外は動作します。';
+
+  @override
+  String get degradedMapOffline =>
+      '地図タイルを取得できません。同梱のベースマップと端末に保存済みの範囲は表示され、他の機能には影響しません。';
+
+  @override
+  String get sosTitle => '緊急';
+
+  @override
+  String get sosEntryTooltip => '緊急警報とチェックイン';
+
+  @override
+  String get sosRepeatsOneHour => '最大1時間、繰り返し送信します。';
+
+  @override
+  String sosGoesToChannel(String name) {
+    return 'チャンネル $name';
+  }
+
+  @override
+  String sosGoesToContacts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '連絡先 $count 件へ直接送信',
+      zero: '直接送信なし',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sosInRange => '電波の届く範囲にいる人以外には通知されません。';
+
+  @override
+  String get sosHoldToArm => '長押しで警報を発します';
+
+  @override
+  String sosHoldRemaining(int seconds) {
+    return 'そのまま長押し · $seconds秒';
+  }
+
+  @override
+  String get sosHoldReleased => '早く離したため、何も送信していません。';
+
+  @override
+  String get sosNoRadio => '無線が接続されていないため、送信できません。';
+
+  @override
+  String get sosNoIdentity => '無線が名前を返していないため、警報にコールサインを載せられません。';
+
+  @override
+  String get sosWords => '何が起きていますか';
+
+  @override
+  String get sosWordsHint => '繰り返しごとに送信されます（最大96バイト）';
+
+  @override
+  String get sosDestination => '送信先';
+
+  @override
+  String get sosEmergencyPublicKey =>
+      '#emergency の鍵は名前から計算できるため、名前を知る人は誰でもこの内容を読めます。';
+
+  @override
+  String get sosEmergencyRepeat =>
+      '無線は約2分後に各パケットを一度だけ再送します。それ以外の繰り返しはアプリと共に止まります。';
+
+  @override
+  String get sosContactsNone => '連絡先への直接送信がないため、チャンネルの応答ではこの警報を止められません。';
+
+  @override
+  String get sosActive => '警報送信中';
+
+  @override
+  String sosNextSend(int seconds) {
+    return '次は $seconds秒後';
+  }
+
+  @override
+  String sosElapsed(int minutes) {
+    return '$minutes分経過';
+  }
+
+  @override
+  String sosRemaining(int count, int total) {
+    return '残り $count/$total';
+  }
+
+  @override
+  String get sosImSafe => '無事です';
+
+  @override
+  String get sosImSafeHint => '[SAFE] を1通送って繰り返しを止めます。';
+
+  @override
+  String get sosStopRepeats => '繰り返しを停止';
+
+  @override
+  String get sosStopHint => 'この端末での繰り返しを止めます。送信しないため、誰にも伝わりません。';
+
+  @override
+  String get sosDefaultWords => '助けが必要です';
+
+  @override
+  String sosClaimedBy(String name) {
+    return '$name が受信したと主張しています（チャンネル）。警報は継続します。';
+  }
+
+  @override
+  String sosSeenBy(String name) {
+    return '$name が受信しました（直接メッセージ）。';
+  }
+
+  @override
+  String sosAckCounted(String name) {
+    return '$name が応答しましたが、この警報の宛先ではありません。';
+  }
+
+  @override
+  String get sosExpired => '警報の繰り返しは終了しました。解決したわけではありません。';
+
+  @override
+  String get sosCancelled => '警報は停止しました。';
+
+  @override
+  String get sosAcknowledgedHeading => '受信済み';
+
+  @override
+  String get sosDismiss => '閉じる';
+
+  @override
+  String get sosRefusedAlreadyActive => 'すでに警報が動作中です。';
+
+  @override
+  String get sosRefusedNoDestination => '先に送信先を選んでください。';
+
+  @override
+  String get sosRefusedNoWords => '先に状況を入力してください。';
+
+  @override
+  String get sosRefusedTooLong => 'コールサインと位置を含めると長すぎます。短くしてください。';
+
+  @override
+  String get sosRefusedHold => '長押しが完了していません。';
+
+  @override
+  String get checkinTitle => 'チェックイン';
+
+  @override
+  String get checkinEntryTooltip => 'チェックイン';
+
+  @override
+  String get checkinIntro => '期限付きの1通のみ。期限切れはこのアプリが判断します。無線側にタイマーはありません。';
+
+  @override
+  String checkinInMinutes(int minutes) {
+    return '期限は $minutes 分後';
+  }
+
+  @override
+  String get checkinSend => 'チェックインを送信';
+
+  @override
+  String get checkinOneMessage => 'チェックインは1通のみで、繰り返しません。';
+
+  @override
+  String checkinUntil(String time) {
+    return '期限 $time';
+  }
+
+  @override
+  String get checkinWatching => '応答待ち';
+
+  @override
+  String get checkinOverdue => '期限切れ — 期限を過ぎ、応答はありませんでした。';
+
+  @override
+  String get checkinAnsweredDirect => '応答あり（直接メッセージ）。';
+
+  @override
+  String get checkinAnsweredChannel => '応答あり（チャンネル・主張のみで鍵の裏付けなし）。';
+
+  @override
+  String get checkinSent => 'チェックインを送信しました。繰り返しはしません。';
+
+  @override
+  String get checkinNeedsRadio => 'チェックインには無線の接続と無線の名前が必要です。';
 }
