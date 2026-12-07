@@ -16,11 +16,13 @@ import '../ui/mm_shape.dart' show kSquareRadius;
 /// one restrained accent). It is the only preset that *uses* the layered
 /// surface stack added in R63; the other six derive it (see [MmTokens]).
 ///
-/// R115 adds an eighth, [MmThemePreset.studioLight]: the same tool
-/// language on paper, because every other preset is dark and a phone in
-/// daylight needs a light one. Ink is near-black, the ground is warm
-/// paper, and the accent is a vermilion that carries selection and
-/// emphasis without relying on saturation alone.
+/// R115 added an eighth, Studio Light, as the tool language on paper. It
+/// is gone: with the LDMUX light looks (Air, Daybreak) it was the third
+/// paper ground, it shared Studio's layout, type and audio pack exactly,
+/// and its palette was the closest in the app to Daybreak's — a preset
+/// switch bought a ground colour and nothing else. The lessons it taught
+/// are a standing contract for every light preset, held in
+/// `test/theme/light_ground_test.dart`.
 enum MmThemePreset {
   nerv,
   agHud,
@@ -29,7 +31,13 @@ enum MmThemePreset {
   drPop,
   recon,
   studio,
-  studioLight,
+  // The owner's own looks, ported from LDMUX (2026-11-09). Four palettes
+  // whose every role was measured before it was drawn, including the
+  // control-boundary role this app had been missing.
+  forest,
+  air,
+  daybreak,
+  umber,
 }
 
 extension MmThemePresetX on MmThemePreset {
@@ -41,7 +49,10 @@ extension MmThemePresetX on MmThemePreset {
         MmThemePreset.drPop => 'DR Pop',
         MmThemePreset.recon => 'Recon Night',
         MmThemePreset.studio => 'Studio Dark — clean · square',
-        MmThemePreset.studioLight => 'Studio Light — paper · square',
+        MmThemePreset.forest => 'Forest — dark pine · one green',
+        MmThemePreset.air => 'Air — white page · blue',
+        MmThemePreset.daybreak => 'Daybreak — white page · vermilion',
+        MmThemePreset.umber => 'Umber — gruvbox browns',
       };
 
   /// Asset-folder slug for the R12 per-theme audio pack. Used by
@@ -59,9 +70,11 @@ extension MmThemePresetX on MmThemePreset {
         // existing one). No studio audio exists and synthesising it is
         // out of scope; see `assets/audio/` and the R63 spec entry.
         MmThemePreset.studio => 'hyperlocal',
-        // R115 — same reason: a light skin changes colour, not the cue
-        // set. The calm pack is the one that fits a paper ground.
-        MmThemePreset.studioLight => 'hyperlocal',
+        // Same reason again: these four change colour, not the cue set.
+        MmThemePreset.forest => 'hyperlocal',
+        MmThemePreset.air => 'hyperlocal',
+        MmThemePreset.daybreak => 'hyperlocal',
+        MmThemePreset.umber => 'hyperlocal',
       };
 }
 
@@ -79,6 +92,7 @@ extension MmThemePresetX on MmThemePreset {
 /// | [raised]        | [surfaceAlt]         | the theme already used `surfaceAlt` for `surfaceContainerHigh` |
 /// | [selected]      | [surfaceAlt]         | and for `surfaceContainerHighest` |
 /// | [hairline]      | [line]               | every divider/border already used `line` |
+/// | [edge]          | [line]               | R14: the control boundary was `line`; a preset that does not state one keeps drawing exactly what it drew |
 /// | [onAccent]      | [base]               | the theme already put `base` on `accent` |
 /// | [fgDisabled]    | [fgMuted] at 50 %    | new; nothing reads it for the six old presets |
 ///
@@ -105,7 +119,11 @@ class MmTokens {
     Color? onAlert,
     Color? link,
     Color? warn,
+    Color? edge,
+    Color? alertInk,
   })  : _warn = warn,
+        _edge = edge,
+        _alertInk = alertInk,
         _link = link,
         _onAlert = onAlert,
         _raised = raised,
@@ -145,6 +163,8 @@ class MmTokens {
   final Color? _raised;
   final Color? _selected;
   final Color? _hairline;
+  final Color? _edge;
+  final Color? _alertInk;
   final Color? _onAccent;
   final Color? _fgDisabled;
   final Color? _onAlert;
@@ -163,6 +183,41 @@ class MmTokens {
 
   /// The 1px region separator (see `MmShape.hairlineWidth`).
   Color get hairline => _hairline ?? line;
+
+  /// The outline of something you press: a button, an input, a card's side.
+  ///
+  /// D11.5 — ported from the owner's LDMUX project, which is the reason this
+  /// role exists at all. A divider and a control's boundary were one value
+  /// (`line`), so on the older dark presets an "outlined" control was outlined
+  /// at 1.26:1 to 2.75:1 against the layer it sits on — under the 3:1 that
+  /// WCAG 1.4.11 asks for a non-text boundary, and invisible in practice. On a
+  /// paper ground the same value happened to pass, which is why the defect read
+  /// as a difference in taste between skins.
+  ///
+  /// Each preset states the smallest blend of its own `line` toward its own
+  /// `fg` that clears 3:1 on both the page and the raised layer, so a skin
+  /// keeps its hue and the change is as small as the floor allows. Derived as
+  /// `line` when a preset states nothing, so an unstated preset draws exactly
+  /// what it drew before.
+  ///
+  /// Measured before/after is in `meshmore-scope-of-record.md` D11.5;
+  /// `test/theme/edge_floor_test.dart` recomputes it.
+  Color get edge => _edge ?? line;
+
+  /// [alert] as **text**, rather than as a fill or a graphic.
+  ///
+  /// One colour was doing two jobs with two different floors. As a fill or an
+  /// icon an alert needs 3:1 against the page (WCAG 1.4.11, a graphical
+  /// object) and every preset's alert already clears it. As *text* it needs
+  /// 4.5:1, and the three darkest alerts did not: seele 3.13:1, nerv 3.34:1,
+  /// recon 2.79:1 against the panel they were written on. Those presets are
+  /// saturated crimsons chosen to shout as a block, which is the right choice
+  /// for a fill and the wrong one for a sentence.
+  ///
+  /// So the fill keeps its colour and the ink is lifted into the same family
+  /// until it can be read. Derived as [alert] when a preset states nothing, so
+  /// the eight presets that were already legible draw exactly what they drew.
+  Color get alertInk => _alertInk ?? alert;
 
   /// Label drawn on a filled [accent].
   Color get onAccent => _onAccent ?? base;
@@ -211,8 +266,13 @@ const Map<MmThemePreset, MmTokens> kMmPresets = <MmThemePreset, MmTokens>{
     selected: Color(0xFF363636),
     hairline: Color(0xFF4A4A4A),
     onAccent: Color(0xFF141414),
-    fgDisabled: Color(0xFF6A6A6A),
+    fgDisabled: Color(0xFF808080),
     onAlert: Color(0xFF141414),
+    // D11.5 — a control's outline, not a rule: `line` was 2.08:1 on the
+    // page, so an outlined control here was outlined in a colour nobody
+    // could see. Smallest blend of this preset's own line toward its own
+    // fg that clears 3:1 on the page and the raised layer: 3.94 / 3.49 / 3.03.
+    edge: Color(0xFF747474),
   ),
   // D — default.
   MmThemePreset.seele: MmTokens(
@@ -225,6 +285,20 @@ const Map<MmThemePreset, MmTokens> kMmPresets = <MmThemePreset, MmTokens>{
     accent: Color(0xFFEDE6D6),
     alert: Color(0xFFC8102E),
     ok: Color(0xFFBCB6A8),
+    // D11.5 — a control's outline, not a rule: `line` was 1.46:1 on the
+    // page, so an outlined control here was outlined in a colour nobody
+    // could see. Smallest blend of this preset's own line toward its own
+    // fg that clears 3:1 on the page and the raised layer: 3.44 / 3.17 / 3.02.
+    edge: Color(0xFF64625B),
+    // The disabled tier is the quietest value that is still legible: as
+    // far from the second voice as the 3:1 floor on every layer allows.
+    fgDisabled: Color(0xFF67645C),
+    // The same red, lifted until it can be read as text (4.5:1 on the
+    // page and the panel). `alert` stays the fill and the graphic.
+    alertInk: Color(0xFFD34E5F),
+    // The label on a filled alert: cream reads better on this crimson than
+    // the ground does (4.73:1 against 3.57:1).
+    onAlert: Color(0xFFEDE6D6),
   ),
   MmThemePreset.nerv: MmTokens(
     base: Color(0xFF0A0E1A),
@@ -236,6 +310,20 @@ const Map<MmThemePreset, MmTokens> kMmPresets = <MmThemePreset, MmTokens>{
     accent: Color(0xFFFF7A00),
     alert: Color(0xFFE6005C),
     ok: Color(0xFF9CFF00),
+    // D11.5 — a control's outline, not a rule: `line` was 1.46:1 on the
+    // page, so an outlined control here was outlined in a colour nobody
+    // could see. Smallest blend of this preset's own line toward its own
+    // fg that clears 3:1 on the page and the raised layer: 3.75 / 3.46 / 3.03.
+    edge: Color(0xFF646E82),
+    // The disabled tier is the quietest value that is still legible: as
+    // far from the second voice as the 3:1 floor on every layer allows.
+    fgDisabled: Color(0xFF666F81),
+    // The same red, lifted until it can be read as text (4.5:1 on the
+    // page and the panel). `alert` stays the fill and the graphic.
+    alertInk: Color(0xFFE64085),
+    // The label on a filled alert: the ground is the better of the two
+    // candidates on this fill, where the derived fg is not.
+    onAlert: Color(0xFF0A0E1A),
   ),
   MmThemePreset.agHud: MmTokens(
     base: Color(0xFF05060B),
@@ -247,6 +335,17 @@ const Map<MmThemePreset, MmTokens> kMmPresets = <MmThemePreset, MmTokens>{
     accent: Color(0xFF22D3EE),
     alert: Color(0xFFFF2D78),
     ok: Color(0xFF22D3EE),
+    // D11.5 — a control's outline, not a rule: `line` was 1.38:1 on the
+    // page, so an outlined control here was outlined in a colour nobody
+    // could see. Smallest blend of this preset's own line toward its own
+    // fg that clears 3:1 on the page and the raised layer: 3.56 / 3.26 / 3.02.
+    edge: Color(0xFF5B6878),
+    // The disabled tier is the quietest value that is still legible: as
+    // far from the second voice as the 3:1 floor on every layer allows.
+    fgDisabled: Color(0xFF5E6A78),
+    // The label on a filled alert: the ground is the better of the two
+    // candidates on this fill, where the derived fg is not.
+    onAlert: Color(0xFF05060B),
   ),
   MmThemePreset.hyperlocal: MmTokens(
     base: Color(0xFF0B0F17),
@@ -258,6 +357,17 @@ const Map<MmThemePreset, MmTokens> kMmPresets = <MmThemePreset, MmTokens>{
     accent: Color(0xFF35E0F0),
     alert: Color(0xFFFF3B6B),
     ok: Color(0xFF7CFF6B),
+    // D11.5 — a control's outline, not a rule: `line` was 1.44:1 on the
+    // page, so an outlined control here was outlined in a colour nobody
+    // could see. Smallest blend of this preset's own line toward its own
+    // fg that clears 3:1 on the page and the raised layer: 3.77 / 3.38 / 3.01.
+    edge: Color(0xFF656F7D),
+    // The disabled tier is the quietest value that is still legible: as
+    // far from the second voice as the 3:1 floor on every layer allows.
+    fgDisabled: Color(0xFF67707F),
+    // The label on a filled alert: the ground is the better of the two
+    // candidates on this fill, where the derived fg is not.
+    onAlert: Color(0xFF0B0F17),
   ),
   MmThemePreset.drPop: MmTokens(
     base: Color(0xFF101014),
@@ -269,6 +379,17 @@ const Map<MmThemePreset, MmTokens> kMmPresets = <MmThemePreset, MmTokens>{
     accent: Color(0xFFFF2E88),
     alert: Color(0xFFFF2E88),
     ok: Color(0xFFD7FF00),
+    // D11.5 — a control's outline, not a rule: `line` was 1.52:1 on the
+    // page, so an outlined control here was outlined in a colour nobody
+    // could see. Smallest blend of this preset's own line toward its own
+    // fg that clears 3:1 on the page and the raised layer: 3.74 / 3.34 / 3.03.
+    edge: Color(0xFF6E6E73),
+    // The disabled tier is the quietest value that is still legible: as
+    // far from the second voice as the 3:1 floor on every layer allows.
+    fgDisabled: Color(0xFF6E6E79),
+    // The label on a filled alert: the ground is the better of the two
+    // candidates on this fill, where the derived fg is not.
+    onAlert: Color(0xFF101014),
   ),
   MmThemePreset.recon: MmTokens(
     base: Color(0xFF000000),
@@ -278,47 +399,171 @@ const Map<MmThemePreset, MmTokens> kMmPresets = <MmThemePreset, MmTokens>{
     fg: Color(0xFFFFB000),
     fgMuted: Color(0xFFC79433),
     accent: Color(0xFFFFB000),
-    alert: Color(0xFFB3231F),
+    alert: Color(0xFFB8302C),
     ok: Color(0xFFFFB000),
+    // D11.5 — a control's outline, not a rule: `line` was 2.75:1 on the
+    // page, so an outlined control here was outlined in a colour nobody
+    // could see. Smallest blend of this preset's own line toward its own
+    // fg that clears 3:1 on the page and the raised layer: 3.43 / 3.24 / 3.01.
+    edge: Color(0xFF815B00),
+    // The disabled tier is the quietest value that is still legible: as
+    // far from the second voice as the 3:1 floor on every layer allows.
+    fgDisabled: Color(0xFF7F5F21),
+    // The same red, lifted until it can be read as text (4.5:1 on the
+    // page and the panel). `alert` stays the fill and the graphic.
+    alertInk: Color(0xFFCD5314),
+    // The label on a filled alert: the ground is the better of the two
+    // candidates on this fill, where the derived fg is not.
+    onAlert: Color(0xFF000000),
   ),
-  // R115 — Studio Light: the tool language on paper. The stack runs from the
-  // brightest step (the page) down to the selected state, because on a light
-  // ground a container is *cut into* the page rather than raised out of it;
-  // that also keeps the four steps monotonic, which is what makes a panel
-  // read as a panel instead of a smudge.
+  // --- The four LDMUX looks (2026-11-09) -------------------------------
   //
-  // The ground is a warm paper rather than pure white: a white page at full
-  // brightness is the one surface a phone cannot dim, and every glyph on it
-  // sits in glare. The accent is a vermilion red that carries selection and
-  // emphasis and still reads as text on every layer (4.97:1 on the darkest).
+  // Ported from the owner's LDMUX project, where every neutral is a Radix
+  // Colors 3.0 value and every role has a stated contrast floor. The mapping
+  // into this app's roles is the same for all four, and it is the part worth
+  // reading before changing a number:
   //
-  // `link` is supplied because the shared live-link green (#3DDC84) is 1.7:1
-  // on paper: a link state is still green in this skin, just a green a light
-  // ground can carry. `alert` is a deeper red than the accent so the two are
-  // never mistaken for each other, and both carry an icon and a word.
-  MmThemePreset.studioLight: MmTokens(
-    base: Color(0xFFFBFAF6),
-    surface: Color(0xFFF2EFE8),
-    surfaceAlt: Color(0xFFE8E2D3),
-    line: Color(0xFF8A8474),
-    fg: Color(0xFF16181C),
-    fgMuted: Color(0xFF4E525A),
-    accent: Color(0xFFA81B0B),
-    alert: Color(0xFF8C1018),
-    ok: Color(0xFF175B33),
-    raised: Color(0xFFE8E2D3),
-    selected: Color(0xFFDAD3BF),
-    hairline: Color(0xFFA9A290),
+  //   LDMUX edge -> line      a control and panel boundary, held to 3:1
+  //   LDMUX line -> hairline  a divider, meant to be barely there
+  //   LDMUX dim  -> fgMuted   the second voice, held to 4.5:1
+  //   LDMUX muted             NOT mapped: this app has no third *legible*
+  //                           text tier, and its `fgDisabled` is a disabled
+  //                           style rather than a note. Recorded in
+  //                           `test/theme/ldmux_presets_test.dart` so the
+  //                           value is not lost.
+  //   LDMUX chosen            NOT mapped as a fill: it is a 3:1 *outline*
+  //                           for a chosen control, and this app draws that
+  //                           state with `accent` plus a rule.
+  //
+  // Values moved off the LDMUX literal, each one step in the same family,
+  // because this app draws roles on layers LDMUX does not have:
+  //
+  //  * Daybreak's `accent` and `alert`, and Umber's `alert`: 4.26 / 4.46 /
+  //    4.03 on `surfaceAlt`, under the label floor. 4.5 is measured on
+  //    `base` and `surface` in LDMUX; this app also writes labels on a panel.
+  //  * Both light themes' `edge`: 2.86 and 3.02 on `surfaceAlt`, under the
+  //    control-boundary floor, one step darker in the same grey.
+  //  * Air's `surfaceAlt` and `alert`, and Daybreak's `surface`,
+  //    `surfaceAlt` and `hairline`: the light-ground contract in
+  //    `test/theme/light_ground_test.dart` wants every layer step at 1.08:1
+  //    and a hairline visible on the page (1.6:1), and the ported values
+  //    landed at 1.065 / 1.077 and 1.57 / 1.41. The alert then had to follow
+  //    one step darker to keep 4.5:1 on the darker panel.
+  //
+  // `test/theme/ldmux_presets_test.dart` pins the literals that did not move.
+  MmThemePreset.forest: MmTokens(
+    base: Color(0xFF121514),
+    surface: Color(0xFF1A211D),
+    surfaceAlt: Color(0xFF232C27),
+    // edge, not line: a row or control boundary has to be visible at 3:1.
+    // LDMUX's divider value: a rule is meant to be barely there.
+    line: Color(0xFF2F3A33),
+    // LDMUX's edge value, under this app's name for it: the outline of a
+    // control, held to 3:1 on every layer it is drawn on.
+    hairline: Color(0xFF2F3A33),
+    edge: Color(0xFF7C8884),
+    fg: Color(0xFFEDF2EE),
+    fgMuted: Color(0xFFAEBBB2),
+    accent: Color(0xFF7FC98A),
+    alert: Color(0xFFE58A84),
+    // Not a green the palette names: LDMUX has no success role, and its
+    // accent is already green, so `ok` is a paler leaf tint that reads as
+    // "fine" without becoming a second accent.
+    ok: Color(0xFFA6D189),
+    raised: Color(0xFF232C27),
+    selected: Color(0xFF2F3A33),
+    onAccent: Color(0xFF0E1512),
+    // The LDMUX muted grey, blended halfway to the page exactly as the
+    // derived tier would be, then nudged so it clears 3:1 on every layer with
+    // headroom (the answer above is 3.83 / 3.68 / 3.22).
+    fgDisabled: Color(0xFF7B847E),
+    onAlert: Color(0xFF121514),
+    warn: Color(0xFFE6C177),
+  ),
+  MmThemePreset.air: MmTokens(
+    base: Color(0xFFFFFFFF),
+    surface: Color(0xFFF4F6F9),
+    // One step darker than slate-3: `surface` → `surfaceAlt` was 1.065:1, and
+    // a panel step under 1.08 does not read as a panel.
+    surfaceAlt: Color(0xFFE8ECF1),
+    // LDMUX's edge #8B8D98 is 2.86:1 on this theme's raised fill, under the
+    // control-boundary floor; one step darker in the same blue-grey.
+    // LDMUX's divider value: a rule is meant to be barely there.
+    line: Color(0xFFC4C6D0),
+    // slate-7 is 1.57:1 on white, which is not a rule you can see on a phone
+    // in daylight; one step darker in the same blue-grey, 1.70:1.
+    // LDMUX's edge value, under this app's name for it: the outline of a
+    // control, held to 3:1 on every layer it is drawn on.
+    hairline: Color(0xFFC4C6D0),
+    edge: Color(0xFF7E808A),
+    fg: Color(0xFF1C2024),
+    fgMuted: Color(0xFF4D525A),
+    accent: Color(0xFF0A68BA),
+    // red-11 (#CE2C31) is 4.43:1 on the darkened panel above, under the label
+    // floor; one step darker in the same red.
+    alert: Color(0xFFC92A2F),
+    ok: Color(0xFF17703A),
+    raised: Color(0xFFE8ECF1),
+    selected: Color(0xFFCDCED6),
     onAccent: Color(0xFFFFFFFF),
-    // 3.2:1 on the deepest layer it is drawn on (`selected`), 4.6:1 on the
-    // page. The old #8E9196 was 2.1:1 there, so a disabled control on paper
-    // read as a smudge rather than as a control that is off.
-    fgDisabled: Color(0xFF6E7278),
+    fgDisabled: Color(0xFF6D7178),
     onAlert: Color(0xFFFFFFFF),
-    link: Color(0xFF16603A),
-    // The dark skins' amber is 1.9:1 on paper: a gauge ring in it disappears.
-    // This is the same caution at 4.6:1, hue unchanged to the eye.
+    link: Color(0xFF17703A),
     warn: Color(0xFF8A5A00),
+  ),
+  MmThemePreset.daybreak: MmTokens(
+    base: Color(0xFFFFFFFF),
+    // Olive-2 is 1.077:1 off the page, just under the step floor this app's
+    // light grounds are held to; one step darker.
+    surface: Color(0xFFF3F5F1),
+    surfaceAlt: Color(0xFFE8EBE7),
+    // LDMUX's divider value: a rule is meant to be barely there.
+    line: Color(0xFFC2C6C1),
+    // olive-7 is 1.41:1 on white: invisible as a rule on paper. One step
+    // darker in the same warm grey, 1.73:1.
+    // LDMUX's edge value, under this app's name for it: the outline of a
+    // control, held to 3:1 on every layer it is drawn on.
+    hairline: Color(0xFFC2C6C1),
+    edge: Color(0xFF7A7F79),
+    fg: Color(0xFF1D211C),
+    fgMuted: Color(0xFF4D524B),
+    // LDMUX tomato-11 (#D13415) is 4.26:1 on this theme's raised fill, under
+    // the label floor; one step darker in the same vermilion.
+    accent: Color(0xFFBE2C11),
+    // Same correction for danger: red-11 is 4.46:1 on the raised fill.
+    alert: Color(0xFFC4272C),
+    ok: Color(0xFF17703A),
+    raised: Color(0xFFE8EBE7),
+    selected: Color(0xFFD7DAD7),
+    onAccent: Color(0xFFFFFFFF),
+    fgDisabled: Color(0xFF767A74),
+    onAlert: Color(0xFFFFFFFF),
+    link: Color(0xFF17703A),
+    warn: Color(0xFF8A5A00),
+  ),
+  MmThemePreset.umber: MmTokens(
+    base: Color(0xFF211D1B),
+    surface: Color(0xFF2B2521),
+    surfaceAlt: Color(0xFF38312B),
+    // LDMUX's divider value: a rule is meant to be barely there.
+    line: Color(0xFF4A403A),
+    // LDMUX's edge value, under this app's name for it: the outline of a
+    // control, held to 3:1 on every layer it is drawn on.
+    hairline: Color(0xFF4A403A),
+    edge: Color(0xFF8C7F73),
+    fg: Color(0xFFE7D7AD),
+    fgMuted: Color(0xFFC5B18D),
+    accent: Color(0xFFE78A4E),
+    // gruvbox red #EA6962 is 4.08:1 on the raised fill; lightened one step.
+    alert: Color(0xFFF07A74),
+    // gruvbox-material's aqua, which is this family's own "good" colour.
+    ok: Color(0xFF89B482),
+    raised: Color(0xFF38312B),
+    selected: Color(0xFF4A403A),
+    onAccent: Color(0xFF282828),
+    fgDisabled: Color(0xFF9C8C70),
+    onAlert: Color(0xFF211D1B),
+    warn: Color(0xFFD8A657),
   ),
 };
 
@@ -374,8 +619,9 @@ ThemeData buildMmTheme(MmTokens t, {String? fontFamily, MmShape? shape}) {
   // the page, inside a hairline in the skin's own corner, at the app's 48 dp
   // minimum. Dialog and sheet action rows keep TextButtons and now inherit the
   // same boundary, which is the pairing convention rather than a change to it.
-  final double controlCorner =
-      square ? kSquareRadius : ((shape?.cornerSize ?? 8).clamp(2, 8)).toDouble();
+  final double controlCorner = square
+      ? kSquareRadius
+      : ((shape?.cornerSize ?? 8).clamp(2, 8)).toDouble();
   final BorderRadius controlRadius = BorderRadius.circular(controlCorner);
   final ButtonStyle affordanceTextButton = ButtonStyle(
     minimumSize: WidgetStateProperty.all<Size>(const Size(0, 48)),
@@ -397,14 +643,12 @@ ThemeData buildMmTheme(MmTokens t, {String? fontFamily, MmShape? shape}) {
           : t.surfaceAlt,
     ),
     foregroundColor: WidgetStateProperty.resolveWith<Color>(
-      (Set<WidgetState> states) => states.contains(WidgetState.disabled)
-          ? t.fgMuted
-          : t.fg,
+      (Set<WidgetState> states) =>
+          states.contains(WidgetState.disabled) ? t.fgMuted : t.fg,
     ),
   );
   OutlineInputBorder squareField(Color c, [double w = 1]) => OutlineInputBorder(
-      borderRadius: squareRadius,
-      borderSide: BorderSide(color: c, width: w));
+      borderRadius: squareRadius, borderSide: BorderSide(color: c, width: w));
   final Brightness brightness = t.isLight ? Brightness.light : Brightness.dark;
   final ColorScheme scheme = ColorScheme(
     brightness: brightness,
@@ -428,11 +672,19 @@ ThemeData buildMmTheme(MmTokens t, {String? fontFamily, MmShape? shape}) {
     onSecondaryContainer: t.fg,
     tertiary: t.ok,
     onTertiary: t.base,
-    error: t.alert,
-    onError: t.onAlert,
-    errorContainer: t.alert,
-    onErrorContainer: t.onAlert,
-    outline: t.line,
+    // Material's `error` is what an error *reads* as, and this app draws it as
+    // text in 37 places, so it is the ink rather than the saturated fill the
+    // skin uses for a block. `onError` is what is written on that ink.
+    error: t.alertInk,
+    onError: t.base,
+    // The container pair is the filled variant; it is used by one control (the
+    // destructive confirm) and that control now takes the ink itself.
+    errorContainer: t.alertInk,
+    onErrorContainer: t.base,
+    // Material's `outline` is the boundary of a control; `outlineVariant` is
+    // the quieter divider beside it. They were the same value, which is the
+    // same defect D11.5 fixes in the tokens.
+    outline: t.edge,
     outlineVariant: t.line,
     shadow: const Color(0xFF000000),
     scrim: const Color(0xCC000000),
@@ -478,12 +730,14 @@ ThemeData buildMmTheme(MmTokens t, {String? fontFamily, MmShape? shape}) {
     cardTheme: CardThemeData(
       color: t.surface,
       surfaceTintColor: Colors.transparent,
-      // R66: a square (Studio) card gets a hairline edge, since
-      // surface on base is only ~1.13:1 and has no visible boundary.
-      // Null side / unchanged shape for every other preset.
+      // R66: a square (Studio) card gets a visible edge, since surface on base
+      // is only ~1.13:1 and has no boundary otherwise. D11.5: that edge is
+      // `edge`, the control-boundary role held to 3:1, not the divider it used
+      // to borrow. Null side / unchanged shape for every other preset, which
+      // draws its own elevation.
       shape: square
           ? RoundedRectangleBorder(
-              side: BorderSide(color: t.hairline, width: shape!.hairlineWidth),
+              side: BorderSide(color: t.edge, width: shape!.hairlineWidth),
               borderRadius: squareRadius)
           : null,
     ),
@@ -501,8 +755,11 @@ ThemeData buildMmTheme(MmTokens t, {String? fontFamily, MmShape? shape}) {
     popupMenuTheme: square ? PopupMenuThemeData(shape: squareBorder) : null,
     inputDecorationTheme: square
         ? InputDecorationTheme(
-            border: squareField(t.line),
-            enabledBorder: squareField(t.line),
+            // An input is a control: its resting border is `edge`, at 3:1.
+            // `disabledBorder` stays the quiet divider, because a control you
+            // cannot press has no boundary worth finding.
+            border: squareField(t.edge),
+            enabledBorder: squareField(t.edge),
             disabledBorder: squareField(t.line),
             focusedBorder: squareField(t.accent, 2),
             errorBorder: squareField(t.alert),

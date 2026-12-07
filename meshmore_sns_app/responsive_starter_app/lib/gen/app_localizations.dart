@@ -4076,6 +4076,12 @@ abstract class AppLocalizations {
   /// **'Notifications'**
   String get notifSectionTitle;
 
+  /// No description provided for @notifMutedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Silenced in Settings. These switches apply when it is turned back on.'**
+  String get notifMutedNotice;
+
   /// Per-channel: post an OS notification.
   ///
   /// In en, this message translates to:
@@ -4837,6 +4843,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'From the radio'**
   String get radioHealthSource;
+
+  /// No description provided for @radioHealthAckTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'last acknowledgement: {ms} ms round trip (the radio\'s own measure)'**
+  String radioHealthAckTrip(int ms);
 
   /// No description provided for @deviceLoadFromDevice.
   ///
@@ -9159,6 +9171,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reading and sound'**
   String get settingsAppGroupSound;
+
+  /// No description provided for @settingsPublicChannelNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Public channel notifications'**
+  String get settingsPublicChannelNotifications;
+
+  /// No description provided for @settingsPublicChannelNotificationsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages on the Public channel alert this phone.'**
+  String get settingsPublicChannelNotificationsOn;
+
+  /// No description provided for @settingsPublicChannelNotificationsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent on this phone. An SOS on the channel still alerts.'**
+  String get settingsPublicChannelNotificationsOff;
 
   /// No description provided for @settingsAppGroupData.
   ///
