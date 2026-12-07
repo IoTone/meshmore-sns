@@ -1326,9 +1326,13 @@ the sibling specs: R93 in `meshmore-sns-maps-spec.md`, R60 in
   in pan mode, through `shellDragClaim`
   (`lib/shell/horizontal_drag_claim.dart`), which counts named holders and
   publishes outside the build pass. Pan mode is **off on every visit** and the
-  toggle exists only on the six views that pan or zoom (globe, equal grid,
-  street map, fabric, tree, SNS cells); in swipe mode the view is held still
-  behind an `IgnorePointer` with a hint. The Map keeps its R67 edge bands as
+  toggle exists only on the five views that pan or zoom (globe, street map,
+  fabric, tree, SNS cells). The equal grid looks like a map but is not one:
+  its tiles are pinned to us and its zoom is the cell stepper, so a toggle
+  there would lock the swipe and hand the drag to nothing. In swipe mode a
+  pannable view drops its own drag and keeps its taps (`interactive: _panMode`
+  on globe, street map, fabric, tree and SNS cells), so a node you can see is a
+  node you can open; the hint says which mode is on. The Map keeps its R67 edge bands as
   its gesture exit, and they change exactly one view because the page is
   locked while it shows. New EN/JA strings: `gridSwipeModeTooltip`,
   `gridPanModeTooltip`, `gridSwipeHint`, `gridPanHint`.
@@ -1793,7 +1797,7 @@ the sibling specs: R93 in `meshmore-sns-maps-spec.md`, R60 in
   `MmShape.darkBasemap` (Studio only) draws raster tiles through an
   invert-luminance + desaturate colour matrix (`mmDarkTileFilter`), which
   keeps label/road contrast, unlike a scrim; coloured features lose hue.
-  Tests: `test/ui/mm_edge_swipe_test.dart`, `test/maps/dark_basemap_test.dart`,
+  Tests: `test/ui/mm_edge_swipe_test.dart`, `test/maps/dim_basemap_test.dart`,
   `test/screens/map_no_fix_test.dart`.
 
 - R74: **Words sans, data mono, swept.** The device pass showed prose in
@@ -1832,7 +1836,7 @@ the sibling specs: R93 in `meshmore-sns-maps-spec.md`, R60 in
   8.0:1, sea-on-land 1.6:1, casing-on-land 1.9:1). Still Studio-only.
   The white road *fill* is only 1.2:1 against land; roads read by their
   casing. Needs a device look at real tiles. Test:
-  `test/maps/dark_basemap_test.dart`.
+  `test/maps/dim_basemap_test.dart`.
 
 - R72: **Chat reads as words over data under Studio.** The device pass
   showed every chat part (sender, timestamp, body) in mono, one size and
@@ -2007,7 +2011,7 @@ test cases).
   (`https://github.com/meshcore-dev/MeshCore`). We **pin a specific
   firmware commit** and transcribe all opcodes, frame layouts, struct
   field orders, and crypto parameters from that commit. The pinned commit
-  is recorded in the protocol package (`lib/src/codec/constants.dart`
+  is recorded in the protocol package (`packages/meshcore/lib/src/codec/constants.dart`
   header + README) and **asserted by a test**; it is bumped deliberately,
   never silently.
 - **Current pin:** tag `companion-v1.15.0`, commit

@@ -3530,6 +3530,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get archiveFailNotFound => 'リンクが見つかりません。';
 
   @override
+  String get archiveFailStorage => '端末の空き容量に書き込めませんでした。空きを作ってから再度お試しください。';
+
+  @override
   String get archiveRefusalDuplicate => '追加済みです。';
 
   @override
@@ -4835,6 +4838,27 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String fieldExportDone(String path) {
     return '現地記録を書き出しました。パスはクリップボードにあります: $path';
+  }
+
+  @override
+  String get gpxExportExplainer =>
+      '軌跡を GPX として書き出します。地図アプリならどれでも読めます。メッセージと違い、暗号化されない平文です。';
+
+  @override
+  String get gpxExportAction => '軌跡を GPX で共有';
+
+  @override
+  String get gpxExportTrackName => 'MeshMore の軌跡';
+
+  @override
+  String get gpxExportEmpty => 'まだ軌跡がありません。位置はアプリの動作中に記録されるため、書き出せるものがありません。';
+
+  @override
+  String get gpxExportShared => '軌跡を共有できます。';
+
+  @override
+  String gpxExportDone(String path) {
+    return '軌跡を書き出しました。パスはクリップボードにあります: $path';
   }
 
   @override

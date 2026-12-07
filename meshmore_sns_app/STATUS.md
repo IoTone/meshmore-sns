@@ -4,11 +4,13 @@ _Snapshot as of 2026-11-05. App `1.0.197+13`, branch `feat/app-completion`.
 Change records below are newest first from R113; older entries are kept in
 the order they were written._
 
-**What is proven and what is not.** 1645 tests pass in 2 m 29 s and `flutter analyze` reports no errors beyond
-two pre-existing `unawaited_return_in_try_block` warnings in `lib/maps/maps_controller.dart` (both measured
-2026-11-05 on this tree). A debug APK builds and installs, and the process survives with the radio link loop
-running. **Nothing below is device-verified**: the phone is behind a PIN lock, so every screen-level, on-air and
-Doze path is owed a run. Rows that say device-unverified are the honest reading, not a qualifier.
+**What is proven and what is not.** Measured on this tree, 2026-11-05, at `1d30b0d` on this tree: `flutter test`
+1690 passed in 2 m 0 s; `flutter analyze` reports only the two pre-existing `unawaited_return_in_try_block` warnings in
+`lib/maps/maps_controller.dart` (8 s); the protocol package `dart test` 368 passed with 1 skipped; the pure-Java port
+`./gradlew test` 143 passed with 1 skipped (7 s); `flutter build apk --debug` succeeds with the native AVIF library in
+the APK (1 m 23 s cold, far shorter on a warm tree). **Nothing below is device-verified.** The phone is behind a PIN keyguard, so every screen-level, on-air and Doze
+path is owed a run, and the rows that say device-unverified are the honest reading rather than a qualifier. What is
+not built at all is listed as residue in `meshmore-feature-register.md` §10.
 
 An offline-first Flutter companion app for MeshCore LoRa mesh radios
 over BLE. Mesh-first, no backend, no account, no server.
@@ -19,7 +21,7 @@ over BLE. Mesh-first, no backend, no account, no server.
   facade over the BLE link + MeshCore companion protocol. Owns nodes,
   chat/DM, channels, telemetry, battery, location, delivery tracking.
   Transport is injectable, so the whole controller is `flutter test`-
-  covered with a fake (1645 app-wide tests, measured 2026-11-05).
+  covered with a fake (1680 app-wide tests, measured 2026-11-05).
 - **`packages/meshcore`** — pure-Dart protocol codec (frames/opcodes,
   CayenneLPP, channel/identity crypto, the binary/raw carriers). No Flutter deps.
 - **`lib/meshcore/mesh_sender.dart`** — the app's own raw send path: one opaque
@@ -64,6 +66,68 @@ over BLE. Mesh-first, no backend, no account, no server.
   and the app bar ends in a 2 px `fg`@22% rule.
 - Device configuration (5 groups) and Profile & personalization (4
   groups) fold with `MmCollapsibleSection`, open by default.
+
+**What this branch added (R109–R113 and the completion waves)**
+
+- **Notifications.** Three OS channels (channel message, direct message, SOS) at
+  high importance with no full-screen intent, a per-channel bundle with
+  audio/haptic/OS/TTS and a mentions-only mode, one post per message id, the
+  open thread suppressed by a focus record the shell publishes, tap-through to
+  the thread including after a cold start, and an SOS body that carries no
+  coordinates. `lib/notifications/`, `test/notifications/**`,
+  `test/shell/home_shell_test.dart`.
+- **Composer.** The byte counter delegates to the encoder, so the number and
+  the refusal agree (160 UTF-8 bytes including the `sender: ` prefix), and
+  per-channel and per-thread drafts are sealed, debounced, restored after a
+  failed send and keyed by radio. `lib/chat/composer_budget.dart`,
+  `lib/chat/draft_store.dart`.
+- **History.** Search over stored history with blocked hits counted and
+  ranked word matches, per-channel unread badges, a thread that says how many
+  rows the 250-row cap dropped, and a per-thread `MMEX` export that leaves
+  through the share channel. `lib/screens/chat_search_screen.dart`,
+  `lib/chat/unread_counts.dart`, `lib/meshcore/history_export.dart`,
+  `lib/util/share.dart`.
+- **Block list.** Full 32-byte keys, app-side only, read by the timeline, the
+  roster, places, search, unread counts, speech and notifications, with a list
+  screen at `/settings/blocks` and copy that says the radio still carries the
+  packet. `lib/meshcore/block_store.dart`, `block_filter.dart`.
+- **At rest.** History, drafts, places, the block list and the retention tally
+  live in one sealed file whose AES-256-GCM key the Android Keystore generates
+  and does not export. The plaintext was migrated once with a serialised
+  read-back. Auto Backup and device transfer exclude everything, and exports
+  are passphrase files that fail closed. `lib/meshcore/secure/`, `SecureStore.kt`.
+- **Places.** The text convention with a trailing TTL, a nine-token type set, a
+  deterministic id over six-decimal coordinates, a layer with clustering and a
+  countdown, long-press create with the 6-per-hour budget, confirm and refute
+  as claimed, the directions ladder, echoes in the thread, a ledger export and
+  a photo path whose photo never extends the TTL. `lib/places/`,
+  `test/places/**`.
+- **Media.** One AV1-class format behind a codec seam with a 320x240 floor, a
+  12-byte chunk header with its own CRC and a resend salt, reassembly with a
+  missing-chunk request, erasure FEC at 10 % for images and 15 % for voice,
+  350 ms pacing with table-full as backpressure, a Public-channel gate on the
+  only send path, a cost line before the send, and an inbound consumer that
+  decodes what arrives. `lib/media/`, `test/media/**`.
+- **Field operations.** Our own position trail with age and count bounds, GPX
+  and an operational bundle, both of which leave through the share channel,
+  geofences with a ±5 % margin shown on the map, an inter-node relationship
+  line, and SOS plus check-in as engines with surfaces and exact timings.
+  `lib/field/`, `lib/geofence/`, `lib/telemetry/coverage_*`, `lib/sos/`.
+- **Pairing and the radio.** In-app pairing with five named failure paths, the
+  four stranding parameters as one transaction with a single-use revert, a
+  capability model learned from replies, a health readout that names each
+  frame, and an MTU refusal at 179 with the negotiated number in the copy.
+  `lib/screens/pair_radio_screen.dart`, `lib/meshcore/radio_config_transaction.dart`,
+  `lib/ui/radio_health_block.dart`.
+- **Accessibility and l10n.** A 320 dp by 200 % floor over every primary screen
+  and the three new routes, semantics on the shell strip and the icon-only
+  controls, and a lockstep test that fails when an ARB key or a getter is
+  missing on one side. `test/screens/a11y_floors_test.dart`,
+  `test/l10n/lockstep_test.dart`.
+- **Skin sweep.** The six shell views are built once per preset, so a view that
+  breaks under one skin fails a test rather than a user. Seven cases, measured
+  8 s for the file, which is the only test here that mounts the whole app seven
+  times. `test/theme/skin_sweep_test.dart`.
 
 **Studio skin (R63)**
 - Seventh preset `studio` ("Studio Dark — clean · square"): grey layer
@@ -129,7 +193,7 @@ over BLE. Mesh-first, no backend, no account, no server.
 - R112: **the datagram's profile byte is read out.** `RxVia` on `ChannelDataFrame`; Diagnostics states the channel, which radio carried it, and the application data type. "Unreported" is the normal reading on a single-profile radio. No application consumer for the datagram yet (that is the `0x3E` work).
 - R111: **the link says what it negotiated; a link that cannot carry a frame is refused.** MTU read before subscribe, refused below 179 with a typed failure naming the number and no reconnect spent on it; Diagnostics prints the MTU, the refusal in EN/JA, and counters for truncated and trailing-bytes frames — the `DecodeFailure` path nothing consumed.
 - R110: **the inter-app gateway is gone; the raw send stays.** Decided 2026-11-05 (`meshmore-scope-of-record.md` §12, D10.1): the one application that used the handoff now owns the radio link itself from its own copy of the Android transport, so nothing on this phone needed the server. Removed: `lib/meshcore/gateway/` (the loopback L2 server, the Binder handoff, the pairing-token store), `lib/screens/connected_apps_screen.dart` with its route and Settings row, the `GATEWAY_HANDOFF` signature permission and its exported service in the manifest, the method channel and `GatewayHandoff.kt`, `flutter_secure_storage`, the 20 EN/JA `connectedApps*` strings and their generated accessors, and the two packages `meshcore_gateway` and `meshcore_host`. Kept and moved: `MeshSenderAdapter` became `lib/meshcore/mesh_sender.dart` with `bindPeer`/`isContact`/the status view dropped (the destination is a per-send `Contact`, since the caller is now the app itself) and `airtime_prefs` now reads `AirtimePolicy` from `lib/meshcore/airtime.dart` instead of the deleted package. Not kept: the airtime governor, because it metered a client's records and there is no client; the estimator and policy are the parts a future meter is built from. Tests: `test/meshcore/mesh_sender_test.dart` (12) and `test/meshcore/airtime_test.dart` (4) replace the four deleted gateway test files. `flutter analyze` clean apart from the two known `maps_controller` warnings; full suite 1046 -> 1016 tests, 83 s.
-- R109: **the swipe between views is the shell's again, gated per pan surface.** `origin/dev` (the app owner's own branch) shipped the opposite of R95's second half in `10a8c14` + `c81b051`: a left/right swipe changes screens, maps change by the picker, and a pan/zoom view carries a **Swipe ⇄ Pan** toggle. Ported onto this tree with R95's first half intact (tap jumps, one cue; vertical strip drag steps a view). Paging is locked while the drag belongs to a surface: the Map while it is the current view, and the grid while a pan/zoom view is in pan mode (`lib/shell/horizontal_drag_claim.dart`, named holders, published outside the build pass). Pan mode is off on every visit; the toggle is on the six views that pan (globe, equal grid, street map, fabric, tree, SNS cells); in swipe mode the view is held still with a hint. The Map's R67 edge bands stay and change exactly one view. EN/JA: `gridSwipeModeTooltip`, `gridPanModeTooltip`, `gridSwipeHint`, `gridPanHint`. One measured trap recorded in the tests: a claim held on mount is wrong, because the shell builds the neighbour page before it is shown, which locked the shell while another view was on screen.
+- R109: **the swipe between views is the shell's again, gated per pan surface.** `origin/dev` (the app owner's own branch) shipped the opposite of R95's second half in `10a8c14` + `c81b051`: a left/right swipe changes screens, maps change by the picker, and a pan/zoom view carries a **Swipe ⇄ Pan** toggle. Ported onto this tree with R95's first half intact (tap jumps, one cue; vertical strip drag steps a view). Paging is locked while the drag belongs to a surface: the Map while it is the current view, and the grid while a pan/zoom view is in pan mode (`lib/shell/horizontal_drag_claim.dart`, named holders, published outside the build pass). Pan mode is off on every visit; the toggle is on the five views that pan (globe, street map, fabric, tree, SNS cells); the equal grid is pinned to us and is not one of them; in swipe mode the view is held still with a hint. The Map's R67 edge bands stay and change exactly one view. EN/JA: `gridSwipeModeTooltip`, `gridPanModeTooltip`, `gridSwipeHint`, `gridPanHint`. One measured trap recorded in the tests: a claim held on mount is wrong, because the shell builds the neighbour page before it is shown, which locked the shell while another view was on screen.
 - R108: **node row right column.** Age and badge were centred against the 48 dp star button; both are start-aligned now, star is compact, and the FAR/IN RANGE badge is removed from the list (it contradicted the age and the distance, which already says it).
 - R107: **prose pass 2.** Node sheet: telemetry-share help 139 -> 68, add-contact done 141 -> 76, remove-contact question 112 -> 87, empty link list 93 -> 66. Identity dialogs deliberately untouched.
 - R106: **three more sheets unified.** Location interval, location movement and device GPS interval now use `showMmPicker` (they were the last sheets with no drag handle).
@@ -215,8 +279,9 @@ over BLE. Mesh-first, no backend, no account, no server.
 - Its own primary tab, right after Nodes (issue #4). Disconnected, it
   shows the radar with no nodes and "Not Connected to Mesh". The chosen
   view is remembered for the session; every launch opens on the radar.
-  Body swipe paging is off in every skin (R95), so a panning view (street
-  map, globe, …) keeps every drag; the view strip is the switcher.
+  A sideways swipe changes view, and a pan/zoom view that is in pan mode
+  keeps every drag until you switch it back (R109); the view strip always
+  switches too.
 - **Map tab (R61)** — the street map viewer as its own page right after
   the grid, in every skin; the middle pans and zooms, and a 24 dp edge
   band on each side (R67) steps one view by an inward fling, because a pan

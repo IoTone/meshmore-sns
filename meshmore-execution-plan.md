@@ -35,7 +35,7 @@ export ANDROID_USER_HOME=/home/ldeen/.config/.android   # build only
 ```
 
 - `flutter --version` → 3.47.4 / Dart 3.13.3 (re-verified this session). `dart` is beside it.
-- `flutter test` baseline: **1044 tests, ~90 s**. One file: ~6 s. Use `flutter test test/<dir>` while iterating.
+- `flutter test` baseline at W0: **1044 tests, ~90 s**, now **1690 tests, 2 m 0 s** (measured 2026-11-05 at `feat/app-completion` after the trail export landed). One file: ~6 s. Use `flutter test test/<dir>` while iterating. Current numbers and commands are in `meshmore_sns_app/TOOLING.md`.
 - Build: `flutter build apk --debug` then `adb -s ZD222W34LJ install -r build/app/outputs/flutter-apk/app-debug.apk`;
   `JAVA_HOME` is mandatory for gradle (Gradle 8.14.3 / AGP 8.11.1 / Kotlin 2.2.20 are the working pins).
 - Package `com.iotone.meshmore_sns_app`; permissions granted non-interactively with `adb shell pm grant …
@@ -134,7 +134,8 @@ two commits. That was overturned by reading who decided what: the merge base `e7
 model. So R95's two halves are separated: taps still jump with one cue and the vertical strip drag still steps a view,
 while body paging returns and every pan surface gates it — the Map while it is the current view, the grid while a
 pan/zoom view is in pan mode (`lib/shell/horizontal_drag_claim.dart`). Pan mode is off on every visit; the toggle is
-only on the six views that pan; in swipe mode the view is held still behind an `IgnorePointer` with a hint. The four
+only on the five views that pan (the equal grid is pinned to us and is not one), and in swipe mode a pannable view drops
+its own drag and keeps its taps (`interactive: _panMode`), with a hint saying which mode is on. The four
 ARB keys are back in EN + JA and `lib/gen/*` is regenerated; the version moves to `1.0.197+13`, above both lines
 (`1.0.193+9` local, `1.0.195+11` dev), so the sequences cannot collide on a device. The merge commit `c393d26` itself
 resolved all 12 conflicted files to the local side, and the port reimplements the owner's model on top of that tree
@@ -176,7 +177,7 @@ Waves run in this order because it is the register's dependency order. Items ins
 3. Remove the LDMUX gateway surface and correct the documents (§2a). `flutter test` + `flutter analyze` green after;
    the app still connects, sends a channel message and a DM on the phone.
 4. `meshmore_sns_app/TOOLING.md` with the verified environment block, test timings, build/install/log commands.
-5. Baseline numbers recorded: **1044 tests, 75 s wall, all passed (measured 2026-11-05)**; `flutter analyze` warnings;
+5. Baseline numbers recorded at W0: **1044 tests, 75 s wall, all passed (measured 2026-11-05)**; `flutter analyze` warnings;
    APK install.
 
 Done when: a child can run `flutter test test/...` (6 s for one file) against a branch that has no gateway code and
@@ -308,22 +309,22 @@ protocols (§9.14 M1-M3, all needing hardware) · which map-pack source is permi
 
 | Wave | State | Owner | Evidence |
 | --- | --- | --- | --- |
-| W0 toolchain | **done** | scout | SDK path verified; 1044 tests / 90 s; gradle pins known |
+| W0 toolchain | **done** | scout | The environment block, the commands and the measured timings live in `meshmore_sns_app/TOOLING.md`, which is the page a child reads before running anything |
 | W0 docs commit | **done** | supervisor | `e86a712` on `feat/ldmux-gateway` |
 | W0 branch rename + dev re-port | **done** | worker | rename `feat/app-completion`; `origin/dev` merged (`c393d26`), then ported per R109 (§2b): shell paging + grid Swipe ⇄ Pan + shared claim, EN/JA strings, `test/shell/home_shell_test.dart` 34 pass / 12 s |
 | W0 gateway removal + doc correction | **done** | worker | `R110`: 8 app files removed or rewritten, 2 packages deleted, Binder service + permission + method channel gone, 6 docs corrected, D10.1 in the scope of record |
 | W1 defects | **done** | worker | D1 `appTargetVer` 3 and the V3 decode (`57bf62e`), D2 `RxVia`, D3 strict consumption + 16/32-byte PSK, D4 MTU read/refuse below 179 with typed copy (R111), D5 reply table, D6 real interop replay from bench captures; D2 `0x1B` now carries the profile byte (R112) |
 | W2 skin tokens | **done** | worker | branch `w2-tokens`: roles + ladders + radius constants, `mm_ratchet_test.dart` (302 type sizes / 46 files, 32 colours / 11), shared widgets and two pattern-setters migrated; then the five largest screens (`w2b-screens`, 318 -> 204 literals) |
-| W3 protocol | **done, one gap named** | worker | `0x3E` encoder + inbound dispatch (`channelDatagramStream`), command correlation, conformance suite (`conformance_test.dart`: four ceilings, `path_len` matrix, airtime, encoder ratchet), capability by probe, `0x91`/`0x42`/`0x4A`-`0x4B` gates. **Gap:** nothing subscribes to the datagram stream yet, so received media is not reassembled (register §1 row) |
-| W4 messenger | **done, three gaps named** | worker | notifications (three OS channels, dedupe, per-channel bundle, mentions-only), sealed store + one migration + backup exclusion + passphrase export, composer budget + drafts, search + unread + retention, block store + report bundle, per-thread history/export/truncation, the four delivery rules as four branches. **Gaps:** no share sheet, forwarding, storage total |
+| W3 protocol | **done, one gap named** | worker | `0x3E` encoder + inbound dispatch (`channelDatagramStream`), command correlation, conformance suite (`conformance_test.dart`: four ceilings, `path_len` matrix, airtime, encoder ratchet), capability by probe, `0x91`/`0x42`/`0x4A`-`0x4B` gates. The datagram stream now has its one consumer, the media inbox (`main.dart:118-124`, `test/media/media_inbox_test.dart`) |
+| W4 messenger | **done, three gaps named** | worker | notifications (three OS channels, dedupe, per-channel bundle, mentions-only), sealed store + one migration + backup exclusion + passphrase export, composer budget + drafts, search + unread + retention, block store + report bundle, per-thread history/export/truncation, the four delivery rules as four branches, and an export that leaves through the app's own share channel (`lib/util/share.dart`, `meshmore/share` in `MainActivity.kt`). **Gaps:** the report bundle still copies rather than shares, forwarding has no action, no storage total (register §10) |
 | W5 radio | **done** | worker | four stranding params as one ordered transaction with a single-use revert, refusal copy naming the parameter, radio health readout with a source per line. **Open:** radio2 control and disclosure (register §3) |
 | W6 places | **done** | worker | codec + id + TTL ladder + budget, store, create/detail/history sheets, layer with clustering and countdown, directions ladder, echoes, ledger export, block deletion. **Gap:** key-bound confirm/refute reply path (register §4 row) |
-| W7 media | **done on the send side, inbound gap named** | worker | chunking + reassembly + salted resends + 350 ms pacing + table-full backpressure + erasure FEC, `avif_native` codec (D11.1), composer/receive surfaces, place photos, Public gate. **Gaps:** the inbound consumer, and D11.2's 16 KB page failure |
+| W7 media | **done on the send side, inbound gap named** | worker | chunking + reassembly + salted resends + 350 ms pacing + table-full backpressure + erasure FEC, `avif_native` codec (D11.1), composer/receive surfaces, place photos, Public gate, and an inbound consumer that decodes what arrives (`lib/media/media_inbox.dart`). **Gaps:** D11.2's 16 KB page failure, and nothing writes a `PlacePhotoRef` on the wire |
 | W8 field ops | **done, device-unverified** | worker | SOS + check-in engines and screens, position history, trail + GPX, geofence hysteresis with its band drawn, inter-node relationship, coverage pacing and screen, operational export. Every row needs the phone |
 | W9 store + breadth | **done in part** | worker | API 36 pinned, 16 KB check script, connectedDevice FGS guard, in-app pair flow, CDM refused with reasons, terms/privacy copy, demo mode, error catalogue, three clocks, degraded states, interop matrix, a11y floors, diagnostics redaction, EN+JA lockstep test. **Remaining:** the declaration video, the Play data-safety form, export classification by the publisher, icon-only semantics inside screens |
 | W10 on-device matrix | **blocked on the phone's PIN** | — | The build installs and the process survives the gateway removal, and the radio link keeps its link loop (`[meshcore.loc]` every 60 s), but the keyguard blocks every screen-level check. Every W8 row, tap-through, Doze SOS, MTU per radio, and the on-air paths wait for an unlocked phone |
 | W11 docs sync | **done 2026-11-05** | worker | register rows moved to BUILT with code evidence, R113 collision resolved, tracker and STATUS/README measured numbers, places id field renamed to its real precision, Java port divergence recorded |
-| W12 review and integration | **in progress** | reviewer | Two adversarial reviewers over `origin/dev...HEAD` returned BLOCK on four P1s each: media airtime arithmetic (~150x understated), no inbound media consumer, a per-call `EncryptedStore` losing records, notifications suppressed after one Chat visit, a place echo re-anchoring its TTL, an unpaced SOS catch-up burst, and no export leaving the app. The fixes are the wave in flight; the P2s are recorded in the register rows they touch |
+| W12 review and integration | **closed on this branch, device matrix owed** | reviewer | Two adversarial reviewers over `origin/dev...HEAD` returned BLOCK on four P1s each: media airtime arithmetic (~150x understated), no inbound media consumer, a per-call `EncryptedStore` losing records, notifications suppressed after one Chat visit, a place echo re-anchoring its TTL, an unpaced SOS catch-up burst, and no export leaving the app. Seven core fixes (`85efd9b`, `f0865b1`, `5920269`, `34c6a72`, `5abb070`, `1e77ac5`, `9ea1084`) and the UI fixes (`f136fd5`, `cc41782`, `3498204`, `7526fc8`, `ec6c1e4`, `b1454fa`, `4131269`, `17cf437`) landed, each with the test that fails without it, plus the inbound media wiring (`a9248f4`). The second pass read the fixes and their joins and returned BLOCK on three more: the per-call store lock (carried over from round one), two exports the FileProvider could not serve, and three register rows that had gone stale. Those are closed in `463d60b` (the lock is keyed by the file, `test/meshcore/store_sharing_test.dart`), `a44b2d9` (both files write under a declared root, `test/util/export_paths_test.dart`), `cbf6b98` (the equal grid does not offer a toggle it has no drag for), `f6e2383` (a DM thread's suppression follows the route stack), `ff21f9a` (the photo fetch takes the inbox's download) and `ef0a34e` (clip data on the share intent). Final measured at `1d30b0d`: `flutter test` 1690 passed / 2 m 0 s, package 368 + 1 skipped, Java 143 + 1 skipped, APK 1 m 23 s cold, analyze only the two known warnings. What no child can close is the device matrix, which the PIN keyguard blocks and §7 records |
 
 ## 8. Questions that stay with the owner (ask only when blocked)
 
