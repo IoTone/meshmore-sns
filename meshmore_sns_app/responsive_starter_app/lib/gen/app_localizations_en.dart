@@ -414,6 +414,82 @@ class AppLocalizationsEn extends AppLocalizations {
       'Intro is currently scheduled for next launch';
 
   @override
+  String get termsTitle => 'Terms and privacy';
+
+  @override
+  String get termsLead =>
+      'This app talks to a mesh radio. There is no account, no cloud and no analytics.';
+
+  @override
+  String get termsSectionLocal => 'WHAT STAYS ON THIS DEVICE';
+
+  @override
+  String get termsLocalBody =>
+      'Messages, contacts, channels and settings are stored on this device. Cloud backup and device transfer are switched off for the app\'s own data, so a new phone does not silently inherit it. Deleting the app deletes that data.';
+
+  @override
+  String get termsSectionLeaves => 'WHAT LEAVES THE DEVICE';
+
+  @override
+  String get termsLeavesBody =>
+      'Nothing leaves except what you send: messages and positions go out over the radio you are connected to. Online map packs are off by default and are fetched only after you turn them on, with the source named on screen. Files you export are yours to place.';
+
+  @override
+  String get termsSectionPermissions => 'PERMISSIONS AND WHY';
+
+  @override
+  String get termsPermissionsBody =>
+      'Bluetooth connects to the radio. Location is used for your own position and, on older Android, to allow a Bluetooth scan. Notifications are used for messages that arrive while the app is in the background. Refusing any of them leaves the app usable without a radio.';
+
+  @override
+  String get termsSectionRetention => 'HOW MUCH IS KEPT';
+
+  @override
+  String termsRetentionBody(int cap) {
+    return 'Each conversation keeps its newest $cap messages; older ones are dropped. A place expires when its own timer runs out, and is then gone.';
+  }
+
+  @override
+  String get termsSectionChanges => 'CHANGES';
+
+  @override
+  String get termsChangesBody =>
+      'If this text changes in a way that matters, the version below changes and this page is shown again before the app opens.';
+
+  @override
+  String termsVersion(int version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get termsGateNote => 'Agreeing is required to use the app.';
+
+  @override
+  String get termsExit => 'Exit';
+
+  @override
+  String get termsAccept => 'Agree and continue';
+
+  @override
+  String termsAcceptedVersion(int version) {
+    return 'You agreed to version $version.';
+  }
+
+  @override
+  String get termsNotAccepted => 'Not agreed.';
+
+  @override
+  String get termsSettingsRow => 'Terms and privacy';
+
+  @override
+  String get termsSettingsSubtitle =>
+      'What is stored, what leaves the device, and why each permission is asked for';
+
+  @override
+  String get termsReadOnlySubtitle =>
+      'The text you agreed to. Reached from Settings, it is read-only.';
+
+  @override
   String get aboutCopyright => 'Copyright (c) 2026 IoTone, Inc.';
 
   @override
@@ -500,6 +576,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dashboardAudioUnmute => 'Unmute alert sounds';
 
   @override
+  String get demoBanner => 'DEMO';
+
+  @override
+  String get demoTooltip =>
+      'Demo mode — no radio. Explore channels, settings and docs without a companion.';
+
+  @override
+  String get demoModeRow => 'Demo mode (no radio)';
+
+  @override
+  String get demoModeOn => 'On — the app opens without connecting to a radio';
+
+  @override
+  String get demoModeOff =>
+      'Off — the app connects to a paired radio at launch';
+
+  @override
   String get firstRunHeader => 'MESHMORE · WELCOME';
 
   @override
@@ -524,13 +617,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get firstRunOfflineBody =>
-      'If you skip Bluetooth, the app still works — browse message history, configure channels, read diagnostics. Just no live mesh traffic until you grant Bluetooth.';
+      'If you skip Bluetooth the app opens in demo mode: browse message history, configure channels, read diagnostics and the docs. No live mesh traffic until you connect a radio.';
 
   @override
   String get firstRunGrant => 'Grant Bluetooth & continue';
 
   @override
-  String get firstRunSkip => 'Continue offline (skip permissions)';
+  String get firstRunSkip => 'Explore in demo mode (no radio)';
 
   @override
   String get firstRunDeniedTransient =>
@@ -2286,6 +2379,52 @@ class AppLocalizationsEn extends AppLocalizations {
       'Scan this channel\'s banter for place names and plot them on the SNS grid.';
 
   @override
+  String notifTitleChannel(String name) {
+    return 'Message on $name';
+  }
+
+  @override
+  String notifTitleDirect(String name) {
+    return 'Direct message from $name';
+  }
+
+  @override
+  String get notifTitleSos => 'Emergency alert';
+
+  @override
+  String get notifSectionTitle => 'Notifications';
+
+  @override
+  String get notifOs => 'Notify on the lock screen';
+
+  @override
+  String get notifAudio => 'Play a cue';
+
+  @override
+  String get notifHaptic => 'Vibrate';
+
+  @override
+  String get notifTts => 'Speak the message';
+
+  @override
+  String get notifMentionsOnly => 'Only when named';
+
+  @override
+  String get notifMentionsOnlySub =>
+      'Whole word or @name. Off means every message alerts.';
+
+  @override
+  String get notifKeySuffix => 'Also match the key suffix';
+
+  @override
+  String get notifKeySuffixSub =>
+      'Four hex characters are not an identity; leave this off unless you know the sender\'s.';
+
+  @override
+  String get notifDeniedBanner =>
+      'Notifications are turned off for this app, so messages will not appear on your lock screen.';
+
+  @override
   String get channelsKeySource => 'Key source';
 
   @override
@@ -2562,7 +2701,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get closeSheet => 'Close';
 
   @override
-  String get deviceRadioParams => 'RADIO PARAMS';
+  String get deviceRadioParams => 'Frequency & bandwidth';
 
   @override
   String get deviceIdentityAdvert => 'IDENTITY / ADVERT';
@@ -2606,6 +2745,81 @@ class AppLocalizationsEn extends AppLocalizations {
   String devicePathHashMismatch(String device, String form) {
     return 'Not applied yet: this radio uses $device byte(s), the form is set to $form.';
   }
+
+  @override
+  String get deviceRadioApplied => 'The radio confirmed the change.';
+
+  @override
+  String deviceRadioRefused(String param, String code) {
+    return 'The radio refused $param (error $code). Later writes were not sent.';
+  }
+
+  @override
+  String deviceRadioSilent(String param) {
+    return 'No answer for $param within five seconds — the write may not have applied.';
+  }
+
+  @override
+  String deviceRadioUnsupported(String param) {
+    return '$param is not in this firmware build.';
+  }
+
+  @override
+  String get deviceRadioUnknownState =>
+      'Cannot change radio settings yet: this radio has not reported its path-hash size, so there is no value to undo back to.';
+
+  @override
+  String get deviceRadioRevert => 'Undo radio change';
+
+  @override
+  String get deviceRadioReverted => 'Previous operating point restored.';
+
+  @override
+  String get deviceRadioRevertUnavailable => 'Undo is one use only.';
+
+  @override
+  String get deviceRadioRevertFailed =>
+      'Undo did not apply — the radio kept its last values.';
+
+  @override
+  String get radioHealthTitle => 'RADIO HEALTH';
+
+  @override
+  String get radioHealthRead => 'Read';
+
+  @override
+  String get radioHealthReading => 'Reading…';
+
+  @override
+  String get radioHealthUnread =>
+      'Not read yet. Read asks the radio for its own stats (CMD_GET_STATS).';
+
+  @override
+  String radioHealthNoise(String dbm) {
+    return 'noise floor $dbm dBm — the radio\'s own measurement';
+  }
+
+  @override
+  String radioHealthLast(String rssi, String snr) {
+    return 'last packet RSSI $rssi dBm, SNR $snr dB — from the radio\'s packet statistics';
+  }
+
+  @override
+  String radioHealthBattery(String volts) {
+    return 'battery $volts V — from the radio\'s core statistics, not a phone reading';
+  }
+
+  @override
+  String get radioHealthNotReported => 'not reported by this firmware';
+
+  @override
+  String radioHealthUptime(String uptime) {
+    return 'up $uptime — the radio\'s uptime counter, which resets when it power-cycles';
+  }
+
+  @override
+  String get radioHealthSource =>
+      'All values are the radio\'s own counters; nothing here is measured by the phone.';
 
   @override
   String get deviceLoadFromDevice => 'Load from device';
@@ -3932,4 +4146,191 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get networksDeleteConfirm => 'Delete';
+
+  @override
+  String get placeCreateTitle => 'Drop a place';
+
+  @override
+  String get placeCreateAction => 'Report';
+
+  @override
+  String get placeLabelField => 'What is here?';
+
+  @override
+  String get placeLabelHint => 'A few words, 60 characters at most';
+
+  @override
+  String get placeTypeTitle => 'Type';
+
+  @override
+  String get placeTtlTitle => 'How long does it last?';
+
+  @override
+  String get placePrecisionTitle => 'Precision';
+
+  @override
+  String get placePrecisionExact => 'Exact';
+
+  @override
+  String get placePrecision100 => 'About 100 m';
+
+  @override
+  String get placePrecision1000 => 'About 1 km';
+
+  @override
+  String get placeSent => 'Place reported. It expires on its own.';
+
+  @override
+  String placeBudgetRefused(int n, String time) {
+    return 'You have sent $n in the last hour. The next one can go at $time.';
+  }
+
+  @override
+  String get placeNoIdentity =>
+      'Connect a radio first: a place is reported as you.';
+
+  @override
+  String get placeLabelEmpty => 'A place needs a few words.';
+
+  @override
+  String get placeLabelTooLong => 'A label is at most 60 characters.';
+
+  @override
+  String get placeLabelCarriesTtl => 'A label cannot contain a TTL token.';
+
+  @override
+  String placeExpiresIn(String value) {
+    return 'Expires in $value';
+  }
+
+  @override
+  String get placeExpired => 'Expired';
+
+  @override
+  String placeReportedBy(String name, String time) {
+    return 'Reported by $name, $time';
+  }
+
+  @override
+  String get placeTimeUnknown => 'time unknown';
+
+  @override
+  String get placeSourceGps => 'from the sender\'s GPS';
+
+  @override
+  String get placeSourcePhone => 'from their phone';
+
+  @override
+  String get placeSourcePinned => 'placed by hand';
+
+  @override
+  String get placeSourceReceived => 'received over the mesh';
+
+  @override
+  String get placeSourceInferred => 'inferred';
+
+  @override
+  String get placeUnkeyedIdentity =>
+      'Identity is a name on a channel, not a key.';
+
+  @override
+  String placeUnknownType(String token) {
+    return 'Sent as $token';
+  }
+
+  @override
+  String get placeConfirmAction => 'Still there';
+
+  @override
+  String get placeRefuteAction => 'Gone';
+
+  @override
+  String placeConfirmations(int n) {
+    return '$n confirmed';
+  }
+
+  @override
+  String placeConfirmationsMore(int n) {
+    return '+$n more';
+  }
+
+  @override
+  String placeClaimedConfirmations(int n) {
+    return '$n claimed';
+  }
+
+  @override
+  String get placeHiddenByRefutation =>
+      'Hidden here after a refutation from a known key';
+
+  @override
+  String get placeDirections => 'Directions';
+
+  @override
+  String get placeDirectionsCopied => 'Coordinates copied';
+
+  @override
+  String get placeHistoryTitle => 'Places';
+
+  @override
+  String get placeHistoryEmpty =>
+      'No places yet. Long-press the map to report one.';
+
+  @override
+  String get placeStateLive => 'live';
+
+  @override
+  String get placeStateExpired => 'expired';
+
+  @override
+  String get placeSearchHint => 'Search label or reporter';
+
+  @override
+  String get placeKeyedOnly => 'Keyed places only';
+
+  @override
+  String get placeExportLedger => 'Export ledger';
+
+  @override
+  String placeExportDone(String path) {
+    return 'Ledger saved to $path';
+  }
+
+  @override
+  String get placeExportFailed => 'Could not write the ledger.';
+
+  @override
+  String get placeCoordinatesRefused => 'Those coordinates cannot be sent.';
+
+  @override
+  String placeEchoLine(String label, String type, String expiry) {
+    return '$label · $type · $expiry';
+  }
+
+  @override
+  String get placeTypeHazard => 'Hazard';
+
+  @override
+  String get placeTypeWater => 'Water';
+
+  @override
+  String get placeTypeFuel => 'Fuel';
+
+  @override
+  String get placeTypeMed => 'Medical';
+
+  @override
+  String get placeTypeRally => 'Rally';
+
+  @override
+  String get placeTypeView => 'View';
+
+  @override
+  String get placeTypeCamp => 'Camp';
+
+  @override
+  String get placeTypeLook => 'Look';
+
+  @override
+  String get placeTypeOther => 'Other';
 }

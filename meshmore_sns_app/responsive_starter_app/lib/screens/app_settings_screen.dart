@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../app/demo_mode.dart';
 import '../gen/app_localizations.dart';
 import '../l10n/locale_controller.dart';
 import '../meshcore/meshcore_controller.dart';
@@ -119,6 +120,7 @@ class AppSettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme cs = Theme.of(context).colorScheme;
     final TtsController tts = context.watch<TtsController>();
+    final DemoMode demo = context.watch<DemoMode>();
     final MeshcoreController mc = context.watch<MeshcoreController>();
     final FirstRunController fr = context.watch<FirstRunController>();
     final LocaleController lc = context.watch<LocaleController>();
@@ -128,6 +130,24 @@ class AppSettingsScreen extends StatelessWidget {
       body: MmScaffold(
         child: ListView(
         children: <Widget>[
+          // D8.20 — the OS may have the permission off while the app is
+          // otherwise ready. Say so once, in the place the toggle lives, so
+          // a silent lock screen is not mistaken for a radio failure.
+          const _NotificationsDeniedBanner(),
+          // Radio-free mode. Off is the normal state; turning it off asks an
+          // already-paired companion to reconnect rather than waiting for the
+          // next launch.
+          SwitchListTile(
+            title: Text(l.demoModeRow),
+            subtitle: Text(
+              demo.enabled ? l.demoModeOn : l.demoModeOff,
+              style: TextStyle(color: cs.onSurface.withValues(alpha: .6)),
+            ),
+            secondary: Icon(demo.enabled ? Icons.science : Icons.podcasts),
+            value: demo.enabled,
+            onChanged: (bool v) => demo.setEnabled(v,
+                onDisabled: () => mc.autoConnectIfPaired()),
+          ),
           // R17/U8 — Android background keep-alive (foreground service
           // + persistent notification). No-op on iOS.
           SwitchListTile(
@@ -246,6 +266,16 @@ class AppSettingsScreen extends StatelessWidget {
             onTap: () =>
                 context.read<PermissionsService>().openAppSettingsPage(),
           ),
+          // The terms text is a commitment; this row is how a user reads it
+          // again without a way to un-agree retroactively.
+          ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: Text(l.termsSettingsRow),
+            subtitle: Text(l.termsSettingsSubtitle,
+                style: TextStyle(color: cs.onSurface.withValues(alpha: .6))),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/settings/terms'),
+          ),
           ListTile(
             leading: const Icon(Icons.refresh),
             title: Text(l.settingsShowIntro),
@@ -261,6 +291,35 @@ class AppSettingsScreen extends StatelessWidget {
         ],
       ),
       ),
+    );
+  }
+}
+
+
+/// A one-line notice when the OS notification permission is off.
+///
+/// It reads the permission each build rather than caching it, because the
+/// user can grant it from system settings and come back without a restart.
+class _NotificationsDeniedBanner extends StatelessWidget {
+  const _NotificationsDeniedBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final PermissionsService perms = context.read<PermissionsService>();
+    return FutureBuilder<bool>(
+      future: perms.notificationsGranted(),
+      builder: (BuildContext ctx, AsyncSnapshot<bool> snap) {
+        if (snap.data != false) return const SizedBox.shrink();
+        final AppLocalizations l = AppLocalizations.of(ctx);
+        return ListTile(
+          leading: const Icon(Icons.notifications_off_outlined),
+          title: Text(l.notifDeniedBanner),
+          trailing: TextButton(
+            onPressed: () => ctx.read<PermissionsService>().openAppSettingsPage(),
+            child: Text(l.deviceOpenSettings),
+          ),
+        );
+      },
     );
   }
 }

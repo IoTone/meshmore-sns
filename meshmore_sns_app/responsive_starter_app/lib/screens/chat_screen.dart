@@ -10,8 +10,12 @@ import '../chat/chat_actions.dart';
 import '../chat/studio_message_row.dart';
 import '../gen/app_localizations.dart';
 import '../meshcore/chat_message.dart';
+import '../places/place.dart';
+import '../places/place_echo.dart';
+import '../places/place_store.dart';
 import 'delivery_status_icon.dart';
 import '../meshcore/meshcore_controller.dart';
+import '../notifications/notification_focus.dart';
 import '../meshcore/message_heat.dart' show parseChannelSenderName;
 import '../bot/bot_guards.dart';
 import '../bot/bot_tag.dart';
@@ -76,7 +80,32 @@ class _ChatScreenState extends State<ChatScreen>
     // R29 — track scroll position so we know whether to follow the
     // newest message automatically or surface a jump-to-newest pill.
     _scroll.addListener(_onScroll);
+
+    // D8.20 — the channel on screen is not announced. The active slot can
+    // change without this widget rebuilding into a new state, so follow the
+    // controller rather than reading the index once.
+    final MeshcoreController mc = context.read<MeshcoreController>();
+    _focusOwner = mc;
+    // Resolved once: `dispose` must not look up an ancestor, and the focus
+    // record outlives this screen's element by no more than this reference.
+    _focus = context.read<NotificationFocus?>();
+    void listener() {
+      if (!mounted) return;
+      // The cached record, not an ancestor lookup: the controller can notify
+      // while this element is being deactivated, where a lookup is illegal.
+      _focus?.openChannel = mc.activeChannel;
+    }
+
+    _focusListener = listener;
+    // A harness that builds this screen without the app-scoped focus record
+    // simply has nothing to suppress.
+    _focus?.openChannel = mc.activeChannel;
+    mc.addListener(listener);
   }
+
+  MeshcoreController? _focusOwner;
+  VoidCallback? _focusListener;
+  NotificationFocus? _focus;
 
   void _onScroll() {
     if (!_scroll.hasClients) return;
@@ -111,6 +140,8 @@ class _ChatScreenState extends State<ChatScreen>
 
   @override
   void dispose() {
+    if (_focusListener != null) _focusOwner?.removeListener(_focusListener!);
+    _focus?.openChannel = null;
     _scroll.removeListener(_onScroll);
     _input.dispose();
     _scroll.dispose();
@@ -414,11 +445,15 @@ class _MessageRow extends StatelessWidget {
     // StudioMessageRow); the terminal presets keep the all-mono log.
     if (skin.type.sansLabels) {
       final ({String? sender, String body}) s = _split();
+      final Place? place = PlaceEchoLine.placeOf(m);
       return StudioMessageRow(
           message: m,
           body: s.body,
           sender: s.sender,
           extraMeta: _meta,
+          echo: place == null
+              ? null
+              : PlaceEchoLine(place: place, store: context.read<PlaceStore>()),
           onAction: onAction);
     }
     final String mono = skin.type.monoFamily;
@@ -455,6 +490,9 @@ class _MessageRow extends StatelessWidget {
                   Text(stripBotMarker(m.text),
                       style:
                           TextStyle(color: skin.color.fg, fontFamily: mono)),
+                  if (PlaceEchoLine.placeOf(m) case final Place place)
+                    PlaceEchoLine(
+                        place: place, store: context.read<PlaceStore>()),
                   _metaRow(skin, meta, mono),
                 ],
               ),
@@ -646,6 +684,9 @@ class _MessageRow extends StatelessWidget {
                         fontFamily: bodyFamily,
                         fontWeight: bodyWeight,
                         height: 1.3)),
+                if (PlaceEchoLine.placeOf(m) case final Place place)
+                  PlaceEchoLine(
+                      place: place, store: context.read<PlaceStore>()),
                 const SizedBox(height: 2),
                 Row(
                   mainAxisSize: MainAxisSize.min,

@@ -806,6 +806,132 @@ abstract class AppLocalizations {
   /// **'Intro is currently scheduled for next launch'**
   String get settingsShowIntroDisabled;
 
+  /// No description provided for @termsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms and privacy'**
+  String get termsTitle;
+
+  /// No description provided for @termsLead.
+  ///
+  /// In en, this message translates to:
+  /// **'This app talks to a mesh radio. There is no account, no cloud and no analytics.'**
+  String get termsLead;
+
+  /// No description provided for @termsSectionLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'WHAT STAYS ON THIS DEVICE'**
+  String get termsSectionLocal;
+
+  /// No description provided for @termsLocalBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages, contacts, channels and settings are stored on this device. Cloud backup and device transfer are switched off for the app\'s own data, so a new phone does not silently inherit it. Deleting the app deletes that data.'**
+  String get termsLocalBody;
+
+  /// No description provided for @termsSectionLeaves.
+  ///
+  /// In en, this message translates to:
+  /// **'WHAT LEAVES THE DEVICE'**
+  String get termsSectionLeaves;
+
+  /// No description provided for @termsLeavesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing leaves except what you send: messages and positions go out over the radio you are connected to. Online map packs are off by default and are fetched only after you turn them on, with the source named on screen. Files you export are yours to place.'**
+  String get termsLeavesBody;
+
+  /// No description provided for @termsSectionPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'PERMISSIONS AND WHY'**
+  String get termsSectionPermissions;
+
+  /// No description provided for @termsPermissionsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth connects to the radio. Location is used for your own position and, on older Android, to allow a Bluetooth scan. Notifications are used for messages that arrive while the app is in the background. Refusing any of them leaves the app usable without a radio.'**
+  String get termsPermissionsBody;
+
+  /// No description provided for @termsSectionRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'HOW MUCH IS KEPT'**
+  String get termsSectionRetention;
+
+  /// No description provided for @termsRetentionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Each conversation keeps its newest {cap} messages; older ones are dropped. A place expires when its own timer runs out, and is then gone.'**
+  String termsRetentionBody(int cap);
+
+  /// No description provided for @termsSectionChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'CHANGES'**
+  String get termsSectionChanges;
+
+  /// No description provided for @termsChangesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If this text changes in a way that matters, the version below changes and this page is shown again before the app opens.'**
+  String get termsChangesBody;
+
+  /// No description provided for @termsVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String termsVersion(int version);
+
+  /// No description provided for @termsGateNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Agreeing is required to use the app.'**
+  String get termsGateNote;
+
+  /// No description provided for @termsExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit'**
+  String get termsExit;
+
+  /// No description provided for @termsAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Agree and continue'**
+  String get termsAccept;
+
+  /// No description provided for @termsAcceptedVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'You agreed to version {version}.'**
+  String termsAcceptedVersion(int version);
+
+  /// No description provided for @termsNotAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Not agreed.'**
+  String get termsNotAccepted;
+
+  /// No description provided for @termsSettingsRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms and privacy'**
+  String get termsSettingsRow;
+
+  /// No description provided for @termsSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What is stored, what leaves the device, and why each permission is asked for'**
+  String get termsSettingsSubtitle;
+
+  /// No description provided for @termsReadOnlySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The text you agreed to. Reached from Settings, it is read-only.'**
+  String get termsReadOnlySubtitle;
+
   /// No description provided for @aboutCopyright.
   ///
   /// In en, this message translates to:
@@ -962,6 +1088,36 @@ abstract class AppLocalizations {
   /// **'Unmute alert sounds'**
   String get dashboardAudioUnmute;
 
+  /// No description provided for @demoBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'DEMO'**
+  String get demoBanner;
+
+  /// No description provided for @demoTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo mode — no radio. Explore channels, settings and docs without a companion.'**
+  String get demoTooltip;
+
+  /// No description provided for @demoModeRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo mode (no radio)'**
+  String get demoModeRow;
+
+  /// No description provided for @demoModeOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On — the app opens without connecting to a radio'**
+  String get demoModeOn;
+
+  /// No description provided for @demoModeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off — the app connects to a paired radio at launch'**
+  String get demoModeOff;
+
   /// No description provided for @firstRunHeader.
   ///
   /// In en, this message translates to:
@@ -1007,7 +1163,7 @@ abstract class AppLocalizations {
   /// No description provided for @firstRunOfflineBody.
   ///
   /// In en, this message translates to:
-  /// **'If you skip Bluetooth, the app still works — browse message history, configure channels, read diagnostics. Just no live mesh traffic until you grant Bluetooth.'**
+  /// **'If you skip Bluetooth the app opens in demo mode: browse message history, configure channels, read diagnostics and the docs. No live mesh traffic until you connect a radio.'**
   String get firstRunOfflineBody;
 
   /// No description provided for @firstRunGrant.
@@ -1019,7 +1175,7 @@ abstract class AppLocalizations {
   /// No description provided for @firstRunSkip.
   ///
   /// In en, this message translates to:
-  /// **'Continue offline (skip permissions)'**
+  /// **'Explore in demo mode (no radio)'**
   String get firstRunSkip;
 
   /// No description provided for @firstRunDeniedTransient.
@@ -3926,6 +4082,84 @@ abstract class AppLocalizations {
   /// **'Scan this channel\'s banter for place names and plot them on the SNS grid.'**
   String get channelsInferPlacesSub;
 
+  /// OS notification title for a channel message.
+  ///
+  /// In en, this message translates to:
+  /// **'Message on {name}'**
+  String notifTitleChannel(String name);
+
+  /// OS notification title for a direct message.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct message from {name}'**
+  String notifTitleDirect(String name);
+
+  /// OS notification title for an SOS or its acknowledgement.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency alert'**
+  String get notifTitleSos;
+
+  /// Section heading in the channel editor for the per-channel notification bundle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notifSectionTitle;
+
+  /// Per-channel: post an OS notification.
+  ///
+  /// In en, this message translates to:
+  /// **'Notify on the lock screen'**
+  String get notifOs;
+
+  /// Per-channel: play the theme's audio cue.
+  ///
+  /// In en, this message translates to:
+  /// **'Play a cue'**
+  String get notifAudio;
+
+  /// Per-channel: vibrate.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrate'**
+  String get notifHaptic;
+
+  /// Per-channel: read the message aloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak the message'**
+  String get notifTts;
+
+  /// Per-channel: alert only when the message names this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Only when named'**
+  String get notifMentionsOnly;
+
+  /// Explains the mentions-only mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole word or @name. Off means every message alerts.'**
+  String get notifMentionsOnlySub;
+
+  /// Per-channel opt-in: treat the public key's hex suffix as a mention.
+  ///
+  /// In en, this message translates to:
+  /// **'Also match the key suffix'**
+  String get notifKeySuffix;
+
+  /// Warns about the key-suffix opt-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Four hex characters are not an identity; leave this off unless you know the sender\'s.'**
+  String get notifKeySuffixSub;
+
+  /// Shown when the OS notification permission is denied.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are turned off for this app, so messages will not appear on your lock screen.'**
+  String get notifDeniedBanner;
+
   /// No description provided for @channelsKeySource.
   ///
   /// In en, this message translates to:
@@ -4427,7 +4661,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceRadioParams.
   ///
   /// In en, this message translates to:
-  /// **'RADIO PARAMS'**
+  /// **'Frequency & bandwidth'**
   String get deviceRadioParams;
 
   /// No description provided for @deviceIdentityAdvert.
@@ -4507,6 +4741,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not applied yet: this radio uses {device} byte(s), the form is set to {form}.'**
   String devicePathHashMismatch(String device, String form);
+
+  /// No description provided for @deviceRadioApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio confirmed the change.'**
+  String get deviceRadioApplied;
+
+  /// No description provided for @deviceRadioRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio refused {param} (error {code}). Later writes were not sent.'**
+  String deviceRadioRefused(String param, String code);
+
+  /// No description provided for @deviceRadioSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer for {param} within five seconds — the write may not have applied.'**
+  String deviceRadioSilent(String param);
+
+  /// No description provided for @deviceRadioUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'{param} is not in this firmware build.'**
+  String deviceRadioUnsupported(String param);
+
+  /// No description provided for @deviceRadioUnknownState.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot change radio settings yet: this radio has not reported its path-hash size, so there is no value to undo back to.'**
+  String get deviceRadioUnknownState;
+
+  /// No description provided for @deviceRadioRevert.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo radio change'**
+  String get deviceRadioRevert;
+
+  /// No description provided for @deviceRadioReverted.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous operating point restored.'**
+  String get deviceRadioReverted;
+
+  /// No description provided for @deviceRadioRevertUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo is one use only.'**
+  String get deviceRadioRevertUnavailable;
+
+  /// No description provided for @deviceRadioRevertFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo did not apply — the radio kept its last values.'**
+  String get deviceRadioRevertFailed;
+
+  /// No description provided for @radioHealthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'RADIO HEALTH'**
+  String get radioHealthTitle;
+
+  /// No description provided for @radioHealthRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get radioHealthRead;
+
+  /// No description provided for @radioHealthReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading…'**
+  String get radioHealthReading;
+
+  /// No description provided for @radioHealthUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'Not read yet. Read asks the radio for its own stats (CMD_GET_STATS).'**
+  String get radioHealthUnread;
+
+  /// No description provided for @radioHealthNoise.
+  ///
+  /// In en, this message translates to:
+  /// **'noise floor {dbm} dBm — the radio\'s own measurement'**
+  String radioHealthNoise(String dbm);
+
+  /// No description provided for @radioHealthLast.
+  ///
+  /// In en, this message translates to:
+  /// **'last packet RSSI {rssi} dBm, SNR {snr} dB — from the radio\'s packet statistics'**
+  String radioHealthLast(String rssi, String snr);
+
+  /// No description provided for @radioHealthBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'battery {volts} V — from the radio\'s core statistics, not a phone reading'**
+  String radioHealthBattery(String volts);
+
+  /// No description provided for @radioHealthNotReported.
+  ///
+  /// In en, this message translates to:
+  /// **'not reported by this firmware'**
+  String get radioHealthNotReported;
+
+  /// No description provided for @radioHealthUptime.
+  ///
+  /// In en, this message translates to:
+  /// **'up {uptime} — the radio\'s uptime counter, which resets when it power-cycles'**
+  String radioHealthUptime(String uptime);
+
+  /// No description provided for @radioHealthSource.
+  ///
+  /// In en, this message translates to:
+  /// **'All values are the radio\'s own counters; nothing here is measured by the phone.'**
+  String get radioHealthSource;
 
   /// No description provided for @deviceLoadFromDevice.
   ///
@@ -6801,6 +7149,336 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete'**
   String get networksDeleteConfirm;
+
+  /// No description provided for @placeCreateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop a place'**
+  String get placeCreateTitle;
+
+  /// No description provided for @placeCreateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Report'**
+  String get placeCreateAction;
+
+  /// No description provided for @placeLabelField.
+  ///
+  /// In en, this message translates to:
+  /// **'What is here?'**
+  String get placeLabelField;
+
+  /// No description provided for @placeLabelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A few words, 60 characters at most'**
+  String get placeLabelHint;
+
+  /// No description provided for @placeTypeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get placeTypeTitle;
+
+  /// No description provided for @placeTtlTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How long does it last?'**
+  String get placeTtlTitle;
+
+  /// No description provided for @placePrecisionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Precision'**
+  String get placePrecisionTitle;
+
+  /// No description provided for @placePrecisionExact.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact'**
+  String get placePrecisionExact;
+
+  /// No description provided for @placePrecision100.
+  ///
+  /// In en, this message translates to:
+  /// **'About 100 m'**
+  String get placePrecision100;
+
+  /// No description provided for @placePrecision1000.
+  ///
+  /// In en, this message translates to:
+  /// **'About 1 km'**
+  String get placePrecision1000;
+
+  /// No description provided for @placeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Place reported. It expires on its own.'**
+  String get placeSent;
+
+  /// No description provided for @placeBudgetRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'You have sent {n} in the last hour. The next one can go at {time}.'**
+  String placeBudgetRefused(int n, String time);
+
+  /// No description provided for @placeNoIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect a radio first: a place is reported as you.'**
+  String get placeNoIdentity;
+
+  /// No description provided for @placeLabelEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'A place needs a few words.'**
+  String get placeLabelEmpty;
+
+  /// No description provided for @placeLabelTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'A label is at most 60 characters.'**
+  String get placeLabelTooLong;
+
+  /// No description provided for @placeLabelCarriesTtl.
+  ///
+  /// In en, this message translates to:
+  /// **'A label cannot contain a TTL token.'**
+  String get placeLabelCarriesTtl;
+
+  /// No description provided for @placeExpiresIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires in {value}'**
+  String placeExpiresIn(String value);
+
+  /// No description provided for @placeExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get placeExpired;
+
+  /// No description provided for @placeReportedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Reported by {name}, {time}'**
+  String placeReportedBy(String name, String time);
+
+  /// No description provided for @placeTimeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'time unknown'**
+  String get placeTimeUnknown;
+
+  /// No description provided for @placeSourceGps.
+  ///
+  /// In en, this message translates to:
+  /// **'from the sender\'s GPS'**
+  String get placeSourceGps;
+
+  /// No description provided for @placeSourcePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'from their phone'**
+  String get placeSourcePhone;
+
+  /// No description provided for @placeSourcePinned.
+  ///
+  /// In en, this message translates to:
+  /// **'placed by hand'**
+  String get placeSourcePinned;
+
+  /// No description provided for @placeSourceReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'received over the mesh'**
+  String get placeSourceReceived;
+
+  /// No description provided for @placeSourceInferred.
+  ///
+  /// In en, this message translates to:
+  /// **'inferred'**
+  String get placeSourceInferred;
+
+  /// No description provided for @placeUnkeyedIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity is a name on a channel, not a key.'**
+  String get placeUnkeyedIdentity;
+
+  /// No description provided for @placeUnknownType.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent as {token}'**
+  String placeUnknownType(String token);
+
+  /// No description provided for @placeConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Still there'**
+  String get placeConfirmAction;
+
+  /// No description provided for @placeRefuteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Gone'**
+  String get placeRefuteAction;
+
+  /// No description provided for @placeConfirmations.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} confirmed'**
+  String placeConfirmations(int n);
+
+  /// No description provided for @placeConfirmationsMore.
+  ///
+  /// In en, this message translates to:
+  /// **'+{n} more'**
+  String placeConfirmationsMore(int n);
+
+  /// No description provided for @placeClaimedConfirmations.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} claimed'**
+  String placeClaimedConfirmations(int n);
+
+  /// No description provided for @placeHiddenByRefutation.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden here after a refutation from a known key'**
+  String get placeHiddenByRefutation;
+
+  /// No description provided for @placeDirections.
+  ///
+  /// In en, this message translates to:
+  /// **'Directions'**
+  String get placeDirections;
+
+  /// No description provided for @placeDirectionsCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Coordinates copied'**
+  String get placeDirectionsCopied;
+
+  /// No description provided for @placeHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Places'**
+  String get placeHistoryTitle;
+
+  /// No description provided for @placeHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No places yet. Long-press the map to report one.'**
+  String get placeHistoryEmpty;
+
+  /// No description provided for @placeStateLive.
+  ///
+  /// In en, this message translates to:
+  /// **'live'**
+  String get placeStateLive;
+
+  /// No description provided for @placeStateExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'expired'**
+  String get placeStateExpired;
+
+  /// No description provided for @placeSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search label or reporter'**
+  String get placeSearchHint;
+
+  /// No description provided for @placeKeyedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyed places only'**
+  String get placeKeyedOnly;
+
+  /// No description provided for @placeExportLedger.
+  ///
+  /// In en, this message translates to:
+  /// **'Export ledger'**
+  String get placeExportLedger;
+
+  /// No description provided for @placeExportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Ledger saved to {path}'**
+  String placeExportDone(String path);
+
+  /// No description provided for @placeExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not write the ledger.'**
+  String get placeExportFailed;
+
+  /// No description provided for @placeCoordinatesRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Those coordinates cannot be sent.'**
+  String get placeCoordinatesRefused;
+
+  /// No description provided for @placeEchoLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} · {type} · {expiry}'**
+  String placeEchoLine(String label, String type, String expiry);
+
+  /// No description provided for @placeTypeHazard.
+  ///
+  /// In en, this message translates to:
+  /// **'Hazard'**
+  String get placeTypeHazard;
+
+  /// No description provided for @placeTypeWater.
+  ///
+  /// In en, this message translates to:
+  /// **'Water'**
+  String get placeTypeWater;
+
+  /// No description provided for @placeTypeFuel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fuel'**
+  String get placeTypeFuel;
+
+  /// No description provided for @placeTypeMed.
+  ///
+  /// In en, this message translates to:
+  /// **'Medical'**
+  String get placeTypeMed;
+
+  /// No description provided for @placeTypeRally.
+  ///
+  /// In en, this message translates to:
+  /// **'Rally'**
+  String get placeTypeRally;
+
+  /// No description provided for @placeTypeView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get placeTypeView;
+
+  /// No description provided for @placeTypeCamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Camp'**
+  String get placeTypeCamp;
+
+  /// No description provided for @placeTypeLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Look'**
+  String get placeTypeLook;
+
+  /// No description provided for @placeTypeOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get placeTypeOther;
 }
 
 class _AppLocalizationsDelegate

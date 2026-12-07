@@ -392,6 +392,79 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsShowIntroDisabled => '紹介は次回起動時に表示予定';
 
   @override
+  String get termsTitle => '利用規約とプライバシー';
+
+  @override
+  String get termsLead => 'このアプリはメッシュ無線と通信します。アカウントもクラウドも解析もありません。';
+
+  @override
+  String get termsSectionLocal => 'この端末に残るもの';
+
+  @override
+  String get termsLocalBody =>
+      'メッセージ、連絡先、チャンネル、設定はこの端末に保存されます。アプリ自身のデータはクラウドバックアップと端末間転送の対象外なので、新しい端末が黙って引き継ぐことはありません。アプリを削除すると、そのデータも削除されます。';
+
+  @override
+  String get termsSectionLeaves => '端末の外に出るもの';
+
+  @override
+  String get termsLeavesBody =>
+      '送信したもの以外は出ません。メッセージと位置は接続中の無線から送られます。オンライン地図パックは既定でオフで、有効にしたときだけ取得し、取得元を画面に表示します。書き出したファイルの保管先はあなたが決めます。';
+
+  @override
+  String get termsSectionPermissions => '権限とその理由';
+
+  @override
+  String get termsPermissionsBody =>
+      'Bluetooth は無線に接続するために使います。位置情報は自分の現在地と、古い Android で Bluetooth スキャンを許可するために使います。通知はバックグラウンドで届いたメッセージを知らせるために使います。いずれを拒否しても、無線を使わない範囲でアプリは動作します。';
+
+  @override
+  String get termsSectionRetention => '保存される量';
+
+  @override
+  String termsRetentionBody(int cap) {
+    return '会話ごとに新しい $cap 件を保持し、それより古いものは破棄します。場所はそれぞれの期限が切れると消えます。';
+  }
+
+  @override
+  String get termsSectionChanges => '変更';
+
+  @override
+  String get termsChangesBody =>
+      'この文章が重要な点で変わった場合は下の版番号が変わり、アプリを開く前にこのページが再表示されます。';
+
+  @override
+  String termsVersion(int version) {
+    return '版 $version';
+  }
+
+  @override
+  String get termsGateNote => 'アプリを使うには同意が必要です。';
+
+  @override
+  String get termsExit => '終了';
+
+  @override
+  String get termsAccept => '同意して続ける';
+
+  @override
+  String termsAcceptedVersion(int version) {
+    return '版 $version に同意済みです。';
+  }
+
+  @override
+  String get termsNotAccepted => '未同意です。';
+
+  @override
+  String get termsSettingsRow => '利用規約とプライバシー';
+
+  @override
+  String get termsSettingsSubtitle => '保存されるもの、端末外に出るもの、各権限が必要な理由';
+
+  @override
+  String get termsReadOnlySubtitle => '同意した文章です。設定から開いた場合は閲覧のみです。';
+
+  @override
   String get aboutCopyright => 'Copyright (c) 2026 IoTone, Inc.';
 
   @override
@@ -474,6 +547,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dashboardAudioUnmute => 'アラート音のミュート解除';
 
   @override
+  String get demoBanner => 'デモ';
+
+  @override
+  String get demoTooltip => 'デモモード — 無線なし。コンパニオンに接続せずにチャンネル・設定・ドキュメントを試せます。';
+
+  @override
+  String get demoModeRow => 'デモモード（無線なし）';
+
+  @override
+  String get demoModeOn => 'オン — 起動時に無線へ接続しません';
+
+  @override
+  String get demoModeOff => 'オフ — 起動時にペアリング済みの無線へ接続します';
+
+  @override
   String get firstRunHeader => 'MESHMORE · ようこそ';
 
   @override
@@ -498,13 +586,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get firstRunOfflineBody =>
-      'Bluetooth をスキップしてもアプリは動作します — メッセージ履歴の閲覧、チャネル設定、診断などが可能。Bluetooth を許可するまでライブメッシュ通信のみ利用不可。';
+      'Bluetooth をスキップするとデモモードで起動します。メッセージ履歴の閲覧、チャネル設定、診断、ドキュメントが使えます。無線を接続するまでライブのメッシュ通信はありません。';
 
   @override
   String get firstRunGrant => 'Bluetooth を許可して続行';
 
   @override
-  String get firstRunSkip => 'オフラインで続行 (権限をスキップ)';
+  String get firstRunSkip => 'デモモードで試す（無線なし）';
 
   @override
   String get firstRunDeniedTransient =>
@@ -2193,6 +2281,49 @@ class AppLocalizationsJa extends AppLocalizations {
   String get channelsInferPlacesSub => 'このチャンネルの会話から地名を抽出し、SNS グリッドに表示します。';
 
   @override
+  String notifTitleChannel(String name) {
+    return '$name のメッセージ';
+  }
+
+  @override
+  String notifTitleDirect(String name) {
+    return '$name からのダイレクトメッセージ';
+  }
+
+  @override
+  String get notifTitleSos => '緊急アラート';
+
+  @override
+  String get notifSectionTitle => '通知';
+
+  @override
+  String get notifOs => 'ロック画面に通知';
+
+  @override
+  String get notifAudio => '効果音を鳴らす';
+
+  @override
+  String get notifHaptic => '振動';
+
+  @override
+  String get notifTts => '読み上げ';
+
+  @override
+  String get notifMentionsOnly => '名前を呼ばれた時だけ';
+
+  @override
+  String get notifMentionsOnlySub => '単語全体か @名前。オフなら全メッセージで通知します。';
+
+  @override
+  String get notifKeySuffix => '鍵の末尾にも一致させる';
+
+  @override
+  String get notifKeySuffixSub => '16進4文字は識別子ではありません。送信者を確実に知っている場合のみ。';
+
+  @override
+  String get notifDeniedBanner => 'このアプリの通知がオフのため、メッセージはロック画面に表示されません。';
+
+  @override
   String get channelsKeySource => '鍵ソース';
 
   @override
@@ -2465,7 +2596,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get closeSheet => '閉じる';
 
   @override
-  String get deviceRadioParams => 'ラジオパラメータ';
+  String get deviceRadioParams => '周波数と帯域幅';
 
   @override
   String get deviceIdentityAdvert => 'アイデンティティ / アドバート';
@@ -2508,6 +2639,79 @@ class AppLocalizationsJa extends AppLocalizations {
   String devicePathHashMismatch(String device, String form) {
     return '未適用: ラジオは $device バイト、フォームは $form です。';
   }
+
+  @override
+  String get deviceRadioApplied => '無線機が変更を確認しました。';
+
+  @override
+  String deviceRadioRefused(String param, String code) {
+    return '無線機が $param を拒否しました(エラー $code)。以降の書き込みは送信していません。';
+  }
+
+  @override
+  String deviceRadioSilent(String param) {
+    return '$param の応答が5秒以内にありません。書き込みが反映されていない可能性があります。';
+  }
+
+  @override
+  String deviceRadioUnsupported(String param) {
+    return '$param はこのファームウェアにありません。';
+  }
+
+  @override
+  String get deviceRadioUnknownState =>
+      '無線設定を変更できません: この無線機はパスハッシュ長をまだ報告していないため、戻す値がありません。';
+
+  @override
+  String get deviceRadioRevert => '無線設定を元に戻す';
+
+  @override
+  String get deviceRadioReverted => '以前の設定に戻しました。';
+
+  @override
+  String get deviceRadioRevertUnavailable => '元に戻せるのは一度だけです。';
+
+  @override
+  String get deviceRadioRevertFailed => '元に戻せませんでした — 無線機は直前の値のままです。';
+
+  @override
+  String get radioHealthTitle => '無線機の状態';
+
+  @override
+  String get radioHealthRead => '取得';
+
+  @override
+  String get radioHealthReading => '取得中…';
+
+  @override
+  String get radioHealthUnread =>
+      'まだ取得していません。「取得」で無線機自身の統計(CMD_GET_STATS)を読みます。';
+
+  @override
+  String radioHealthNoise(String dbm) {
+    return 'ノイズフロア $dbm dBm — 無線機自身の測定値';
+  }
+
+  @override
+  String radioHealthLast(String rssi, String snr) {
+    return '直近パケット RSSI $rssi dBm、SNR $snr dB — 無線機のパケット統計より';
+  }
+
+  @override
+  String radioHealthBattery(String volts) {
+    return 'バッテリー $volts V — 無線機のコア統計値(スマートフォン側の測定ではありません)';
+  }
+
+  @override
+  String get radioHealthNotReported => 'このファームウェアでは報告されません';
+
+  @override
+  String radioHealthUptime(String uptime) {
+    return '稼働 $uptime — 無線機の稼働カウンタ(電源再投入でリセットされます)';
+  }
+
+  @override
+  String get radioHealthSource => 'すべて無線機自身のカウンタです。この画面の値はスマートフォン側の測定ではありません。';
 
   @override
   String get deviceLoadFromDevice => 'デバイスから読込';
@@ -3800,4 +4004,187 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get networksDeleteConfirm => '削除';
+
+  @override
+  String get placeCreateTitle => '場所を立てる';
+
+  @override
+  String get placeCreateAction => '報告';
+
+  @override
+  String get placeLabelField => 'ここは何ですか?';
+
+  @override
+  String get placeLabelHint => '短い言葉で。60文字まで';
+
+  @override
+  String get placeTypeTitle => '種類';
+
+  @override
+  String get placeTtlTitle => 'いつまで有効ですか?';
+
+  @override
+  String get placePrecisionTitle => '精度';
+
+  @override
+  String get placePrecisionExact => '正確';
+
+  @override
+  String get placePrecision100 => '約100 m';
+
+  @override
+  String get placePrecision1000 => '約1 km';
+
+  @override
+  String get placeSent => '報告しました。期限が来ると自動で消えます。';
+
+  @override
+  String placeBudgetRefused(int n, String time) {
+    return '直近1時間に $n 件送信しました。次は $time に送れます。';
+  }
+
+  @override
+  String get placeNoIdentity => '先に無線機に接続してください。場所はあなたとして報告されます。';
+
+  @override
+  String get placeLabelEmpty => '場所には短い言葉が必要です。';
+
+  @override
+  String get placeLabelTooLong => 'ラベルは60文字までです。';
+
+  @override
+  String get placeLabelCarriesTtl => 'ラベルにTTLトークンは入れられません。';
+
+  @override
+  String placeExpiresIn(String value) {
+    return '残り $value';
+  }
+
+  @override
+  String get placeExpired => '期限切れ';
+
+  @override
+  String placeReportedBy(String name, String time) {
+    return '$name が $time に報告';
+  }
+
+  @override
+  String get placeTimeUnknown => '時刻不明';
+
+  @override
+  String get placeSourceGps => '送信者のGPSから';
+
+  @override
+  String get placeSourcePhone => '送信者の電話から';
+
+  @override
+  String get placeSourcePinned => '手で置いた場所';
+
+  @override
+  String get placeSourceReceived => 'メッシュ経由で受信';
+
+  @override
+  String get placeSourceInferred => '推定';
+
+  @override
+  String get placeUnkeyedIdentity => 'この身元はチャンネル上の名前であり、鍵ではありません。';
+
+  @override
+  String placeUnknownType(String token) {
+    return '$token として送信';
+  }
+
+  @override
+  String get placeConfirmAction => 'まだある';
+
+  @override
+  String get placeRefuteAction => 'もう無い';
+
+  @override
+  String placeConfirmations(int n) {
+    return '$n 件の確認';
+  }
+
+  @override
+  String placeConfirmationsMore(int n) {
+    return '他 $n 件';
+  }
+
+  @override
+  String placeClaimedConfirmations(int n) {
+    return '$n 件は名前のみ';
+  }
+
+  @override
+  String get placeHiddenByRefutation => '既知の鍵からの否定によりここでは非表示';
+
+  @override
+  String get placeDirections => '経路';
+
+  @override
+  String get placeDirectionsCopied => '座標をコピーしました';
+
+  @override
+  String get placeHistoryTitle => '場所';
+
+  @override
+  String get placeHistoryEmpty => 'まだ場所はありません。地図を長押しして報告できます。';
+
+  @override
+  String get placeStateLive => '有効';
+
+  @override
+  String get placeStateExpired => '期限切れ';
+
+  @override
+  String get placeSearchHint => 'ラベルまたは報告者で検索';
+
+  @override
+  String get placeKeyedOnly => '鍵のある場所のみ';
+
+  @override
+  String get placeExportLedger => '台帳を書き出す';
+
+  @override
+  String placeExportDone(String path) {
+    return '台帳を $path に保存しました';
+  }
+
+  @override
+  String get placeExportFailed => '台帳を書き出せませんでした。';
+
+  @override
+  String get placeCoordinatesRefused => 'この座標は送信できません。';
+
+  @override
+  String placeEchoLine(String label, String type, String expiry) {
+    return '$label · $type · $expiry';
+  }
+
+  @override
+  String get placeTypeHazard => '危険';
+
+  @override
+  String get placeTypeWater => '水';
+
+  @override
+  String get placeTypeFuel => '燃料';
+
+  @override
+  String get placeTypeMed => '医療';
+
+  @override
+  String get placeTypeRally => '集会';
+
+  @override
+  String get placeTypeView => '眺め';
+
+  @override
+  String get placeTypeCamp => '野営';
+
+  @override
+  String get placeTypeLook => '目印';
+
+  @override
+  String get placeTypeOther => 'その他';
 }

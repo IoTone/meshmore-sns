@@ -17,7 +17,10 @@ import '../screens/chat_screen.dart';
 import 'boot_overlay.dart';
 import 'horizontal_drag_claim.dart';
 import '../screens/dashboards/dashboard_host.dart';
+import '../places/place_bridge.dart';
+import '../places/place_store.dart';
 import '../screens/grid_screen.dart';
+import '../ui/demo_chip.dart';
 import '../screens/map_screen.dart';
 import '../screens/nodes_screen.dart';
 import '../theme/mm_skin.dart';
@@ -79,6 +82,7 @@ class _HomeShellState extends State<HomeShell>
   int _index = 0;
   CueBridge? _cueBridge;
   BotBridge? _botBridge;
+  PlaceBridge? _placeBridge;
 
   @override
   void initState() {
@@ -100,6 +104,12 @@ class _HomeShellState extends State<HomeShell>
       context.read<MeshcoreController>(),
       context.read<BotController>(),
     );
+    // Places arrive on the same two streams as everything else and are stored
+    // wherever the user is, so the map has them when it is next opened.
+    _placeBridge = PlaceBridge(
+      context.read<MeshcoreController>(),
+      context.read<PlaceStore>(),
+    );
     // Owns splash teardown now (replaces the old demo home).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       FlutterNativeSplash.remove();
@@ -113,6 +123,7 @@ class _HomeShellState extends State<HomeShell>
     WidgetsBinding.instance.removeObserver(this);
     _cueBridge?.dispose();
     _botBridge?.dispose();
+    _placeBridge?.dispose();
     _pc.dispose();
     super.dispose();
   }
@@ -207,7 +218,7 @@ class _HomeShellState extends State<HomeShell>
         // MmPageHeader below the tab strip, in the same place on every
         // view, so the top of the screen stopped changing on every swipe.
         title: Text(l.appName),
-        actions: const <Widget>[RadioLinkIndicator()],
+        actions: const <Widget>[DemoChip(), RadioLinkIndicator()],
         bottom: _ViewStrip(
           index: _index,
           onSelect: _select,
