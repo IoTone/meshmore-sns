@@ -3,6 +3,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:meshcore/meshcore.dart';
+
 import '../meshcore/airtime.dart';
 import '../meshcore/channel_datagram.dart';
 import 'media_chunk.dart';
@@ -123,6 +125,13 @@ final class MediaUpload {
   final MediaSender _sender;
   final Set<String> _requestsTaken = <String>{};
 
+  /// How many throws from the radio call, in a row, are treated as a busy
+  /// link before the transfer stops pretending. One throw is a hiccup; a run
+  /// of them is the link being gone, and the caller needs that error rather
+  /// than the engine's own end-of-loop one.
+  static const int maxConsecutiveSendFailures = 3;
+  int _consecutiveSendFailures = 0;
+
   int get sent => _sender.delivered;
 
   int get chunks => _sender.chunkCount;
@@ -157,7 +166,21 @@ final class MediaUpload {
         continue;
       }
       for (final MediaSend item in due) {
-        final ChannelDataSendResult result = await send(item.blob);
+        final ChannelDataSendResult result;
+        try {
+          result = await send(item.blob);
+          _consecutiveSendFailures = 0;
+        } catch (_) {
+          // The call threw, so nothing was written: the chunk goes back to the
+          // front of the queue with no attempt spent, the same accounting a
+          // full packet table gets. Without this the chunk is lost and the
+          // loop ends by throwing its own "no receipt" error, which names
+          // neither the chunk nor the radio's failure.
+          _consecutiveSendFailures++;
+          _sender.acknowledge(item.index, MediaSendResult.tableFull);
+          if (_consecutiveSendFailures >= maxConsecutiveSendFailures) rethrow;
+          continue;
+        }
         _sender.acknowledge(item.index, resultFor(result.status));
       }
     }
@@ -286,7 +309,14 @@ final class MediaDownload {
     final MediaTransfer? complete =
         _reassembler.add(chunk, now: now);
     _lastReassemblyRefusal = _reassembler.lastRefusal;
-    if (_lastReassemblyRefusal != null) return MediaIntake.duplicate;
+    if (_lastReassemblyRefusal != null) {
+      // A duplicate is normal traffic. Every other refusal is a datagram this
+      // build will not use, and calling a frame that names 65,535 chunks a
+      // duplicate would hide the only interesting thing about it.
+      return _lastReassemblyRefusal == MediaReassemblyRefusal.duplicate
+          ? MediaIntake.duplicate
+          : MediaIntake.refused;
+    }
     return complete == null ? MediaIntake.chunk : MediaIntake.complete;
   }
 
@@ -394,9 +424,16 @@ final class MediaTransferService {
       cost: MediaTransferCost(
         chunks: chunks.length,
         bytes: encoded.bytes.length,
-        // Every datagram is a full frame on air: the radio wraps the blob, so
-        // the cost is per chunk, not per payload byte.
-        airtime: estimator.forBytes(1) * chunks.length,
+        // Every datagram is its own frame on air: the radio wraps each blob in
+        // the datagram header and the packet it sends, so the cost is the sum
+        // over chunks of the bytes that datagram puts on air — not one byte
+        // per chunk, which understated a photo by roughly two orders of
+        // magnitude.
+        airtime: chunks.fold<Duration>(
+          Duration.zero,
+          (Duration sum, Uint8List chunk) => sum +
+              estimator.forBytes(ChannelDataLimits.airtimeBytesFor(chunk.length)),
+        ),
       ),
       withinBudget: encoded.withinBudget,
     ));

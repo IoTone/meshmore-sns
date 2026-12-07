@@ -1,29 +1,38 @@
 // Copyright (c) 2026 IoTone, Inc.
 // SPDX-License-Identifier: MIT
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
+
+import 'package:path_provider/path_provider.dart';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../chat/channel_read_store.dart';
 import '../chat/chat_actions.dart';
 import '../chat/composer_budget.dart';
 import '../chat/draft_store.dart';
+import '../chat/report_flow.dart';
 import '../chat/studio_message_row.dart';
 import '../gen/app_localizations.dart';
 import '../media/media_codec.dart';
 import '../media/media_composer.dart';
 import '../media/media_transfer.dart';
 import '../meshcore/airtime.dart';
+import '../meshcore/block_filter.dart';
+import '../meshcore/block_store.dart';
 import '../meshcore/chat_message.dart';
+import '../meshcore/history_export.dart';
+import '../meshcore/secure/store_export.dart';
 import '../places/place.dart';
 import '../places/place_echo.dart';
 import '../places/place_store.dart';
 import 'delivery_status_icon.dart';
 import '../meshcore/meshcore_controller.dart';
 import '../chat/history_retention_notice.dart';
-import '../notifications/notification_focus.dart';
+import '../chat/unread_counts.dart';
 import '../meshcore/message_heat.dart' show parseChannelSenderName;
 import '../bot/bot_guards.dart';
 import '../bot/bot_tag.dart';
@@ -33,6 +42,7 @@ import '../tts/tts_controller.dart';
 import '../ui/mm_page_header.dart';
 import '../ui/mm_scaffold.dart';
 import '../util/clock_model.dart';
+import '../util/share.dart';
 import '../ui/mm_shape.dart';
 import 'package:meshcore/meshcore.dart';
 
@@ -44,7 +54,12 @@ import 'package:meshcore/meshcore.dart';
 /// Lives inside [HomeShell]'s `PageView` (the shell owns the AppBar),
 /// so this is a plain [Column], not a [Scaffold].
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key});
+  const ChatScreen({super.key, this.isCurrent});
+
+  /// True when this tab is the one on screen. Null means "assume current",
+  /// which is what a widget test that builds the screen alone wants and what
+  /// the shell overrides with its own index.
+  final bool? isCurrent;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -95,6 +110,19 @@ class _ChatScreenState extends State<ChatScreen>
   /// `position` (which throws when there are no clients).
   bool _atBottom = true;
 
+  /// APP-E6 — the row a search hit asked for. It is tinted until the reader
+  /// scrolls or switches channel, and the key is what lets the list find it
+  /// after the jump.
+  String? _highlightId;
+  final GlobalKey _highlightKey = GlobalKey();
+  int _revealTries = 0;
+  Timer? _highlightTimer;
+
+  /// The message count this screen last marked read, so a rebuild does not
+  /// write the same mark again and a new message does write a new one.
+  int _markedCount = -1;
+  BlockFilter? _fallbackFilter;
+
   /// Vertical slack in pixels — within this we treat the user as
   /// "at the bottom" and keep auto-following. Generous enough to
   /// survive a single new-message row appending below them without
@@ -113,28 +141,19 @@ class _ChatScreenState extends State<ChatScreen>
     // newest message automatically or surface a jump-to-newest pill.
     _scroll.addListener(_onScroll);
 
-    // D8.20 — the channel on screen is not announced. The active slot can
-    // change without this widget rebuilding into a new state, so follow the
-    // controller rather than reading the index once.
+    // D8.20's "do not announce the thread I am reading" is the shell's
+    // record, not this page's: the page is kept alive once visited, so a
+    // write here would outlive the user leaving the tab.
     final MeshcoreController mc = context.read<MeshcoreController>();
-    _focusOwner = mc;
-    // Resolved once: `dispose` must not look up an ancestor, and the focus
-    // record outlives this screen's element by no more than this reference.
-    _focus = context.read<NotificationFocus?>();
+    _owner = mc;
     void listener() {
       if (!mounted) return;
-      // The cached record, not an ancestor lookup: the controller can notify
-      // while this element is being deactivated, where a lookup is illegal.
-      _focus?.openChannel = mc.activeChannel;
       _syncBudget(mc);
       _syncDraftScope(mc);
       _restoreIfFailed(mc);
     }
 
-    _focusListener = listener;
-    // A harness that builds this screen without the app-scoped focus record
-    // simply has nothing to suppress.
-    _focus?.openChannel = mc.activeChannel;
+    _listener = listener;
     mc.addListener(listener);
     _input.addListener(_onComposerChanged);
     _syncBudget(mc);
@@ -228,9 +247,8 @@ class _ChatScreenState extends State<ChatScreen>
     if (key != null) unawaited(DraftStore.save(key, text));
   }
 
-  MeshcoreController? _focusOwner;
-  VoidCallback? _focusListener;
-  NotificationFocus? _focus;
+  MeshcoreController? _owner;
+  VoidCallback? _listener;
 
   void _onScroll() {
     if (!_scroll.hasClients) return;
@@ -263,10 +281,114 @@ class _ChatScreenState extends State<ChatScreen>
     });
   }
 
+  /// APP-E6 — a hit opens the thread it came from.
+  ///
+  /// A direct message lives in its own route, so the hit pushes it; a channel
+  /// row switches to that channel and reveals the row in place.
+  /// One conversation as an `MMEX` passphrase file, then the share sheet.
+  Future<void> _exportThread(MeshcoreController mc) async {
+    final AppLocalizations l = AppLocalizations.of(context);
+    final int slot = mc.activeChannel;
+    final String key = HistoryExport.channelKey(slot);
+    final List<ChatMessage> rows = mc
+        .messagesFor(slot)
+        .where((ChatMessage m) => HistoryExport.threadKeyOf(m) == key)
+        .toList();
+    if (rows.isEmpty) return;
+    final String? passphrase = await showDialog<String>(
+      context: context,
+      builder: (BuildContext ctx) => _PassphraseDialog(l: l),
+    );
+    if (passphrase == null || !mounted) return;
+    try {
+      final Uint8List bytes = HistoryExport.encodeThread(
+        key: key,
+        messages: rows,
+        passphrase: passphrase,
+      );
+      final Directory dir = await getApplicationDocumentsDirectory();
+      final File file = File('${dir.path}/thread-$slot.mmex');
+      await file.writeAsBytes(bytes);
+      final bool shared = await Share.file(file.path,
+          mime: 'application/octet-stream', subject: l.chatExportAction);
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+          content:
+              Text(shared ? l.chatExportShared : l.chatExportDone(file.path))));
+    } on ExportRefused {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(l.chatExportFailed)));
+    }
+  }
+
+  Future<void> _openSearch(MeshcoreController mc) async {
+    final String? id = await context.push<String>('/chat/search');
+    if (id == null || !mounted) return;
+    ChatMessage? target;
+    for (final MapEntry<int, String> ch in mc.channels) {
+      for (final ChatMessage m in mc.messagesFor(ch.key)) {
+        if (m.id == id) {
+          target = m;
+          break;
+        }
+      }
+      if (target != null) break;
+    }
+    if (target == null) return;
+    final String? peer = target.peerPubKeyHex;
+    if (peer != null && peer.isNotEmpty) {
+      await context.push('/dm/$peer');
+      return;
+    }
+    mc.setActiveChannel(target.channelIdx);
+    _highlightTimer?.cancel();
+    setState(() {
+      _highlightId = id;
+      _revealTries = 0;
+    });
+    _scrollToHighlight(mc);
+    _highlightTimer = Timer(const Duration(seconds: 4), () {
+      if (!mounted) return;
+      setState(() => _highlightId = null);
+    });
+  }
+
+  /// Brings the highlighted row into view.
+  ///
+  /// A `ListView.builder` only builds what is near the viewport, so a row far
+  /// up the thread has no context to scroll to. The estimate jumps to where
+  /// the row should be; once it is built, `ensureVisible` finishes the job.
+  /// Bounded, because a row that was evicted by the cap has no position at all.
+  void _scrollToHighlight(MeshcoreController mc) {
+    if (!mounted) return;
+    final String? id = _highlightId;
+    if (id == null) return;
+    final List<ChatMessage> msgs = mc.messagesFor(mc.activeChannel);
+    final int idx = msgs.indexWhere((ChatMessage m) => m.id == id);
+    if (idx < 0) return;
+    final BuildContext? target = _highlightKey.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.4,
+        duration: const Duration(milliseconds: 220),
+      );
+      return;
+    }
+    if (_revealTries >= 4 || !_scroll.hasClients) return;
+    _revealTries++;
+    final double extent = _scroll.position.maxScrollExtent;
+    final double frac = msgs.length <= 1 ? 0 : idx / (msgs.length - 1);
+    _scroll.jumpTo((extent * frac).clamp(0.0, extent));
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _scrollToHighlight(mc));
+  }
+
   @override
   void dispose() {
-    if (_focusListener != null) _focusOwner?.removeListener(_focusListener!);
-    _focus?.openChannel = null;
+    _highlightTimer?.cancel();
+    if (_listener != null) _owner?.removeListener(_listener!);
     _scroll.removeListener(_onScroll);
     _input.removeListener(_onComposerChanged);
     _draftTimer?.cancel();
@@ -318,6 +440,15 @@ class _ChatScreenState extends State<ChatScreen>
         break;
       case ChatAction.retry:
         await mc.retryMessage(m.id);
+        break;
+      case ChatAction.report:
+        if (!mounted) return;
+        await reportMessage(
+          context,
+          m,
+          threadName: mc.activeChannelName,
+          senderDisplayName: parseChannelSenderName(m.text),
+        );
         break;
       case ChatAction.delete:
         if (!mounted) return;
@@ -395,6 +526,50 @@ class _ChatScreenState extends State<ChatScreen>
     _autoScroll(msgs.length);
     final AppLocalizations l = AppLocalizations.of(context);
 
+    // Channel unread (register §2: only DM unread existed). The badge is
+    // per channel and skips blocked rows, and the mark moves only while this
+    // tab is the one on screen and the reader is at the bottom of the thread.
+    final ChannelReadStore? reads = context.watch<ChannelReadStore?>();
+    final BlockStore? blocks = context.watch<BlockStore?>();
+    final BlockFilter filter = blocks == null
+        ? (_fallbackFilter ??= BlockFilter(BlockStore()))
+        : BlockFilter(blocks);
+    // A badge is about a channel this screen is not showing, so the build has
+    // to notice a message arriving anywhere. The total count is the cheapest
+    // value that moves when it does; a per-channel map would compare by
+    // identity and rebuild on every unrelated notification.
+    final int allMessages = context.select<MeshcoreController, int>(
+      (MeshcoreController c) {
+        int n = 0;
+        for (final MapEntry<int, String> ch in c.channels) {
+          n += c.messagesFor(ch.key).length;
+        }
+        return n;
+      },
+    );
+    final Map<int, int> unread = allMessages == 0
+        ? const <int, int>{}
+        : UnreadCounts.perChannel(
+            channels: channels.map((MapEntry<int, String> e) => e.key),
+            history: mc.messagesFor,
+            reads: reads,
+            filter: filter,
+          );
+    if (reads != null &&
+        (widget.isCurrent ?? true) &&
+        _atBottom &&
+        msgs.isNotEmpty &&
+        _markedCount != msgs.length) {
+      _markedCount = msgs.length;
+      final int channel = active;
+      final ChatMessage newest = msgs.last;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(reads.markRead(channel,
+            at: newest.at.add(const Duration(milliseconds: 1))));
+      });
+    }
+
     return MmScaffold(
       child: Column(
       children: <Widget>[
@@ -412,17 +587,58 @@ class _ChatScreenState extends State<ChatScreen>
               for (final MapEntry<int, String> ch in channels)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: ChoiceChip(
-                    label: Text(ch.value),
+                  child: Semantics(
+                    label: (unread[ch.key] ?? 0) > 0
+                        ? '${ch.value}, ${l.chatUnread(unread[ch.key]!)}'
+                        : ch.value,
                     selected: ch.key == active,
-                    labelStyle: TextStyle(
-                      color: ch.key == active
-                          ? Theme.of(context).colorScheme.onPrimary
-                          : Theme.of(context).colorScheme.onSurface,
-                      fontWeight:
-                          ch.key == active ? FontWeight.w600 : FontWeight.w400,
+                    button: true,
+                    excludeSemantics: true,
+                    child: ChoiceChip(
+                      label: Text(ch.value),
+                      selected: ch.key == active,
+                      avatar: (unread[ch.key] ?? 0) > 0
+                          ? _UnreadBadge(
+                              key: ValueKey<String>('unread-${ch.key}'),
+                              count: unread[ch.key]!,
+                              onSelectedColor: ch.key == active,
+                            )
+                          : null,
+                      labelStyle: TextStyle(
+                        color: ch.key == active
+                            ? cs.onPrimary
+                            : cs.onSurface,
+                        fontWeight: ch.key == active
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                      ),
+                      onSelected: (_) => mc.setActiveChannel(ch.key),
                     ),
-                    onSelected: (_) => mc.setActiveChannel(ch.key),
+                  ),
+                ),
+              // APP-E6 — search sits at the end of the strip, where the
+              // strip's own subject (which channel) is already decided.
+              if (msgs.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: IconButton(
+                    key: const ValueKey<String>('chat-search'),
+                    tooltip: l.chatSearchAction,
+                    onPressed: () => _openSearch(mc),
+                    icon: const Icon(Icons.search),
+                  ),
+                ),
+              // APP-E4 - one conversation leaves as its own passphrase file.
+              // The file is app-private, so it goes to the share sheet rather
+              // than being named in a snackbar the user cannot reach.
+              if (msgs.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: IconButton(
+                    key: const ValueKey<String>('chat-export-thread'),
+                    tooltip: l.chatExportAction,
+                    onPressed: () => _exportThread(mc),
+                    icon: const Icon(Icons.ios_share),
                   ),
                 ),
               // Manage channels: a chip, not a "#" icon next to the
@@ -474,18 +690,26 @@ class _ChatScreenState extends State<ChatScreen>
                         padding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 8),
                         itemCount: msgs.length,
-                        itemBuilder: (BuildContext ctx, int i) =>
-                            _MessageRow(
-                          msgs[i],
-                          onAction: () => _onAction(mc, msgs[i]),
-                          // The DR Pop name tag shows the cadence since this
-                          // identity last spoke; only that mode reads it, so
-                          // only compute it there.
-                          sinceLast:
-                              _chatModeFor(ctx.skin.preset) == _ChatMode.block
-                                  ? _sinceLastFromSame(msgs, i)
-                                  : null,
-                        ),
+                        itemBuilder: (BuildContext ctx, int i) {
+                          final bool lit = msgs[i].id == _highlightId;
+                          final Widget row = _MessageRow(
+                            msgs[i],
+                            key: lit ? _highlightKey : null,
+                            onAction: () => _onAction(mc, msgs[i]),
+                            // The DR Pop name tag shows the cadence since
+                            // this identity last spoke; only that mode reads
+                            // it, so only compute it there.
+                            sinceLast: _chatModeFor(ctx.skin.preset) ==
+                                    _ChatMode.block
+                                ? _sinceLastFromSame(msgs, i)
+                                : null,
+                          );
+                          if (!lit) return row;
+                          return ColoredBox(
+                            color: cs.secondaryContainer,
+                            child: row,
+                          );
+                        },
                       ),
               ),
               // The pill only appears when the user is NOT at the
@@ -586,7 +810,8 @@ _ChatMode _chatModeFor(MmThemePreset p) => switch (p) {
     };
 
 class _MessageRow extends StatelessWidget {
-  const _MessageRow(this.m, {required this.onAction, this.sinceLast});
+  const _MessageRow(this.m,
+      {super.key, required this.onAction, this.sinceLast});
   final ChatMessage m;
   final VoidCallback onAction;
 
@@ -1172,6 +1397,91 @@ class _ComposerCounter extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+
+/// The count a channel chip carries while it has unread messages.
+///
+/// A count, not a dot: the register asks for per-channel unread counts, and a
+/// bare dot makes the reader open a channel to learn whether it was one
+/// message or forty. The colour follows the chip's own selected state so the
+/// number stays legible on both.
+class _UnreadBadge extends StatelessWidget {
+  const _UnreadBadge(
+      {super.key, required this.count, required this.onSelectedColor});
+
+  final int count;
+  final bool onSelectedColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final MmSkin skin = context.skin;
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: skin.space.step(1)),
+      constraints: BoxConstraints(minWidth: skin.space.step(5)),
+      decoration: BoxDecoration(
+        color: onSelectedColor ? cs.onPrimary : cs.primary,
+        borderRadius: BorderRadius.circular(skin.shape.cornerSize),
+      ),
+      child: Text(
+        count > 99 ? '99+' : '$count',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: skin.type.sizeMicro,
+          fontWeight: FontWeight.w700,
+          color: onSelectedColor ? cs.primary : cs.onPrimary,
+        ),
+      ),
+    );
+  }
+}
+
+/// The passphrase a thread export travels with. The store's own key never
+/// leaves the Keystore, so a file that must open years later carries its own.
+class _PassphraseDialog extends StatefulWidget {
+  const _PassphraseDialog({required this.l});
+
+  final AppLocalizations l;
+
+  @override
+  State<_PassphraseDialog> createState() => _PassphraseDialogState();
+}
+
+class _PassphraseDialogState extends State<_PassphraseDialog> {
+  final TextEditingController _input = TextEditingController();
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.l.chatExportTitle),
+      content: TextField(
+        key: const ValueKey<String>('chat-export-passphrase'),
+        controller: _input,
+        obscureText: true,
+        autofocus: true,
+        decoration: InputDecoration(labelText: widget.l.chatExportPassphrase),
+        onSubmitted: (String v) => Navigator.of(context).pop(v),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(widget.l.cancel),
+        ),
+        FilledButton(
+          key: const ValueKey<String>('chat-export-confirm'),
+          onPressed: () => Navigator.of(context).pop(_input.text),
+          child: Text(widget.l.chatExportConfirm),
+        ),
+      ],
     );
   }
 }

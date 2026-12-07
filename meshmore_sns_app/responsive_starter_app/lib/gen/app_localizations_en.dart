@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -2467,6 +2466,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notifTitleSos => 'Emergency alert';
 
   @override
+  String get notifBodySos =>
+      'Open the app for the position. The alert carries coordinates that this phone does not show on the lock screen.';
+
+  @override
   String get notifSectionTitle => 'Notifications';
 
   @override
@@ -3956,12 +3959,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deviceNowParams(
-    String freq,
-    String bw,
-    String sf,
-    String cr,
-    String tx,
-  ) {
+      String freq, String bw, String sf, String cr, String tx) {
     return 'device now: ${freq}MHz ${bw}kHz SF$sf CR$cr ${tx}dBm';
   }
 
@@ -4156,12 +4154,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String networksSummary(
-    String freq,
-    String bw,
-    String sf,
-    String cr,
-    String ph,
-  ) {
+      String freq, String bw, String sf, String cr, String ph) {
     return '$freq MHz · $bw kHz · SF$sf · CR$cr · path hash $ph';
   }
 
@@ -4384,6 +4377,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get placeExportLedger => 'Export ledger';
+
+  @override
+  String get placeExportShared => 'Ledger ready to share.';
 
   @override
   String placeExportDone(String path) {
@@ -4658,6 +4654,15 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sosStopHint =>
       'Stops the repeats on this phone. Nothing is sent, so nobody is told.';
+
+  @override
+  String sosMissedSends(int count) {
+    return 'Not sent while the app was asleep: $count';
+  }
+
+  @override
+  String get sosSendFailed =>
+      'The radio refused a repeat. The schedule continues.';
 
   @override
   String get sosDefaultWords => 'I need help';
@@ -5003,7 +5008,164 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fieldExportAction => 'Export this session';
 
   @override
+  String get fieldExportShared => 'Field record ready to share.';
+
+  @override
   String fieldExportDone(String path) {
     return 'Field record written. The path is on the clipboard: $path';
   }
+
+  @override
+  String get chatSearchAction => 'Search messages';
+
+  @override
+  String get chatExportAction => 'Export this conversation';
+
+  @override
+  String get chatExportTitle => 'Passphrase for the exported file';
+
+  @override
+  String get chatExportPassphrase => 'Passphrase';
+
+  @override
+  String get chatExportConfirm => 'Export';
+
+  @override
+  String get chatExportShared => 'Conversation ready to share.';
+
+  @override
+  String chatExportDone(String path) {
+    return 'Conversation saved to $path';
+  }
+
+  @override
+  String get chatExportFailed =>
+      'The conversation could not be written. Nothing was exported.';
+
+  @override
+  String get chatSearchHint => 'Search stored history';
+
+  @override
+  String get chatSearchPrompt =>
+      'Type to search the messages this device stored.';
+
+  @override
+  String chatSearchNoResults(String query) {
+    return 'No message matches “$query”.';
+  }
+
+  @override
+  String chatSearchHidden(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count matches hidden by a block',
+      one: '1 match hidden by a block',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatSearchTruncated(int count) {
+    return 'Showing the newest $count matches. Narrow the search to see the rest.';
+  }
+
+  @override
+  String chatSearchRetention(int cap) {
+    return 'This device keeps the newest $cap messages, so older ones are not searched.';
+  }
+
+  @override
+  String get chatSearchDm => 'Direct message';
+
+  @override
+  String chatUnread(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unread',
+      one: '1 unread',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get blockedKeysTitle => 'Blocked keys';
+
+  @override
+  String blockedKeysSubtitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count keys blocked',
+      one: '1 key blocked',
+      zero: 'No key is blocked',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get blockedKeysEmpty =>
+      'No key is blocked. Blocking a key hides what it sends — messages, notifications, places — on this device.';
+
+  @override
+  String get blockedKeysCannotStop =>
+      'A block is local to this app. The radio still receives and relays the packet; what stops is what this app shows.';
+
+  @override
+  String get blockedKeysUnblock => 'Unblock';
+
+  @override
+  String blockedKeysSince(String when) {
+    return 'Blocked $when';
+  }
+
+  @override
+  String get blockedKeysUnknownName => 'No name known';
+
+  @override
+  String blockedKeysCapacity(int cap) {
+    return 'The list is full: $cap keys. Unblock one before adding another.';
+  }
+
+  @override
+  String blockedKeysUnblocked(String name) {
+    return '$name is unblocked. Their messages appear again.';
+  }
+
+  @override
+  String get blockedKeysUnblockedUnnamed =>
+      'The key is unblocked. Its messages appear again.';
+
+  @override
+  String get reportAction => 'Report…';
+
+  @override
+  String get reportSheetTitle => 'Report this message';
+
+  @override
+  String get reportObservationLabel => 'What did you see? (optional)';
+
+  @override
+  String get reportNothingSent =>
+      'Nothing was sent. The app wrote a file on this device; you decide where it goes.';
+
+  @override
+  String reportBundleWritten(String path) {
+    return 'Bundle written: $path';
+  }
+
+  @override
+  String get reportCopyBundle => 'Copy the bundle';
+
+  @override
+  String get reportCopied => 'Bundle copied.';
+
+  @override
+  String get blockedKeysNotPersisted =>
+      'This list could not be saved on this device. It filters for now and will be empty after a restart.';
+
+  @override
+  String get reportActionSub =>
+      'Writes a file on this device for you to send. Nothing is transmitted.';
 }

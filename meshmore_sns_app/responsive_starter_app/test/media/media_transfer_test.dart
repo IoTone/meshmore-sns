@@ -21,6 +21,11 @@ MediaPhoto photo(int width, int height) => MediaPhoto(
       rgba: Uint8List(width * height * 4),
     );
 
+/// The failure a radio call throws when the link is gone rather than busy.
+final class _LinkGone implements Exception {
+  const _LinkGone();
+}
+
 /// A clock a test moves by hand, so a transfer that would take a minute of
 /// wall time costs nothing here.
 final class TestClock {
@@ -69,12 +74,37 @@ void main() {
         byteBudget: 2000,
       );
       final MediaTransferPlan plan = (outcome as MediaPrepared).plan;
-      // 900 bytes at 150 per chunk is six chunks, six datagrams on air.
+      // 900 bytes at 150 per chunk is six chunks, six datagrams on air. Each
+      // datagram is a full frame: 12 header bytes and 150 payload bytes, plus
+      // the four bytes of datagram header the radio adds before the blob, so
+      // 166 bytes of airtime at the flat 4 ms/byte estimate is 664 ms — the
+      // number the cost line has to show before anyone taps Send.
       expect(plan.payloadId, 42);
       expect(plan.chunks.length, 6);
       expect(plan.cost.chunks, 6);
       expect(plan.cost.bytes, 900);
-      expect(plan.cost.airtime, const Duration(milliseconds: 24));
+      expect(plan.cost.airtime, const Duration(milliseconds: 3984));
+    });
+
+    test('a short last chunk is charged for what it actually carries', () async {
+      final TestClock clock = TestClock();
+      final MediaTransferService service = MediaTransferService(
+        codec: FakeMediaCodec(encodedBytes: 460),
+        estimator: const AirtimeEstimator(millisPerByte: 4),
+        clock: clock.call,
+        newPayloadId: () => 7,
+      );
+      final MediaPreparation outcome = await service.prepare(
+        photo(320, 240),
+        channelPsk: List<int>.filled(16, 0x11),
+        byteBudget: 2000,
+      );
+      final MediaTransferPlan plan = (outcome as MediaPrepared).plan;
+      // Three full datagrams of 150 and one of 10: charging every chunk as if
+      // it were full would overstate the last one by 140 bytes of airtime.
+      expect(plan.chunks.length, 4);
+      expect(
+          plan.cost.airtime, const Duration(milliseconds: 4 * (3 * 166 + 26)));
       expect(plan.withinBudget, isTrue);
     });
 
@@ -217,6 +247,69 @@ void main() {
           reason: 'the radio drops a packet it has already seen');
     });
 
+    test('a thrown send puts the chunk back instead of losing it', () async {
+      final TestClock clock = TestClock();
+      final MediaUpload upload = MediaUpload(
+        plan: MediaTransferPlan(
+          payloadId: 9,
+          kind: MediaKind.image,
+          photo: photo(320, 240),
+          payload: Uint8List(150),
+          chunks: MediaChunkCodec.split(List<int>.filled(150, 7),
+              payloadId: 9, kind: MediaKind.image),
+          cost: const MediaTransferCost(
+              chunks: 1, bytes: 150, airtime: Duration(milliseconds: 4)),
+          withinBudget: true,
+        ),
+        clock: clock.call,
+        wait: clock.wait,
+      );
+      int calls = 0;
+      final MediaReceipt receipt = await upload.run((Uint8List blob) async {
+        calls++;
+        if (calls == 1) throw StateError('the link went away');
+        return const ChannelDataSendResult(ChannelDataSendStatus.accepted);
+      });
+      // Two calls, one receipt, no resend: the chunk went out once.
+      expect(calls, 2);
+      expect(receipt.chunks, 1);
+      expect(receipt.resends, 0);
+      expect(upload.sent, 1);
+    });
+
+    test('a run of thrown sends reports the link failure, not a lost receipt',
+        () async {
+      final TestClock clock = TestClock();
+      final MediaUpload upload = MediaUpload(
+        plan: MediaTransferPlan(
+          payloadId: 10,
+          kind: MediaKind.image,
+          photo: photo(320, 240),
+          payload: Uint8List(150),
+          chunks: MediaChunkCodec.split(List<int>.filled(150, 8),
+              payloadId: 10, kind: MediaKind.image),
+          cost: const MediaTransferCost(
+              chunks: 1, bytes: 150, airtime: Duration(milliseconds: 4)),
+          withinBudget: true,
+        ),
+        clock: clock.call,
+        wait: clock.wait,
+      );
+      int calls = 0;
+      await expectLater(
+        upload.run((Uint8List blob) async {
+          calls++;
+          throw const _LinkGone();
+        }),
+        throwsA(isA<_LinkGone>()),
+      );
+      // The first throw is treated as a busy link and retried; the third one
+      // in a row is the link being gone, so the transfer stops and says so
+      // instead of looping or reporting a lost receipt.
+      expect(calls, 3,
+          reason: 'a run of throws is a dead link, not a busy one');
+    });
+
     test('a peer request resends exactly what it asked for, once', () async {
       final TestClock clock = TestClock();
       final MediaUpload upload = MediaUpload(
@@ -272,6 +365,28 @@ void main() {
       expect(download.requestBytesFor(21), isNull,
           reason: 'a complete transfer has nothing to ask for');
       expect(download.payloadFor(21), hasLength(320));
+    });
+
+    test('a frame naming too many chunks is refused, not called a duplicate',
+        () {
+      final MediaDownload download = MediaDownload();
+      // A chunk whose header is well formed — the CRC is right, so the parse
+      // succeeds — but whose count field names far more chunks than the pool
+      // will hold.
+      final Uint8List data = Uint8List(8);
+      final Uint8List forged = Uint8List(MediaChunkCodec.headerBytes + 8);
+      final ByteData view = ByteData.sublistView(forged);
+      forged[0] = MediaChunkCodec.version << 4;
+      forged[1] = MediaKind.image.code;
+      view.setUint32(2, 44);
+      view.setUint16(6, 0);
+      view.setUint16(8, 0xFFFF);
+      view.setUint16(10, MediaChunkCodec.crc16(data));
+      forged.setRange(MediaChunkCodec.headerBytes, forged.length, data);
+      expect(download.accept(forged), MediaIntake.refused);
+      expect(download.lastReassemblyRefusal,
+          MediaReassemblyRefusal.countTooLarge);
+      expect(download.transfers, isEmpty);
     });
 
     test('a request is routed away from the reassembler', () {

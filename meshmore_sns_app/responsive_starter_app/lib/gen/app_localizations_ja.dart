@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -2369,6 +2368,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get notifTitleSos => '緊急アラート';
 
   @override
+  String get notifBodySos => '位置はアプリで確認してください。警報には座標が含まれますが、ロック画面には表示しません。';
+
+  @override
   String get notifSectionTitle => '通知';
 
   @override
@@ -3819,12 +3821,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String deviceNowParams(
-    String freq,
-    String bw,
-    String sf,
-    String cr,
-    String tx,
-  ) {
+      String freq, String bw, String sf, String cr, String tx) {
     return 'デバイスの現在値: ${freq}MHz ${bw}kHz SF$sf CR$cr ${tx}dBm';
   }
 
@@ -4015,12 +4012,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String networksSummary(
-    String freq,
-    String bw,
-    String sf,
-    String cr,
-    String ph,
-  ) {
+      String freq, String bw, String sf, String cr, String ph) {
     return '$freq MHz · $bw kHz · SF$sf · CR$cr · パスハッシュ $ph';
   }
 
@@ -4238,6 +4230,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get placeExportLedger => '台帳を書き出す';
+
+  @override
+  String get placeExportShared => '台帳を共有できます。';
 
   @override
   String placeExportDone(String path) {
@@ -4507,6 +4502,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sosStopHint => 'この端末での繰り返しを止めます。送信しないため、誰にも伝わりません。';
+
+  @override
+  String sosMissedSends(int count) {
+    return 'アプリのスリープ中に送信できなかった回数: $count';
+  }
+
+  @override
+  String get sosSendFailed => '無線が繰り返し送信を拒否しました。スケジュールは継続します。';
 
   @override
   String get sosDefaultWords => '助けが必要です';
@@ -4827,7 +4830,157 @@ class AppLocalizationsJa extends AppLocalizations {
   String get fieldExportAction => 'このセッションを書き出す';
 
   @override
+  String get fieldExportShared => '現地記録を共有できます。';
+
+  @override
   String fieldExportDone(String path) {
     return '現地記録を書き出しました。パスはクリップボードにあります: $path';
   }
+
+  @override
+  String get chatSearchAction => 'メッセージを検索';
+
+  @override
+  String get chatExportAction => 'この会話を書き出す';
+
+  @override
+  String get chatExportTitle => '書き出すファイルのパスフレーズ';
+
+  @override
+  String get chatExportPassphrase => 'パスフレーズ';
+
+  @override
+  String get chatExportConfirm => '書き出す';
+
+  @override
+  String get chatExportShared => '会話を共有できます。';
+
+  @override
+  String chatExportDone(String path) {
+    return '会話を保存しました: $path';
+  }
+
+  @override
+  String get chatExportFailed => '会話を書き出せませんでした。何も書き出していません。';
+
+  @override
+  String get chatSearchHint => '保存済みの履歴を検索';
+
+  @override
+  String get chatSearchPrompt => '入力すると、この端末に保存されたメッセージを検索します。';
+
+  @override
+  String chatSearchNoResults(String query) {
+    return '「$query」に一致するメッセージはありません。';
+  }
+
+  @override
+  String chatSearchHidden(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ブロックにより$count件の一致を非表示',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatSearchTruncated(int count) {
+    return '最新の$count件を表示しています。絞り込むと残りを確認できます。';
+  }
+
+  @override
+  String chatSearchRetention(int cap) {
+    return 'この端末は最新の$cap件を保持するため、それより古いメッセージは検索されません。';
+  }
+
+  @override
+  String get chatSearchDm => 'ダイレクトメッセージ';
+
+  @override
+  String chatUnread(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '未読$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get blockedKeysTitle => 'ブロックした鍵';
+
+  @override
+  String blockedKeysSubtitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件の鍵をブロック中',
+      zero: 'ブロックした鍵はありません',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get blockedKeysEmpty =>
+      'ブロックした鍵はありません。鍵をブロックすると、その相手からのメッセージ・通知・プレイスがこの端末で非表示になります。';
+
+  @override
+  String get blockedKeysCannotStop =>
+      'ブロックはこのアプリ内だけの設定です。無線は今もパケットを受信・中継します。止まるのはこのアプリの表示だけです。';
+
+  @override
+  String get blockedKeysUnblock => 'ブロック解除';
+
+  @override
+  String blockedKeysSince(String when) {
+    return '$whenにブロック';
+  }
+
+  @override
+  String get blockedKeysUnknownName => '名前は不明';
+
+  @override
+  String blockedKeysCapacity(int cap) {
+    return 'リストが上限（$cap件）です。追加する前に1件解除してください。';
+  }
+
+  @override
+  String blockedKeysUnblocked(String name) {
+    return '$nameのブロックを解除しました。メッセージが再び表示されます。';
+  }
+
+  @override
+  String get blockedKeysUnblockedUnnamed => 'ブロックを解除しました。メッセージが再び表示されます。';
+
+  @override
+  String get reportAction => '報告…';
+
+  @override
+  String get reportSheetTitle => 'このメッセージを報告';
+
+  @override
+  String get reportObservationLabel => '何を見ましたか？（任意）';
+
+  @override
+  String get reportNothingSent =>
+      '何も送信していません。アプリはこの端末にファイルを作成しただけです。送り先はあなたが決めます。';
+
+  @override
+  String reportBundleWritten(String path) {
+    return 'バンドルを書き出しました: $path';
+  }
+
+  @override
+  String get reportCopyBundle => 'バンドルをコピー';
+
+  @override
+  String get reportCopied => 'バンドルをコピーしました。';
+
+  @override
+  String get blockedKeysNotPersisted =>
+      'この一覧を端末に保存できませんでした。今は機能しますが、再起動後は空になります。';
+
+  @override
+  String get reportActionSub => '送信先を選べるよう、端末にファイルを作成します。自動送信はしません。';
 }
