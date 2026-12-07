@@ -343,12 +343,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           // R95's half stays: a strip tap jumps in one frame with one cue, and a
           // vertical drag on the strip steps one view.
           //
-          // The Map therefore has no swipe exit at all: `MmEdgeSwipe` (R67) was
-          // written for exactly this and is mounted nowhere. It is not mounted
-          // here because its bands are opaque hit-test targets, and the map's
-          // right edge is where its control column lives — the interaction has to
-          // be checked on a handset before it goes in, and a strip tap already
-          // changes view from the map.
+          // The Map therefore has no swipe exit at all, by the owner's ruling of
+          // 2026-11-11: a drag that starts near an edge is a pan, not a page
+          // turn, so the edge bands that were written for it (R67) are gone
+          // rather than unmounted. Back and the strip still leave the map.
           body: ValueListenableBuilder<bool>(
             valueListenable: shellDragClaim.claimed,
             builder: (BuildContext _, bool gridOwnsDrag, Widget? __) {
@@ -715,11 +713,18 @@ class _GroupLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(first ? 0 : 16, first ? 8 : 18, 16, 6),
+      padding: EdgeInsets.fromLTRB(
+          first ? 0 : skin.space.screenEdge,
+          first ? skin.space.rowGap : skin.space.sectionGap - skin.space.step(3),
+          skin.space.screenEdge,
+          skin.space.step(3)),
       child: Text(text, style: mmSectionLabelStyle(skin)),
     );
   }
 }
+
+/// The link glyph's box, in pixels. Both halves of the mark are drawn to it.
+const double _glyphBox = 22;
 
 /// Always-visible radio link state (every primary view). Tap → the
 /// Diagnostics & connect screen.
@@ -843,7 +848,9 @@ class RadioLinkIndicator extends StatelessWidget {
             ),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            padding: EdgeInsets.symmetric(
+                horizontal: context.skin.space.rowInset,
+                vertical: context.skin.space.step(2) + 1),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
@@ -895,7 +902,9 @@ class _StripBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final MmSkin skin = context.skin;
     return SizedBox(
-      height: 22,
+      // The link glyph's own box: it holds a two-outline icon whose halves are
+      // drawn to it. Geometry, not rhythm.
+      height: _glyphBox,
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.center,

@@ -33,6 +33,12 @@ import '../ui/mm_scaffold.dart';
 import 'node_detail_sheet.dart';
 import 'package:meshcore/meshcore.dart';
 
+
+/// The time column's width at 1x text, in pixels, before the text scale is
+/// applied. It holds a five-character stamp, so it is geometry rather than a
+/// rhythm value.
+const double _timeGutter = 56;
+
 /// 1:1 direct-message thread with a peer (P2P). The MeshCore
 /// companion protocol carries DMs over `CMD_SEND_TXT_MSG` (0x02)
 /// addressed by the first 6 bytes of the peer's pubkey, and
@@ -324,6 +330,15 @@ class _DmScreenState extends State<DmScreen> {
   void _send(MeshcoreController mc) {
     final String t = _input.text;
     if (t.trim().isEmpty) return;
+    // The send button is disabled for a blocked key, but the text field's own
+    // send action is not, so the refusal is stated here as well as on the row.
+    if (mc.isPeerBlocked(widget.peerPubKeyHex)) {
+      context.cue?.play(CueKind.taskError);
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).dmBlockedRefused)),
+      );
+      return;
+    }
     final String? key = _draftKey;
     // Cleared on the send, put back by [_restoreIfFailed] if the row fails.
     if (key != null) {
@@ -453,6 +468,10 @@ class _DmScreenState extends State<DmScreen> {
     // One message in flight per contact: the composer says so rather than
     // accepting a tap the controller would refuse.
     final bool waiting = mc.hasUnsettledDmTo(widget.peerPubKeyHex);
+    // A blocked key is refused here rather than at the controller, because the
+    // reader needs the reason and not a message that vanishes. The controller
+    // refuses too, for the callers that are not a composer.
+    final bool blocked = mc.isPeerBlocked(widget.peerPubKeyHex);
     final AppLocalizations l = AppLocalizations.of(context);
     final MmSkin skin = context.skin;
     final List<ChatMessage> msgs = mc.dmHistoryFor(widget.peerPubKeyHex);
@@ -539,6 +558,11 @@ class _DmScreenState extends State<DmScreen> {
                                       style: TextStyle(
                                           color: cs.onSurfaceVariant,
                                           fontSize: skin.type.sizeSm)),
+                                if (blocked)
+                                  Text(l.dmBlockedNotice,
+                                      style: TextStyle(
+                                          color: cs.onSurfaceVariant,
+                                          fontSize: skin.type.sizeSm)),
                               ],
                             ),
                           ),
@@ -550,10 +574,15 @@ class _DmScreenState extends State<DmScreen> {
                           // second send to the same contact can overwrite the
                           // first one's entry.
                           IconButton(
-                            tooltip: waiting ? l.dmWaiting : l.dmSend,
+                            tooltip: blocked
+                                ? l.dmBlockedNotice
+                                : waiting
+                                    ? l.dmWaiting
+                                    : l.dmSend,
                             onPressed: _input.text.trim().isEmpty ||
                                     !_budget.canSend(_input.text) ||
                                     waiting ||
+                                    blocked ||
                                     !mc.isReady
                                 ? null
                                 : () => _send(mc),
@@ -616,7 +645,8 @@ class _DmRow extends StatelessWidget {
             // 1.3x a 56 dp box wrapped a five-character time one character
             // per line.
             SizedBox(
-              width: 56 * MediaQuery.textScalerOf(context).scale(1),
+              width: _timeGutter *
+                  MediaQuery.textScalerOf(context).scale(1),
               child: Text('$time $tag',
                   maxLines: 1,
                   softWrap: false,

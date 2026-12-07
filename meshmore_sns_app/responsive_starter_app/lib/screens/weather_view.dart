@@ -125,10 +125,8 @@ class _WeatherViewState extends State<WeatherView> {
     );
 
     // Measured (sensor) telemetry section.
-    final List<double> temps = <double>[
-      for (final _Reading r in readings)
-        if (r.t.temperatureC != null) r.t.temperatureC!,
-    ];
+    final WeatherTemperatureSummary? summary = WeatherTemperatureSummary.from(
+        <NodeTelemetry>[for (final _Reading r in readings) r.t]);
     readings.sort((_Reading a, _Reading b) =>
         (b.t.temperatureC ?? -999).compareTo(a.t.temperatureC ?? -999));
 
@@ -154,15 +152,29 @@ class _WeatherViewState extends State<WeatherView> {
         onAction: () => context.push('/settings/app'),
       ));
     } else {
-      if (temps.isNotEmpty) {
+      if (summary != null) {
+        // The count is the set the three numbers are computed over, not the set
+        // of nodes that reported anything. Whatever reports something else is
+        // named on the line below instead of being folded into this count.
         measured.add(_SummaryCard(
-          count: readings.length,
-          minC: temps.reduce((double a, double b) => a < b ? a : b),
-          maxC: temps.reduce((double a, double b) => a > b ? a : b),
-          avgC: temps.reduce((double a, double b) => a + b) / temps.length,
+          count: summary.count,
+          minC: summary.minC,
+          maxC: summary.maxC,
+          avgC: summary.avgC,
           cs: cs,
           l: l,
         ));
+        if (summary.other > 0) {
+          measured.add(Padding(
+            padding: const EdgeInsets.only(top: 6, left: 4),
+            child: Text(
+              l.weatherReportingOther(summary.other),
+              style: TextStyle(
+                  color: cs.onSurfaceVariant,
+                  fontSize: context.skin.type.sizeMicro),
+            ),
+          ));
+        }
       }
       measured.add(const SizedBox(height: 8));
       for (final _Reading r in readings) {
@@ -192,7 +204,7 @@ class _WeatherViewState extends State<WeatherView> {
             ],
           ),
         ],
-        const SizedBox(height: 14),
+        SizedBox(height: context.skin.space.sectionGap),
         Text(l.weatherMeasuredHeader,
             style: TextStyle(
                 color: cs.onSurfaceVariant,
@@ -239,6 +251,55 @@ class _Reading {
   final bool isSelf;
   final String? pubKeyHex;
   final NodeTelemetry t;
+}
+
+/// The temperature band: the three numbers and the set they are computed over.
+///
+/// It is a separate value rather than three locals in `build` because the count
+/// and the figures used to be taken from different sets. A node that reported
+/// humidity and no temperature was counted in "N reporting" and left out of
+/// min, average and max, so the card stated a number none of its own figures
+/// came from. The count here is exactly the set the three numbers come from,
+/// and [other] says how many reported something else so they are named instead
+/// of silently missing.
+class WeatherTemperatureSummary {
+  const WeatherTemperatureSummary._({
+    required this.count,
+    required this.other,
+    required this.minC,
+    required this.maxC,
+    required this.avgC,
+  });
+
+  /// What [telemetries] says, or null when none of them carries a temperature.
+  static WeatherTemperatureSummary? from(List<NodeTelemetry> telemetries) {
+    final List<double> temps = <double>[
+      for (final NodeTelemetry t in telemetries)
+        if (t.temperatureC != null) t.temperatureC!,
+    ];
+    if (temps.isEmpty) return null;
+    int other = 0;
+    for (final NodeTelemetry t in telemetries) {
+      if (t.temperatureC == null && t.hasEnvironment) other++;
+    }
+    return WeatherTemperatureSummary._(
+      count: temps.length,
+      other: other,
+      minC: temps.reduce((double a, double b) => a < b ? a : b),
+      maxC: temps.reduce((double a, double b) => a > b ? a : b),
+      avgC: temps.reduce((double a, double b) => a + b) / temps.length,
+    );
+  }
+
+  /// How many nodes the three figures below are computed over.
+  final int count;
+
+  /// How many more reported environment data but no temperature.
+  final int other;
+
+  final double minC;
+  final double maxC;
+  final double avgC;
 }
 
 /// Map a temperature to a cold→hot colour ramp (blue → teal → amber →
@@ -290,7 +351,9 @@ class _SummaryCard extends StatelessWidget {
           ],
         );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: EdgeInsets.symmetric(
+          horizontal: context.skin.space.screenEdge,
+          vertical: context.skin.space.rowInset),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(alpha: .4),
         borderRadius: mmRadius(context, 14),
@@ -302,7 +365,7 @@ class _SummaryCard extends StatelessWidget {
           Text(l.weatherReporting(count),
               style: TextStyle(
                   color: cs.onSurfaceVariant, fontSize: context.skin.type.sizeSm, letterSpacing: 2)),
-          const SizedBox(height: 10),
+          SizedBox(height: context.skin.space.rowGap),
           // Three numbers side by side at 200 % text are wider than a
           // 320 dp screen (measured: 402 px of overflow), and there is no
           // useful truncation for a temperature. They wrap instead, and each
@@ -471,7 +534,11 @@ class _MicroclimateStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: EdgeInsets.fromLTRB(
+          context.skin.space.rowInset,
+          context.skin.space.step(3),
+          context.skin.space.rowInset,
+          context.skin.space.step(3)),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(alpha: .35),
         borderRadius: mmRadius(context, 14),
@@ -512,7 +579,7 @@ class _MicroclimateStrip extends StatelessWidget {
                 fontSize: context.skin.type.sizeSm,
                 height: 1.3),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: context.skin.space.rowGap),
           if (last24h == null)
             Text(l.wxAmbientEmpty,
                 style: TextStyle(color: cs.onSurfaceVariant, fontSize: context.skin.type.sizeBodyLg))
@@ -566,7 +633,8 @@ class _WindowRow extends StatelessWidget {
     final AmbientWx? a = ambient;
     final Widget pill = Container(
       width: 40,
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: EdgeInsets.symmetric(
+          vertical: context.skin.space.insideText + 1),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: cs.primary.withValues(alpha: a == null ? .08 : .16),
@@ -585,7 +653,7 @@ class _WindowRow extends StatelessWidget {
       return Row(
         children: <Widget>[
           pill,
-          const SizedBox(width: 12),
+          SizedBox(width: context.skin.space.rowInset),
           Text('—',
               style: TextStyle(color: cs.onSurfaceVariant, fontSize: context.skin.type.sizeLg)),
         ],
@@ -596,10 +664,10 @@ class _WindowRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
         pill,
-        const SizedBox(width: 10),
+        SizedBox(width: context.skin.space.rowGap),
         Text(a.dominant != null ? wxGlyph(a.dominant!) : '🌡',
             style: TextStyle(fontSize: context.skin.type.size(26))),
-        const SizedBox(width: 10),
+        SizedBox(width: context.skin.space.rowGap),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -703,7 +771,9 @@ class _MicroclimateBubble extends StatelessWidget {
     final FormatPrefs? prefs = context.formatPrefs;
     final String? t = _temp(prefs);
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 7, 12, 7),
+      padding: EdgeInsets.fromLTRB(context.skin.space.rowGap,
+          context.skin.space.step(3), context.skin.space.rowInset,
+          context.skin.space.step(3)),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(alpha: .4),
         borderRadius: mmRadius(context, 20),
