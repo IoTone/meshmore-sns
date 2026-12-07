@@ -456,10 +456,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsBackgroundTitle => 'バックグラウンドで接続を維持';
 
   @override
-  String get settingsBackgroundOn => 'アプリを閉じていてもメッセージが届きます';
+  String get settingsBackgroundOn =>
+      'アプリを閉じていてもメッセージが届きます。端末の再起動後はアプリを開いて再接続してください。';
 
   @override
   String get settingsBackgroundOff => 'アプリを開いたときにメッセージが届きます';
+
+  @override
+  String get settingsBackgroundFailed =>
+      'バックグラウンドでの接続を維持できませんでした。アプリを開いて再接続してください。';
 
   @override
   String get settingsTelemetryPoll => 'ノードのテレメトリを収集';
@@ -518,7 +523,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get termsLeavesBody =>
-      '送信したもの以外は出ません。メッセージと位置は接続中の無線から送られます。オンライン地図パックは既定でオフで、有効にしたときだけ取得し、取得元を画面に表示します。書き出したファイルの保管先はあなたが決めます。';
+      'この端末から出るのは2つだけです。送信したもの（メッセージ・位置・リアクション）は接続中の無線から送られます。そして地図はタイルサーバーに地図の区画を要求するため、おおよそどこを見ているかがそのサーバーに伝わります。地図には取得元を表示します。オフライン地図パックは既定でオフで、有効にしたときだけ取得します。それ以外は出ません。書き出したファイルの保管先はあなたが決めます。';
 
   @override
   String get termsSectionPermissions => '権限とその理由';
@@ -1016,9 +1021,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get streetMapRecenter => '現在地に戻す';
 
   @override
-  String get mapNoFixBanner => '位置情報がまだ取得できていません。表示は世界地図で、現在地には合わせていません。';
-
-  @override
   String mapPackZoomOutside(int min, int max) {
     return 'このパックの範囲はズーム $min〜$max です。範囲外は粗いタイルで表示します。';
   }
@@ -1473,6 +1475,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get diagnosticsPlaceStoreCorruptKept => '前回のデータは読めなかったため、内容を別名で保存しました';
+
+  @override
   String get chatEmpty => '— このチャンネルにメッセージはありません —';
 
   @override
@@ -1884,9 +1889,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gridViewWeather => '気象（環境）';
 
   @override
-  String get gridViewMeshbook => 'メッシュブック（チャンネル活動）';
-
-  @override
   String get meshbookTitle => 'メッシュブック';
 
   @override
@@ -2097,9 +2099,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String weatherAgoHours(int h) {
     return '$h時間前';
   }
-
-  @override
-  String get snsCellsAwaitingFix => '位置情報を待機中 — ヒートマップは自分を中心に表示されます。';
 
   @override
   String get snsCellsClear => 'クリア';
@@ -4803,6 +4802,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mediaOverBudget => 'この写真は最低品質でもメッシュの上限に収まりません。送信はできますが途中で切れます。';
 
   @override
+  String get mediaInterruptedEarlier => '前回の写真は送信が完了しませんでした。';
+
+  @override
+  String get mediaInterruptedDismiss => '閉じる';
+
+  @override
   String mediaSendingProgress(int sent, int total) {
     return '$total 中 $sent パケット送信済み';
   }
@@ -5203,6 +5208,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'この一覧を端末に保存できませんでした。今は機能しますが、再起動後は空になります。';
 
   @override
+  String get blockedKeysUnreadable =>
+      '保存された一覧を読み取れなかったため、現在は何もブロックしていません。壊れたファイルのコピーは保存され、新しいブロックは通常どおり保存されます。';
+
+  @override
   String get reportActionSub => '送信先を選べるよう、端末にファイルを作成します。自動送信はしません。';
 
   @override
@@ -5424,10 +5433,34 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gridPurposeElevation => '各ノードの高度を地形と比較して。';
 
   @override
-  String get gridPurposeMeshbook => 'このチャンネルの直近1日: メッセージ・返信・主な発言者。';
-
-  @override
   String meshTreeCounts(String shown, String input, String total) {
     return '表示 $shown · 入力 $input · 合計 $total';
   }
+
+  @override
+  String get mapNoPositionYet => '現在地がまだ分かりません。';
+
+  @override
+  String get mapNoPositionFind => '現在地を取得';
+
+  @override
+  String get mapNoPositionAsking => '取得中...';
+
+  @override
+  String get mapLocationOffApp => 'このアプリの位置情報がオフです。';
+
+  @override
+  String get mapLocationAllow => '位置情報を許可';
+
+  @override
+  String get mapLocationBlockedApp => 'このアプリの位置情報がブロックされています。';
+
+  @override
+  String get mapLocationOpenSettings => '設定を開く';
+
+  @override
+  String get mapLocationOffDevice => 'この端末の位置情報がオフです。';
+
+  @override
+  String get weatherOpenTelemetrySettings => 'ノードのテレメトリを有効にする';
 }

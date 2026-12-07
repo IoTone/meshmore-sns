@@ -252,8 +252,9 @@
   "pairChooseAnother": "別のラジオを選ぶ",
   "settingsHeading": "アプリ設定",
   "settingsBackgroundTitle": "バックグラウンドで接続を維持",
-  "settingsBackgroundOn": "アプリを閉じていてもメッセージが届きます",
+  "settingsBackgroundOn": "アプリを閉じていてもメッセージが届きます。端末の再起動後はアプリを開いて再接続してください。",
   "settingsBackgroundOff": "アプリを開いたときにメッセージが届きます",
+  "settingsBackgroundFailed": "バックグラウンドでの接続を維持できませんでした。アプリを開いて再接続してください。",
   "settingsTelemetryPoll": "ノードのテレメトリを収集",
   "settingsTelemetryPollOn": "コンタクトに温度・標高を控えめに問い合わせ (少量の電波使用)",
   "settingsTelemetryPollOff": "テレメトリ要求は送信しません; 各ノードの詳細から手動で取得",
@@ -272,7 +273,7 @@
   "termsSectionLocal": "この端末に残るもの",
   "termsLocalBody": "メッセージ、連絡先、チャンネル、設定はこの端末に保存されます。メッセージ履歴はこの端末が持つ鍵で暗号化され、鍵は書き出せません。プレイス、軌跡、カバレッジ、ジオフェンスは、地図が使用中に描くデータであるため、この端末に平文で保存されます。いずれもクラウドバックアップと端末間転送は無効で、新しい端末が黙って引き継ぐことはありません。アプリを削除するとそのデータも削除されます。",
   "termsSectionLeaves": "端末の外に出るもの",
-  "termsLeavesBody": "送信したもの以外は出ません。メッセージと位置は接続中の無線から送られます。オンライン地図パックは既定でオフで、有効にしたときだけ取得し、取得元を画面に表示します。書き出したファイルの保管先はあなたが決めます。",
+  "termsLeavesBody": "この端末から出るのは2つだけです。送信したもの（メッセージ・位置・リアクション）は接続中の無線から送られます。そして地図はタイルサーバーに地図の区画を要求するため、おおよそどこを見ているかがそのサーバーに伝わります。地図には取得元を表示します。オフライン地図パックは既定でオフで、有効にしたときだけ取得します。それ以外は出ません。書き出したファイルの保管先はあなたが決めます。",
   "termsSectionPermissions": "権限とその理由",
   "termsPermissionsBody": "Bluetooth は無線に接続するために使います。位置情報は自分の現在地と、古い Android で Bluetooth スキャンを許可するために使います。通知はバックグラウンドで届いたメッセージを知らせるために使います。いずれを拒否しても、無線を使わない範囲でアプリは動作します。",
   "termsSectionRetention": "保存される量",
@@ -495,7 +496,6 @@
   "fabricResetBody": "記録済みのセルをすべて削除します。移動と近隣ノードの観測に応じて新しい記録が再び埋まっていきます。",
   "fabricResetApply": "リセット",
   "streetMapRecenter": "現在地に戻す",
-  "mapNoFixBanner": "位置情報がまだ取得できていません。表示は世界地図で、現在地には合わせていません。",
   "mapPackZoomOutside": "このパックの範囲はズーム {min}〜{max} です。範囲外は粗いタイルで表示します。",
   "mapHideTiles": "地図タイルを非表示",
   "mapShowTiles": "地図タイルを表示",
@@ -832,6 +832,7 @@
   "diagnosticsPlaceStoreWriteFailed": "最後の保存が届きませんでした — ピンは再起動後に残りません",
   "diagnosticsPlaceStoreOk": "保存済み",
   "mediaReceiveDropped": "{count, plural, =1{空きを作るため以前の転送1件が破棄され、その写真は途中で止まりました} other{空きを作るため以前の転送{count}件が破棄され、それらの写真は途中で止まりました}}",
+  "diagnosticsPlaceStoreCorruptKept": "前回のデータは読めなかったため、内容を別名で保存しました",
   "chatEmpty": "— このチャンネルにメッセージはありません —",
   "chatJumpToNewest": "新着 {count} 件",
   "@chatJumpToNewest": {
@@ -1118,7 +1119,6 @@
   "gridViewTree": "メッシュツリー",
   "gridViewSnsCells": "SNS セル（ヒート）",
   "gridViewWeather": "気象（環境）",
-  "gridViewMeshbook": "メッシュブック（チャンネル活動）",
   "meshbookTitle": "メッシュブック",
   "meshbookLast24h": "直近24時間",
   "meshbookEmpty": "このチャンネルには直近24時間のメッセージがありません。",
@@ -1286,7 +1286,6 @@
       }
     }
   },
-  "snsCellsAwaitingFix": "位置情報を待機中 — ヒートマップは自分を中心に表示されます。",
   "snsCellsClear": "クリア",
   "snsCellsStatus": "{active} セル · {hot} ホット",
   "@snsPlacesButton": {
@@ -2327,6 +2326,8 @@
   "mediaEncoding": "写真をメッシュ用に調整しています…",
   "mediaCostLine": "{chunks} パケット · 送信時間は約 {airtime}",
   "mediaOverBudget": "この写真は最低品質でもメッシュの上限に収まりません。送信はできますが途中で切れます。",
+  "mediaInterruptedEarlier": "前回の写真は送信が完了しませんでした。",
+  "mediaInterruptedDismiss": "閉じる",
   "mediaSendingProgress": "{total} 中 {sent} パケット送信済み",
   "mediaReceiptLine": "{chunks} パケット送信、うち {resends} は再送",
   "mediaAcceptedNotDelivered": "ラジオはこれらのパケットを受け取りました。同報に配達の保証はありません。",
@@ -2432,6 +2433,7 @@
   "reportCopyBundle": "レポートをコピー",
   "reportCopied": "レポートをコピーしました。",
   "blockedKeysNotPersisted": "この一覧を端末に保存できませんでした。今は機能しますが、再起動後は空になります。",
+  "blockedKeysUnreadable": "保存された一覧を読み取れなかったため、現在は何もブロックしていません。壊れたファイルのコピーは保存され、新しいブロックは通常どおり保存されます。",
   "reportActionSub": "送信先を選べるよう、端末にファイルを作成します。自動送信はしません。",
   "sosDestinationContactsLimit": "{count} 件まで",
   "sosDestinationChange": "変更",
@@ -2488,7 +2490,6 @@
   "placePinSemantics": "{label}、{expiry}",
   "placePinSemanticsUnkeyed": "{label}、{expiry}。チャンネル名から送られたため、そのチャンネルを知る誰でも書けます。",
   "placeUnkeyedShort": "名前のみ",
-
   "placeClusterSemantics": "ここに {count} 件の場所",
   "mapCanvasSemantics": "マップ上のマーカーをタップすると開きます",
   "gridLegendSignalOnly": "中抜き · 位置なし",
@@ -2529,7 +2530,6 @@
   "gridPurposeTree": "ノード同士の経路（広告されたルートより）。",
   "gridPurposeSnsCells": "メッセージの発信元を直近1時間で。",
   "gridPurposeElevation": "各ノードの高度を地形と比較して。",
-  "gridPurposeMeshbook": "このチャンネルの直近1日: メッセージ・返信・主な発言者。",
   "meshTreeCounts": "表示 {shown} · 入力 {input} · 合計 {total}",
   "@meshTreeCounts": {
     "placeholders": {
@@ -2543,5 +2543,21 @@
         "type": "String"
       }
     }
-  }
+  },
+  "@equalGridCellSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "mapNoPositionYet": "現在地がまだ分かりません。",
+  "mapNoPositionFind": "現在地を取得",
+  "mapNoPositionAsking": "取得中...",
+  "mapLocationOffApp": "このアプリの位置情報がオフです。",
+  "mapLocationAllow": "位置情報を許可",
+  "mapLocationBlockedApp": "このアプリの位置情報がブロックされています。",
+  "mapLocationOpenSettings": "設定を開く",
+  "mapLocationOffDevice": "この端末の位置情報がオフです。",
+  "weatherOpenTelemetrySettings": "ノードのテレメトリを有効にする"
 }

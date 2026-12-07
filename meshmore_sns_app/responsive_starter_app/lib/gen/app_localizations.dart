@@ -911,7 +911,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBackgroundOn.
   ///
   /// In en, this message translates to:
-  /// **'Messages arrive while the app is closed'**
+  /// **'Messages arrive while the app is closed. After a phone restart, open the app to reconnect.'**
   String get settingsBackgroundOn;
 
   /// No description provided for @settingsBackgroundOff.
@@ -919,6 +919,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Messages arrive when you open the app'**
   String get settingsBackgroundOff;
+
+  /// No description provided for @settingsBackgroundFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not keep the app running in the background. Open the app to reconnect.'**
+  String get settingsBackgroundFailed;
 
   /// No description provided for @settingsTelemetryPoll.
   ///
@@ -1031,7 +1037,7 @@ abstract class AppLocalizations {
   /// No description provided for @termsLeavesBody.
   ///
   /// In en, this message translates to:
-  /// **'Nothing leaves except what you send: messages and positions go out over the radio you are connected to. Online map packs are off by default and are fetched only after you turn them on, with the source named on screen. Files you export are yours to place.'**
+  /// **'Two things leave this device. What you send goes out over the radio you are connected to: messages, positions and reactions. And the map asks a tile server for map squares, which tells that server roughly where you are looking; the map names the source it is using. Offline map packs are off by default and are fetched only after you turn them on. Nothing else leaves. Files you export are yours to place.'**
   String get termsLeavesBody;
 
   /// No description provided for @termsSectionPermissions.
@@ -1958,12 +1964,6 @@ abstract class AppLocalizations {
   /// **'Re-centre on me'**
   String get streetMapRecenter;
 
-  /// R69: quiet banner on the Map tab when there is no position fix.
-  ///
-  /// In en, this message translates to:
-  /// **'No position fix yet. This is a world view, not centred on you.'**
-  String get mapNoFixBanner;
-
   /// No description provided for @mapPackZoomOutside.
   ///
   /// In en, this message translates to:
@@ -2159,7 +2159,7 @@ abstract class AppLocalizations {
   /// No description provided for @locMasterOn.
   ///
   /// In en, this message translates to:
-  /// **'On — using phone GPS'**
+  /// **'On — while the app is open'**
   String get locMasterOn;
 
   /// No description provided for @locMasterOff.
@@ -2677,6 +2677,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{One earlier transfer was dropped to make room, so that picture stopped} other{{count} earlier transfers were dropped to make room, so those pictures stopped}}'**
   String mediaReceiveDropped(int count);
+
+  /// No description provided for @diagnosticsPlaceStoreCorruptKept.
+  ///
+  /// In en, this message translates to:
+  /// **'the last document was unreadable, and its bytes were kept aside'**
+  String get diagnosticsPlaceStoreCorruptKept;
 
   /// No description provided for @chatEmpty.
   ///
@@ -3374,12 +3380,6 @@ abstract class AppLocalizations {
   /// **'Weather (environment)'**
   String get gridViewWeather;
 
-  /// No description provided for @gridViewMeshbook.
-  ///
-  /// In en, this message translates to:
-  /// **'Meshbook (channel activity)'**
-  String get gridViewMeshbook;
-
   /// No description provided for @meshbookTitle.
   ///
   /// In en, this message translates to:
@@ -3739,12 +3739,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{h}h ago'**
   String weatherAgoHours(int h);
-
-  /// No description provided for @snsCellsAwaitingFix.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting for a location fix — the heat map centres on you.'**
-  String get snsCellsAwaitingFix;
 
   /// No description provided for @snsCellsClear.
   ///
@@ -8482,6 +8476,18 @@ abstract class AppLocalizations {
   /// **'This photo will not fit the mesh budget even at the lowest quality. It can still be sent, but it will be cut off.'**
   String get mediaOverBudget;
 
+  /// No description provided for @mediaInterruptedEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'An earlier photo did not finish sending.'**
+  String get mediaInterruptedEarlier;
+
+  /// No description provided for @mediaInterruptedDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get mediaInterruptedDismiss;
+
   /// No description provided for @mediaSendingProgress.
   ///
   /// In en, this message translates to:
@@ -9112,6 +9118,12 @@ abstract class AppLocalizations {
   /// **'This list could not be saved on this device. It filters for now and will be empty after a restart.'**
   String get blockedKeysNotPersisted;
 
+  /// No description provided for @blockedKeysUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved list could not be read, so nothing is blocked right now. A copy of the damaged file is kept, and new blocks will be saved normally.'**
+  String get blockedKeysUnreadable;
+
   /// No description provided for @reportActionSub.
   ///
   /// In en, this message translates to:
@@ -9520,17 +9532,65 @@ abstract class AppLocalizations {
   /// **'How high each node is, against landmarks.'**
   String get gridPurposeElevation;
 
-  /// No description provided for @gridPurposeMeshbook.
-  ///
-  /// In en, this message translates to:
-  /// **'What this channel did in the last day: messages, replies, top voices.'**
-  String get gridPurposeMeshbook;
-
   /// No description provided for @meshTreeCounts.
   ///
   /// In en, this message translates to:
   /// **'{shown} shown · {input} in · {total} total'**
   String meshTreeCounts(String shown, String input, String total);
+
+  /// No description provided for @mapNoPositionYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your position is not known yet.'**
+  String get mapNoPositionYet;
+
+  /// No description provided for @mapNoPositionFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find me'**
+  String get mapNoPositionFind;
+
+  /// No description provided for @mapNoPositionAsking.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding you...'**
+  String get mapNoPositionAsking;
+
+  /// No description provided for @mapLocationOffApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Location is off for this app.'**
+  String get mapLocationOffApp;
+
+  /// No description provided for @mapLocationAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow location'**
+  String get mapLocationAllow;
+
+  /// No description provided for @mapLocationBlockedApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Location is blocked for this app.'**
+  String get mapLocationBlockedApp;
+
+  /// No description provided for @mapLocationOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get mapLocationOpenSettings;
+
+  /// No description provided for @mapLocationOffDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Location is off on this phone.'**
+  String get mapLocationOffDevice;
+
+  /// No description provided for @weatherOpenTelemetrySettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on node telemetry'**
+  String get weatherOpenTelemetrySettings;
 }
 
 class _AppLocalizationsDelegate

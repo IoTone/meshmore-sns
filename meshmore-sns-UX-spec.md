@@ -45,7 +45,11 @@ pushed via `go_router`.
 | 1 | **Dashboard** (default home) | Network status, RSSI/SNR gauges, peer count, link state, recent events, active-channel summary. Each skin keeps its own layout and paint; one **pinned blocks** section is shared. Pinning moves a content block (the coverage summary, the field/trail export, the radio-health block) from its own screen to the dashboard, where its card is the block's only render site; removing it from the card puts it back. Navigation entries are not pinnable. | R6, R8, R114 |
 | 2 | **Chat** | Full chat for the active channel, with channel-selector chip strip on top. Per-channel TTS toggle in the header. | R6, R5 |
 | 3 | **Nodes** | Discovered peers with signal strength, distance estimate, last-heard, and a hook for the future live map (F1). | R6 |
+<<<<<<< HEAD
 | 3a | **Mesh survey** | The radar, the coverage survey and the weather report, as the tab after Nodes (issue #4); a fourth picker row leaves for the Map tab, and globe, mesh tree, SNS cells, altitude and activity sit one step down under "More views" (the equal grid was deleted in R117). Every view says what it answers in one muted line under the header. Offline = empty radar + "Not Connected to Mesh"; the view choice lasts the session, launch resets to radar. A left/right swipe changes screen. The four views that pan or zoom carry a **Swipe ⇄ Pan** toggle: swipe mode holds the view still so the drag is the shell’s, pan mode gives the view every drag and locks the shell, and every visit starts in swipe mode (R109). A node with no reported position is drawn hollow, and no layer on this tab shows a bearing the radio cannot supply. | R18, R25, R27, R109, R116, R117 |
+=======
+| 3a | **Hyperlocal grid** | The radar, the coverage survey and the weather report, as the tab after Nodes (issue #4); a fourth picker row leaves for the Map tab, and globe, equal grid, mesh tree, altitude and SNS cells sit one step down under "More views" (the channel activity report lives on the Chat strip, where it describes the channel it is opened from). Offline = empty radar + "Not Connected to Mesh"; the view choice lasts the session, launch resets to radar. A left/right swipe changes screen. The four views that pan or zoom carry a **Swipe ⇄ Pan** toggle: swipe mode holds the view still so the drag is the shell’s, pan mode gives the view every drag and locks the shell, and every visit starts in swipe mode (R109). A node with no reported position is drawn hollow, and no layer on this tab shows a bearing the radio cannot supply. | R18, R25, R27, R109, R117 |
+>>>>>>> grid2
 | 3b | **Map** | The street map as its own page after the grid (R61). Pan/zoom owns every horizontal drag, so while this page is the current view the shell's `PageView` does not page (R109) and nothing contests the map's middle of the screen. A 24dp **edge band** on each side (R67) changes view by an inward fling — exactly one view, because the page does not also drag: left edge to the previous view, right edge to the next. Back and the view strip also leave. A corner button opens Settings → Offline maps. Same in every skin: `HomeShell` does not read the skin to build pages. | R25, R61, R109 |
 | 4 | **Settings** (hub) | Entry point to the three sub-screens below. | R3,R4,R5,R7,R12,R13,R14 |
 | 5 | **About / Terms** | App info + legal. | R9, R10 |
@@ -144,6 +148,41 @@ customise appearance and behaviour; settings persist via
   haptic prefs so parity can't drift. D and F are literally the
   high-contrast and low-power/night presets, so accessibility and
   field modes are *themes*, not separate code paths.
+
+### Spacing contract (binding, enforced by a test)
+
+Every gap in the app is a **job**, not a number. `MmSpace`
+(`lib/theme/mm_skin.dart`) names the jobs and resolves each to one step of the
+ladder (2, 4, 6, 8, 12, 16, 20, 24, 32):
+
+| Job | Step | Used for |
+| --- | --- | --- |
+| `insideText` | 2 | label to value, title to subtitle |
+| `labelToControl` | 4 | a label and the control it names, below a chip row |
+| `rowGap` | 8 | between the rows of one list |
+| `rowInset` | 12 | a row's own padding, a compact panel's inset |
+| `screenEdge` | 16 | a screen's one edge inset, a full panel's inset, a sheet's inset |
+| `sectionGap` | 24 | before a new group |
+| `emptyState` | 32 | around an empty state |
+
+The rule that makes a group visible: a between-gap is always strictly larger
+than the within-gap it contains (rows 8, blocks 16, groups 24).
+
+Companion rules:
+
+- One edge inset per screen (16). A sheet uses 16, never 8.
+- `MmListRow` is 12/12 in both paint modes: card and flat differ in paint, not
+  in metrics, so a list does not move when the skin changes.
+- A divider marks a group boundary, never a row boundary inside a list. A rule
+  inside a settings block whose rows carry their own labels is noise: use the
+  group gap and the section label instead. A card-mode row carries no
+  hairline, so a list never shows a row hairline under a list divider.
+- `test/ui/mm_spacing_test.dart` holds an exact per-file count of off-ladder
+  numbers in `EdgeInsets` and in `SizedBox(height|width:)`, checked in both
+  directions, plus
+  assertions that the shared tokens and the job getters are ladder members and
+  that a row's leading gap is the same in all eight presets. A new literal has
+  to move its file's baseline in the same commit.
 
 ### Accessibility & sensory parity (hearing-impaired-first) — design guideline
 

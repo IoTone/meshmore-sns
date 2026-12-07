@@ -21,6 +21,7 @@ import '../ui/mm_collapse_controller.dart';
 import '../ui/mm_collapsible.dart';
 import 'device_manager_sheet.dart';
 import '../ui/mm_shape.dart';
+import '../util/prefs.dart';
 
 /// R8 home — "SEELE Monolith" dashboard: one dominant numeral
 /// (peers in range), a full-width status slab that colour-inverts on
@@ -98,29 +99,33 @@ class DashboardScreen extends StatelessWidget {
       // A stable marker for tests: the dashboard no longer carries a title
       // row of its own (the strip says which view is showing), so the body
       // has to identify itself.
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+      padding: context.skin.space.padScreen,
       children: <Widget>[
         // APP-N4 — the states this view can observe: the link and the radio's
         // own battery. Location and tiles are observed where they are known,
         // not guessed from here. The two link states are taken out of the set
         // because the slab below is already saying them in the same words.
-        DegradedBanner(
-          state: DegradedState.observe(
-            radioPaired: mc.state != MeshcoreConnectionState.disconnected,
-            radioAnswering: mc.state == MeshcoreConnectionState.ready,
-            storageFull: false,
-            hasLocation: true,
-            mapReachable: true,
-            clockUnset: false,
-            // The battery is the radio's own reading, fetched by the stats
-            // tool. Diagnostics already shows it with its source
-            // (`RadioHealthBlock`); the dashboard does not read stats just to
-            // draw a banner, so it passes nothing rather than guessing.
-            batteryMilliVolts: null,
-          ).minus(const <DegradedMode>{
-            DegradedMode.radioAbsent,
-            DegradedMode.radioSilent,
-          }),
+        ValueListenableBuilder<bool>(
+          valueListenable: Prefs.writeFailed,
+          builder: (BuildContext _, bool writesFailed, Widget? __) =>
+              DegradedBanner(
+            state: DegradedState.observe(
+              radioPaired: mc.state != MeshcoreConnectionState.disconnected,
+              radioAnswering: mc.state == MeshcoreConnectionState.ready,
+              storageFull: writesFailed,
+              hasLocation: true,
+              mapReachable: true,
+              clockUnset: false,
+              // The battery is the radio's own reading, fetched by the stats
+              // tool. Diagnostics already shows it with its source
+              // (`RadioHealthBlock`); the dashboard does not read stats just to
+              // draw a banner, so it passes nothing rather than guessing.
+              batteryMilliVolts: null,
+            ).minus(const <DegradedMode>{
+              DegradedMode.radioAbsent,
+              DegradedMode.radioSilent,
+            }),
+          ),
         ),
 
         // Status slab — colour-inverts to error on alert. The audio toggle
@@ -131,9 +136,9 @@ class DashboardScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Expanded(child: _statusSlab(context, mc, l, cs, st, statusColor)),
-            const Padding(
-              padding: EdgeInsets.only(left: 4),
-              child: MmAudioToggle(),
+            Padding(
+              padding: EdgeInsets.only(left: context.skin.space.labelToControl),
+              child: const MmAudioToggle(),
             ),
           ],
         ),
@@ -143,7 +148,7 @@ class DashboardScreen extends StatelessWidget {
         if (pinned != null) pinned!,
 
         if (hasPeers) ...<Widget>[
-          SizedBox(height: context.skin.space.step(5)),
+          SizedBox(height: context.skin.space.sectionGap),
           Text(l.dashboardPeersInRange,
               style: mmSectionLabelStyle(context.skin)),
           // The one dominant numeral on the screen. It scales with the skin
@@ -159,7 +164,7 @@ class DashboardScreen extends StatelessWidget {
                     height: 1.0,
                     fontWeight: FontWeight.w300)),
           ),
-          const SizedBox(height: 4),
+          SizedBox(height: context.skin.space.labelToControl),
           Text(
               mc.deviceContactCount == null
                   ? l.dashboardKnownCount(mc.nodes.length)
@@ -216,7 +221,7 @@ class DashboardScreen extends StatelessWidget {
                 // Your own public key: the one identifier another operator
                 // needs to add you as a contact and DM you.
                 MyPubkeyLine(pubKeyHex: mc.ownPubKeyHex),
-                const SizedBox(height: 2),
+                SizedBox(height: context.skin.space.insideText),
                 Text(
                   '${selfInfo.frequencyMhz}MHz  '
                   'SF${selfInfo.spreadingFactor}  '
@@ -229,11 +234,11 @@ class DashboardScreen extends StatelessWidget {
                 ),
                 // R39 — the region answer stays on the dashboard. Matched
                 // against the radio's live tuple; "Custom" when none fits.
-                const SizedBox(height: 4),
+                SizedBox(height: context.skin.space.labelToControl),
                 _RegionRow(selfInfo: selfInfo, l: l, cs: cs),
               ],
               if (mc.pairedName != null) ...<Widget>[
-                const SizedBox(height: 6),
+                SizedBox(height: context.skin.space.step(3)),
                 Text(l.dashboardPaired(mc.pairedName!),
                     style: TextStyle(color: cs.onSurfaceVariant)),
               ],
@@ -352,7 +357,8 @@ Widget _statusSlab(
           SizedBox(
             width: 14,
             height: 14,
-            child: CircularProgressIndicator(strokeWidth: 2, color: statusColor),
+            child:
+                CircularProgressIndicator(strokeWidth: 2, color: statusColor),
           )
         else
           Container(
@@ -372,7 +378,8 @@ Widget _statusSlab(
         // Inline "SYNCING…" when the post-handshake drain is in flight, so
         // the 1–3 s of BLE round-trip work does not read as a freeze. A
         // static glyph, not a spinner, so widget tests can still settle.
-        if (mc.state == MeshcoreConnectionState.ready && mc.isDraining) ...<Widget>[
+        if (mc.state == MeshcoreConnectionState.ready &&
+            mc.isDraining) ...<Widget>[
           Icon(Icons.sync, size: 14, color: cs.primary),
           const SizedBox(width: 4),
           Text(l.statusSyncing,
@@ -385,7 +392,8 @@ Widget _statusSlab(
         // Connect / Retry sit in the slab because they are the state's own
         // action: with nothing paired they open the in-app pairing flow,
         // where which radio you get is your choice.
-        if (mc.state == MeshcoreConnectionState.disconnected && !mc.isConnecting)
+        if (mc.state == MeshcoreConnectionState.disconnected &&
+            !mc.isConnecting)
           IconButton(
             tooltip: l.actionConnect,
             icon: Icon(Icons.link, color: statusColor, size: 20),
@@ -443,7 +451,9 @@ class _RegionRow extends StatelessWidget {
                 size: 14, color: isCustom ? cs.tertiary : cs.primary),
             const SizedBox(width: 6),
             Text(
-                p == null ? l.deviceRegionCustom : localizedPresetLabel(l, p.id),
+                p == null
+                    ? l.deviceRegionCustom
+                    : localizedPresetLabel(l, p.id),
                 style: TextStyle(
                     color: isCustom ? cs.tertiary : cs.primary,
                     fontSize: context.skin.type.sizeBody,
@@ -530,7 +540,7 @@ class _LocationTile extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: context.skin.space.labelToControl),
         if (loc != null)
           // Coordinates, and where they came from, on one line. The raw
           // wire values and the radio's advert-location policy are a
@@ -543,9 +553,7 @@ class _LocationTile extends StatelessWidget {
                 '· ${l.dashboardLocationAltitude(loc.altitudeMeters!.round())}'}'
             '  · ${loc.localizedSourceLabel(l)}',
             style: TextStyle(
-                color: cs.onSurface,
-                fontFamily: 'JetBrains Mono',
-                height: 1.5),
+                color: cs.onSurface, fontFamily: 'JetBrains Mono', height: 1.5),
           )
         else if (awaitingSelf)
           Text(l.dashboardAwaitingDeviceLocation,

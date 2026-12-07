@@ -476,10 +476,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBackgroundTitle => 'Stay connected in background';
 
   @override
-  String get settingsBackgroundOn => 'Messages arrive while the app is closed';
+  String get settingsBackgroundOn =>
+      'Messages arrive while the app is closed. After a phone restart, open the app to reconnect.';
 
   @override
   String get settingsBackgroundOff => 'Messages arrive when you open the app';
+
+  @override
+  String get settingsBackgroundFailed =>
+      'Could not keep the app running in the background. Open the app to reconnect.';
 
   @override
   String get settingsTelemetryPoll => 'Gather node telemetry';
@@ -545,7 +550,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get termsLeavesBody =>
-      'Nothing leaves except what you send: messages and positions go out over the radio you are connected to. Online map packs are off by default and are fetched only after you turn them on, with the source named on screen. Files you export are yours to place.';
+      'Two things leave this device. What you send goes out over the radio you are connected to: messages, positions and reactions. And the map asks a tile server for map squares, which tells that server roughly where you are looking; the map names the source it is using. Offline map packs are off by default and are fetched only after you turn them on. Nothing else leaves. Files you export are yours to place.';
 
   @override
   String get termsSectionPermissions => 'PERMISSIONS AND WHY';
@@ -1074,10 +1079,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get streetMapRecenter => 'Re-centre on me';
 
   @override
-  String get mapNoFixBanner =>
-      'No position fix yet. This is a world view, not centred on you.';
-
-  @override
   String mapPackZoomOutside(int min, int max) {
     return 'This pack covers zoom $min to $max. Coarser tiles stand in outside that range.';
   }
@@ -1193,7 +1194,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get locMaster => 'Auto-publish';
 
   @override
-  String get locMasterOn => 'On — using phone GPS';
+  String get locMasterOn => 'On — while the app is open';
 
   @override
   String get locMasterOff => 'Off';
@@ -1544,6 +1545,10 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get diagnosticsPlaceStoreCorruptKept =>
+      'the last document was unreadable, and its bytes were kept aside';
 
   @override
   String get chatEmpty => '— no messages on this channel —';
@@ -1974,9 +1979,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gridViewWeather => 'Weather (environment)';
 
   @override
-  String get gridViewMeshbook => 'Meshbook (channel activity)';
-
-  @override
   String get meshbookTitle => 'MESHBOOK';
 
   @override
@@ -2189,10 +2191,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String weatherAgoHours(int h) {
     return '${h}h ago';
   }
-
-  @override
-  String get snsCellsAwaitingFix =>
-      'Waiting for a location fix — the heat map centres on you.';
 
   @override
   String get snsCellsClear => 'Clear';
@@ -4997,6 +4995,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'This photo will not fit the mesh budget even at the lowest quality. It can still be sent, but it will be cut off.';
 
   @override
+  String get mediaInterruptedEarlier =>
+      'An earlier photo did not finish sending.';
+
+  @override
+  String get mediaInterruptedDismiss => 'Dismiss';
+
+  @override
   String mediaSendingProgress(int sent, int total) {
     return '$sent of $total packets sent';
   }
@@ -5419,6 +5424,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This list could not be saved on this device. It filters for now and will be empty after a restart.';
 
   @override
+  String get blockedKeysUnreadable =>
+      'The saved list could not be read, so nothing is blocked right now. A copy of the damaged file is kept, and new blocks will be saved normally.';
+
+  @override
   String get reportActionSub =>
       'Writes a file on this device for you to send. Nothing is transmitted.';
 
@@ -5650,11 +5659,34 @@ class AppLocalizationsEn extends AppLocalizations {
       'How high each node is, against landmarks.';
 
   @override
-  String get gridPurposeMeshbook =>
-      'What this channel did in the last day: messages, replies, top voices.';
-
-  @override
   String meshTreeCounts(String shown, String input, String total) {
     return '$shown shown · $input in · $total total';
   }
+
+  @override
+  String get mapNoPositionYet => 'Your position is not known yet.';
+
+  @override
+  String get mapNoPositionFind => 'Find me';
+
+  @override
+  String get mapNoPositionAsking => 'Finding you...';
+
+  @override
+  String get mapLocationOffApp => 'Location is off for this app.';
+
+  @override
+  String get mapLocationAllow => 'Allow location';
+
+  @override
+  String get mapLocationBlockedApp => 'Location is blocked for this app.';
+
+  @override
+  String get mapLocationOpenSettings => 'Open settings';
+
+  @override
+  String get mapLocationOffDevice => 'Location is off on this phone.';
+
+  @override
+  String get weatherOpenTelemetrySettings => 'Turn on node telemetry';
 }
