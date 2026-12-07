@@ -13,6 +13,7 @@ import '../meshcore/chat_message.dart';
 import '../meshcore/discovered_node.dart';
 import '../meshcore/meshcore_connection.dart';
 import '../meshcore/meshcore_controller.dart';
+import '../meshcore/own_location.dart';
 import '../theme/theme_controller.dart';
 import '../ui/mm_scaffold.dart';
 import '../util/geo.dart' as geo;
@@ -30,11 +31,11 @@ import 'weather_view.dart';
 
 /// R27 — the map views in the grid's picker: `radial` (R18, default)
 /// + `globe` (R27) + `equalGrid` (R25) + `streetMap` (R25+2) + the
-/// rest. Selected via a [PopupMenuButton] in the grid's toolbar; a
-/// left/right swipe always belongs to the HomeShell and changes tab
-/// (stepping maps by swipe made Settings too many swipes away). A view
-/// that pans/zooms needs the same drag, so it offers a Swipe ⇄ Pan
-/// toggle (issue #4 follow-up).
+/// rest. Selected via a [PopupMenuButton] in the grid's toolbar —
+/// swipe nav was tried in R25+2 but conflicted with the outer
+/// HomeShell PageView (left-swipe-from-radial would leave the grid
+/// tab instead of staying inside it). The dropdown is unambiguous
+/// and matches Material conventions.
 enum _GridViewMode {
   radial,
   globe,
@@ -49,10 +50,9 @@ enum _GridViewMode {
 }
 
 extension on _GridViewMode {
-  /// Views that pan/zoom with a drag. These show the Swipe ⇄ Pan
-  /// toggle: in swipe mode the map is a still picture and a swipe
-  /// changes tab; in pan mode the map has every drag and the shell
-  /// stops swiping (Back, the dots and quick-nav still leave).
+  /// Views that pan/zoom with a drag. While one of these is showing,
+  /// a horizontal drag must move the map, not page the HomeShell — so
+  /// the shell stops swiping (Back and the view strip still leave).
   bool get pansHorizontally => switch (this) {
         _GridViewMode.globe ||
         _GridViewMode.equalGrid ||
@@ -92,11 +92,9 @@ class GridScreen extends StatefulWidget {
   /// out of [GridPrefsStore] deliberately for that reason.
   static _GridViewMode _sessionMode = _GridViewMode.radial;
 
-  /// True while a pannable view is in pan mode and so owns horizontal
-  /// drags; the HomeShell listens and locks its swipe while the grid
-  /// tab is current. Never true on entering the tab — pan mode is
-  /// asked for by the toggle each visit, so arriving by a swipe can't
-  /// lock the shell under the finger mid-drag.
+  /// True while the showing view owns horizontal drags (see
+  /// [_GridViewMode.pansHorizontally]); the HomeShell listens and
+  /// locks its swipe while the grid tab is current.
   static final ValueNotifier<bool> capturesHorizontalDrag =
       ValueNotifier<bool>(false);
 
@@ -166,11 +164,6 @@ class _GridScreenState extends State<GridScreen>
   /// and written back to, [GridScreen._sessionMode].
   _GridViewMode _viewMode = GridScreen._sessionMode;
 
-  /// Pan mode (the toggle on a pannable view): the map takes drags.
-  /// Off = swipe mode, where a horizontal drag changes tab. Starts
-  /// off on every visit so the tab can always be swiped away from.
-  bool _panMode = false;
-
   /// Maximum hit-test radius (logical px) for tap-to-select on the grid.
   static const double _tapRadius = 28.0;
 
@@ -239,6 +232,7 @@ class _GridScreenState extends State<GridScreen>
         });
       }, onError: (_) {});
     }
+    _publishCapture(_viewMode.pansHorizontally);
     // Restore last-used grid preferences (scale / orientation / refresh)
     // so they don't reset when re-opening the grid. The view itself is
     // session state — see [GridScreen._sessionMode].
@@ -275,18 +269,10 @@ class _GridScreenState extends State<GridScreen>
         (_) => GridScreen.capturesHorizontalDrag.value = v);
   }
 
-  /// Whether the map currently owns drags (pannable view, pan mode).
-  bool get _mapOwnsDrags => _panMode && _viewMode.pansHorizontally;
-
   void _selectMode(_GridViewMode m) {
     setState(() => _viewMode = m);
     GridScreen._sessionMode = m;
-    GridScreen.capturesHorizontalDrag.value = _mapOwnsDrags;
-  }
-
-  void _togglePanMode() {
-    setState(() => _panMode = !_panMode);
-    GridScreen.capturesHorizontalDrag.value = _mapOwnsDrags;
+    GridScreen.capturesHorizontalDrag.value = m.pansHorizontally;
   }
 
   @override
@@ -545,8 +531,15 @@ class _GridScreenState extends State<GridScreen>
             n
     ];
 
-    final double scaleKm = _effectiveScaleKm(
-        mc.selfInfo?.latitude, mc.selfInfo?.longitude, visible);
+    // R22 — own location must be a single source of truth. Reading
+    // `selfInfo` directly skipped the device-first / phone-fallback rule in
+    // `MeshcoreController.ownLocation`, so whenever the radio reported
+    // (0,0) — GPS off, no lock, or a hidden position — every node fell
+    // through to the arbitrary RSSI-ring / hash-bearing placement even
+    // though a good phone fix was cached.
+    final OwnLocation? self = mc.ownLocation;
+    final double scaleKm =
+        _effectiveScaleKm(self?.latitude, self?.longitude, visible);
     final AppLocalizations l = AppLocalizations.of(context);
     final String scaleLabel = _rangeLabel(l, _scaleIndex);
     final String scaleValue = _rangeValue(scaleKm);
@@ -570,8 +563,12 @@ class _GridScreenState extends State<GridScreen>
             ),
           ),
           // R27 + R25 + R25+4 — view-mode picker. PopupMenuButton
-          // shows icon + short label per mode; the only way between
-          // views, since a swipe belongs to the shell's tabs.
+          // shows icon + short label per mode. Swipe nav was tried
+          // in R25+2 but conflicted with the outer HomeShell
+          // PageView at the boundary (left-swipe-from-radial would
+          // leave the grid tab instead of staying inside it). The
+          // dropdown is unambiguous and one tap shorter than a
+          // cycle for mid-list modes.
           PopupMenuButton<_GridViewMode>(
             tooltip: l.gridViewPicker,
             initialValue: _viewMode,
@@ -614,18 +611,6 @@ class _GridScreenState extends State<GridScreen>
                 ),
             ],
           ),
-          // Swipe ⇄ Pan — only where the map has a drag of its own.
-          if (_viewMode.pansHorizontally)
-            IconButton(
-              key: const ValueKey<String>('grid-pan-toggle'),
-              tooltip: _panMode
-                  ? l.gridPanModeTooltip
-                  : l.gridSwipeModeTooltip,
-              isSelected: _panMode,
-              icon: const Icon(Icons.swipe),
-              selectedIcon: const Icon(Icons.pan_tool),
-              onPressed: _togglePanMode,
-            ),
           IconButton(
             tooltip: _live ? l.gridPauseTooltip : l.gridPlayTooltip,
             icon: Icon(_live ? Icons.pause : Icons.play_arrow),
@@ -675,10 +660,11 @@ class _GridScreenState extends State<GridScreen>
       // the strip.
       if (!ready && _viewMode != _GridViewMode.radial)
         _NotConnectedStrip(cs: cs, label: l.gridNotConnected),
-      // The picker drives mode; the body renders the chosen mode's
-      // widget, under its Swipe ⇄ Pan state.
+      // R25+4 — dropdown picker drives mode (was PageView in R25+2;
+      // swiping conflicted with the outer HomeShell tab swipe). The
+      // body just renders the chosen mode's widget.
       Expanded(
-        child: _modeHint(cs, l, switch (_viewMode) {
+        child: switch (_viewMode) {
         _GridViewMode.globe => GlobeView(
             filteredNodes: visible,
             frozen: !_live && _userInteracted,
@@ -853,8 +839,8 @@ class _GridScreenState extends State<GridScreen>
                             tap: d.localPosition,
                             area: area,
                             visible: visible,
-                            selfLat: mc.selfInfo?.latitude,
-                            selfLon: mc.selfInfo?.longitude,
+                            selfLat: self?.latitude,
+                            selfLon: self?.longitude,
                             rotationRad: headingRot,
                           );
                           if (hit != null) {
@@ -870,8 +856,8 @@ class _GridScreenState extends State<GridScreen>
                               nodes: visible,
                               favorites: mc.favorites,
                               known: mc.known,
-                              selfLat: mc.selfInfo?.latitude,
-                              selfLon: mc.selfInfo?.longitude,
+                              selfLat: self?.latitude,
+                              selfLon: self?.longitude,
                               nowUnix: nowUnix,
                               windowSec: windowSec,
                               tick: _tick.value,
@@ -928,48 +914,10 @@ class _GridScreenState extends State<GridScreen>
           ),
         ],
       ),
-      }),
+      },
       ),
         ],
       ),
-    );
-  }
-
-  /// A pannable view's body under its mode: in swipe mode the map is
-  /// held still (its own drags would win over the swipe) with a hint
-  /// saying how to get it back; in pan mode a quieter hint says how to
-  /// get the swipe back. Other views pass straight through.
-  Widget _modeHint(ColorScheme cs, AppLocalizations l, Widget body) {
-    if (!_viewMode.pansHorizontally) return body;
-    return Stack(
-      children: <Widget>[
-        Positioned.fill(
-            child: IgnorePointer(ignoring: !_panMode, child: body)),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 12,
-          child: IgnorePointer(
-            child: Center(
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: cs.surface.withValues(alpha: .8),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                      color: cs.outline.withValues(alpha: .4)),
-                ),
-                child: Text(
-                  _panMode ? l.gridPanHint : l.gridSwipeHint,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: cs.onSurface, fontSize: 12),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 

@@ -70,8 +70,11 @@ class MeshcoreController extends ChangeNotifier {
     LocationService? locationService,
     Duration? deliveryTimeoutOverride,
     Duration? telemetryPollInterval,
+    Duration? selfInfoPollInterval,
     PlaceInferenceEngine? placeInferenceEngine,
   })  : _deliveryTimeoutOverride = deliveryTimeoutOverride,
+        _selfInfoPollInterval =
+            selfInfoPollInterval ?? const Duration(seconds: 60),
         _telemPollIntervalOverride = telemetryPollInterval,
         _placeEngine = placeInferenceEngine ??
             PlaceInferenceEngine(gazetteer: const CityGazetteer()),
@@ -196,6 +199,7 @@ class MeshcoreController extends ChangeNotifier {
     _loadBatteryHistory();
     _loadPowerSpecs();
     _loadTelemetryPollPref();
+    _loadPeriodicAdvertPref();
     _loadPlaceInferPrefs();
     unawaited(_dmReadStore.load().then((_) {
       // Notify so any UI watching unread counts (Nodes badge, etc.)
@@ -534,15 +538,26 @@ class MeshcoreController extends ChangeNotifier {
   OwnLocation? get phoneLocationFix => _phoneFix;
 
   /// R22 / U13 — capture a single phone-GPS fix and cache it as
-  /// our fallback own-location. The caller is expected to have
-  /// already obtained the location permission (typically via
-  /// `PermissionsService.requestLocation`); this method just talks
-  /// to the [LocationService]. Returns true on success.
+  /// our fallback own-location. The runtime permission is requested
+  /// just-in-time by the [LocationService] when the user has not
+  /// decided yet, so any caller works without asking first.
+  /// Returns true on success; see [requestPhoneLocationFixOutcome]
+  /// when the caller can explain a failure.
   Future<bool> requestPhoneLocationFix({
     Duration timeLimit = const Duration(seconds: 15),
+  }) async =>
+      (await requestPhoneLocationFixOutcome(timeLimit: timeLimit)).isOk;
+
+  /// The same request, reporting *why* it produced no fix, so a screen
+  /// can say "location permission needed" instead of "no GPS fix" when
+  /// the two are completely different problems.
+  Future<LocationOutcome> requestPhoneLocationFixOutcome({
+    Duration timeLimit = const Duration(seconds: 15),
   }) async {
-    final PhoneFix? fix = await _location.currentFix(timeLimit: timeLimit);
-    if (fix == null) return false;
+    final LocationOutcome outcome =
+        await _location.requestFix(timeLimit: timeLimit);
+    final PhoneFix? fix = outcome.fix;
+    if (fix == null) return outcome;
     _phoneFix = OwnLocation(
       latitude: fix.latitude,
       longitude: fix.longitude,
@@ -553,7 +568,7 @@ class MeshcoreController extends ChangeNotifier {
     // source of ownLocation when the device GPS is off or stale.
     _trackOwnLocationForTrail();
     notifyListeners();
-    return true;
+    return outcome;
   }
 
   /// Wipes the cached phone fix (so [ownLocation] reverts to
@@ -2310,13 +2325,59 @@ class MeshcoreController extends ChangeNotifier {
   /// is 60 s — bigger than the old 30 s because the advert is
   /// actual OTA traffic (single zero-hop frame, no flood, low
   /// impact but real).
+  ///
+  /// R62 — that advert is the periodic *beacon*, and it is now opt-in
+  /// ([periodicAdvertEnabled], default off). The poll itself keeps
+  /// running, because the dashboard's device-GPS readout needs it, but
+  /// with the beacon off a tick sends only `appStart`: one BLE request
+  /// to the paired radio, nothing over the air. Companion firmware
+  /// builds SELF_INFO from the live `sensors.node_lat/lon`
+  /// (`MyMesh.cpp:1059-1063`, tag companion-v1.17.1), so that is enough
+  /// to see a moving GPS. Whether real GPS hardware refreshes without
+  /// an advert has NOT been verified on a device; the manual refresh
+  /// button on the dashboard still does the full advert + appStart.
+  /// `appStart` on connect is a separate, wanted exchange and is
+  /// untouched.
   Timer? _selfInfoTimer;
+  final Duration _selfInfoPollInterval;
+
+  bool _periodicAdvert = false;
+
+  /// R62 — whether the 60 s poll also sends a position-bearing
+  /// zero-hop self-advert. Persisted; default off.
+  bool get periodicAdvertEnabled => _periodicAdvert;
+
+  Future<void> _loadPeriodicAdvertPref() async {
+    _periodicAdvert = await PeriodicAdvertPrefs.enabled();
+    notifyListeners();
+  }
+
+  Future<void> setPeriodicAdvertEnabled(bool v) async {
+    if (v == _periodicAdvert) return;
+    _periodicAdvert = v;
+    notifyListeners();
+    await PeriodicAdvertPrefs.setEnabled(v);
+  }
 
   void _startSelfInfoPolling() {
     _selfInfoTimer?.cancel();
-    _selfInfoTimer = Timer.periodic(const Duration(seconds: 60), (_) {
-      if (isReady) unawaited(refreshSelfInfo());
+    _selfInfoTimer = Timer.periodic(_selfInfoPollInterval, (_) {
+      if (!isReady) return;
+      if (_periodicAdvert) {
+        unawaited(refreshSelfInfo());
+      } else {
+        unawaited(_pollSelfInfoQuietly());
+      }
     });
+  }
+
+  /// `appStart` only: pull SelfInfo from the radio, transmit nothing.
+  Future<void> _pollSelfInfoQuietly() async {
+    try {
+      await send(MeshcoreFrameCodec.appStart(appName: _connection.appName));
+    } catch (_) {
+      // link dropped mid-poll — best-effort, like refreshSelfInfo.
+    }
   }
 
   /// Public API for forcing a SelfInfo refresh from the device.
@@ -2457,23 +2518,31 @@ class MeshcoreController extends ChangeNotifier {
 
   bool _autoEnabledGpsOnce = false;
 
-  /// One-shot auto-heal: if the user has `advertLocPolicy=2` (GPS)
-  /// but the firmware reports `gps=0`, push `gps=1` + a sane
-  /// `gps_interval=30` so the GPS module actually starts updating
-  /// `sensors.node_lat/lon`. Without this, picking "Device GPS" in
-  /// our Device Config screen has no effect — the firmware just
-  /// keeps broadcasting whatever cached lat/lon it last had.
+  /// One-shot auto-heal: if the user has chosen the **live/GPS** advert
+  /// policy but the firmware reports `gps=0`, push `gps=1` so the GPS
+  /// module actually starts updating `sensors.node_lat/lon`. Without
+  /// this, picking the live-position option in our Device Config screen
+  /// has no effect — the firmware just keeps broadcasting whatever
+  /// cached lat/lon it last had.
+  ///
+  /// The policy integer follows MeshCore's shared definition
+  /// (`src/helpers/CommonCLI.h`: NONE 0 / SHARE 1 / PREFS 2) and our
+  /// "Device GPS" label is 1. The companion firmware itself only tests
+  /// `== ADVERT_LOC_NONE` (`MyMesh.cpp:1252,1336,2251` at
+  /// `companion-v1.17.1`), so policy 2 also advertises the live
+  /// `sensors.node_lat/lon`; this auto-heal deliberately keys off the
+  /// user's explicit "Device GPS" choice only.
   Future<void> _maybeAutoEnableGps() async {
     if (_autoEnabledGpsOnce) return;
     final SelfInfo? si = selfInfo;
     if (si == null) return;
-    if (si.advertLocPolicy != 2) return; // user hasn't asked for GPS
+    if (si.advertLocPolicy != 1) return; // user hasn't asked for live GPS
     final bool? on = deviceGpsEnabled;
     if (on != false) return; // already on, or unknown — leave alone
     _autoEnabledGpsOnce = true;
     // ignore: avoid_print
     print('[meshcore.loc] auto-enabling on-board GPS '
-        '(advertLocPolicy=2 but gps=0)');
+        '(advertLocPolicy=1/SHARE but gps=0)');
     await setCustomVar(name: 'gps', value: '1');
     // We intentionally don't write `gps_interval` here. On at least
     // the T1000-E v1.15.0 build the sensors module only exposes
@@ -3088,6 +3157,14 @@ class MeshcoreController extends ChangeNotifier {
       // per-contact telemetry permissions (R54 follow-on).
       _contacts[_hex(c.publicKey)] = c;
       final int adv = c.lastAdvertTimestamp;
+      // A contact sync REBUILDS the node entry, so anything the contact
+      // record does not carry must be preserved from the previous entry.
+      // The record has no RSSI/SNR/altitude, and it reports (0,0) for a
+      // node that hides its position. Before this, every sync wiped the
+      // signal data that the radar's RSSI-ring placement and the per-peer
+      // reach estimate (`estimatedPeerReachMeters`) depend on, and a
+      // position learned from an advert was replaced by null.
+      final DiscoveredNode? prev = _nodes[_hex(c.publicKey)];
       // `adv` is in the device clock; translate via the learned
       // offset (0 until CURR_TIME, re-derived in _trackDeviceClock).
       _nodes[_hex(c.publicKey)] = DiscoveredNode(
@@ -3096,8 +3173,15 @@ class MeshcoreController extends ChangeNotifier {
         type: c.type,
         lastHeardUnix: adv == 0 ? now : adv + _deviceClockOffsetSec,
         deviceAdvertUnix: adv == 0 ? null : adv,
-        latitude: c.latitudeMicros == 0 ? null : c.latitudeMicros / 1e6,
-        longitude: c.longitudeMicros == 0 ? null : c.longitudeMicros / 1e6,
+        latitude: c.latitudeMicros == 0
+            ? prev?.latitude
+            : c.latitudeMicros / 1e6,
+        longitude: c.longitudeMicros == 0
+            ? prev?.longitude
+            : c.longitudeMicros / 1e6,
+        snrDb: prev?.snrDb,
+        rssi: prev?.rssi,
+        altitudeMeters: prev?.altitudeMeters,
         viaAdvert: false,
         // R49 — preserve the outbound repeater chain for topology
         // drawing. activePath gives the prefix of valid bytes; the
@@ -3631,8 +3715,25 @@ class MeshcoreController extends ChangeNotifier {
     await connect();
   }
 
+  /// True once [dispose] has run. Late notifications are dropped rather
+  /// than thrown: several paths can land after disposal — the
+  /// constructor's unawaited `_meshbook.load()` / `_dmReadStore.load()`
+  /// chains, and any `await` still in flight when the screen goes away.
+  /// `ChangeNotifier` asserts in debug on that, so "construct a
+  /// controller, dispose it, keep going" (what a widget test does, and
+  /// what any future re-create-the-controller flow does) used to throw
+  /// out of the framework rather than being a no-op.
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     _manualDisconnect = true;
     _reconnectGen++; // invalidate any pending scheduled retry
     _scanTimer?.cancel();

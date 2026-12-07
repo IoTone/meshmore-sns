@@ -128,6 +128,12 @@ abstract class AppLocalizations {
   /// **'Nodes'**
   String get tabNodes;
 
+  /// No description provided for @tabMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get tabMap;
+
   /// No description provided for @tabDocs.
   ///
   /// In en, this message translates to:
@@ -1976,6 +1982,18 @@ abstract class AppLocalizations {
   /// **'Last: {lat}, {lon}  ·  {time}  ·  {trigger}'**
   String locLastPublished(String lat, String lon, String time, String trigger);
 
+  /// No description provided for @locBeacon.
+  ///
+  /// In en, this message translates to:
+  /// **'Periodic position beacon'**
+  String get locBeacon;
+
+  /// No description provided for @locBeaconSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Every 60 s while connected, send a zero-hop advert carrying your position over the air. Off by default: your radio does not do this by itself, and it costs airtime and battery.'**
+  String get locBeaconSub;
+
   /// No description provided for @locBatteryHint.
   ///
   /// In en, this message translates to:
@@ -1999,30 +2017,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not connected — Settings → Diagnostics & connect'**
   String get gridStatusOffline;
-
-  /// No description provided for @gridSwipeModeTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Swipe mode: swipe left/right for other screens. Tap to pan and zoom this map'**
-  String get gridSwipeModeTooltip;
-
-  /// No description provided for @gridPanModeTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Pan & zoom mode: drags move the map. Tap to swipe between screens again'**
-  String get gridPanModeTooltip;
-
-  /// No description provided for @gridSwipeHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Swipe ← → for other screens · tap ✋ to pan & zoom'**
-  String get gridSwipeHint;
-
-  /// No description provided for @gridPanHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Pan & zoom · tap ⇆ to swipe screens'**
-  String get gridPanHint;
 
   /// No description provided for @gridNotConnected.
   ///
@@ -6241,6 +6235,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Storage matches the books'**
   String get selfCheckDisk;
+
+  /// No description provided for @locGroupAutoPublish.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-publish'**
+  String get locGroupAutoPublish;
+
+  /// No description provided for @locGroupBeacon.
+  ///
+  /// In en, this message translates to:
+  /// **'Beacon'**
+  String get locGroupBeacon;
+
+  /// No description provided for @locGroupManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get locGroupManual;
 }
 
 class _AppLocalizationsDelegate

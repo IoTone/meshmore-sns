@@ -24,6 +24,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tabNodes => 'ノード';
 
   @override
+  String get tabMap => '地図';
+
+  @override
   String get tabDocs => 'ドキュメント';
 
   @override
@@ -1044,6 +1047,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get locBeacon => '定期位置ビーコン';
+
+  @override
+  String get locBeaconSub =>
+      '接続中、60 秒ごとに現在位置を含むゼロホップ アドバートを送信します。デフォルトはオフ：無線機は単独ではこれを行わず、通信時間とバッテリーを消費します。';
+
+  @override
   String get locBatteryHint =>
       'スマートブロードキャストは GPS を継続使用 (約 10 mA)。定期のみは省電力。両方有効で応答性最大、バッテリー優先ならスマートブロードキャストのみ推奨。';
 
@@ -1058,18 +1068,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gridStatusOffline => '未接続 — 設定 → 診断で接続';
-
-  @override
-  String get gridSwipeModeTooltip => 'スワイプモード:左右にスワイプで他の画面へ。タップでこのマップを移動・ズーム';
-
-  @override
-  String get gridPanModeTooltip => '移動・ズームモード:ドラッグでマップを移動。タップで画面スワイプに戻る';
-
-  @override
-  String get gridSwipeHint => '← → スワイプで他の画面 · ✋ をタップで移動・ズーム';
-
-  @override
-  String get gridPanHint => '移動・ズーム中 · ⇆ をタップで画面スワイプ';
 
   @override
   String get gridNotConnected => 'メッシュに未接続';
@@ -3477,4 +3475,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get selfCheckDisk => '保存量と記録の一致';
+
+  @override
+  String get locGroupAutoPublish => '自動送信';
+
+  @override
+  String get locGroupBeacon => 'ビーコン';
+
+  @override
+  String get locGroupManual => '手動';
 }

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 IoTone, Inc.
 // SPDX-License-Identifier: MIT
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -8,11 +9,15 @@ import 'package:meshmore_sns_app/app_state_model.dart';
 import 'package:meshmore_sns_app/cue/cue_service.dart';
 import 'package:meshmore_sns_app/l10n/locale_controller.dart';
 import 'package:meshmore_sns_app/main.dart';
+import 'package:meshmore_sns_app/screens/map_screen.dart';
+import 'package:meshmore_sns_app/shell/home_shell.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:meshmore_sns_app/bot/bot_controller.dart';
 import 'package:meshmore_sns_app/meshcore/meshcore_controller.dart';
 import 'package:meshmore_sns_app/perms/first_run_controller.dart';
 import 'package:meshmore_sns_app/perms/permissions_service.dart';
 import 'package:meshmore_sns_app/screens/grid_screen.dart';
+import 'package:meshmore_sns_app/theme/mm_tokens.dart';
 import 'package:meshmore_sns_app/theme/theme_controller.dart';
 import 'package:meshmore_sns_app/tts/tts_controller.dart';
 
@@ -35,13 +40,18 @@ class _SilentSpeaker implements TtsSpeaker {
   Future<bool> isLanguageAvailable(String locale) async => true;
 }
 
-Future<void> _pumpApp(WidgetTester tester) async {
+Future<void> _pumpApp(WidgetTester tester,
+    {MmThemePreset? preset}) async {
   await tester.pumpWidget(
     MultiProvider(
       providers: [
         ChangeNotifierProvider<AppState>(create: (_) => AppState()),
         ChangeNotifierProvider<ThemeController>(
-          create: (_) => ThemeController(),
+          create: (_) {
+            final ThemeController tc = ThemeController();
+            if (preset != null) tc.setPreset(preset);
+            return tc;
+          },
         ),
         ChangeNotifierProvider<TtsController>(
           create: (_) => TtsController(speaker: _SilentSpeaker()),
@@ -72,7 +82,16 @@ Future<void> _pumpApp(WidgetTester tester) async {
       child: const MyApp(),
     ),
   );
-  await tester.pumpAndSettle();
+  if (preset == null) {
+    await tester.pumpAndSettle();
+  } else {
+    // Some skins animate on the dashboard forever (scanlines etc.), so
+    // pumpAndSettle would never return; timed pumps instead, long enough
+    // to clear the 2.2 s branded splash.
+    for (int i = 0; i < 35; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
 }
 
 void main() {
@@ -81,21 +100,76 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Dashboard'), findsOneWidget);
   });
 
-  testWidgets('quick-nav opens on tap and jumps views (R11)',
+  testWidgets('the view strip jumps views (R11, R64)',
       (WidgetTester t) async {
     await _pumpApp(t);
-    // Tap the leading quick-nav control.
-    await t.tap(find.byIcon(Icons.menu_open));
-    await t.pumpAndSettle();
-    // Sheet lists all five destinations.
-    expect(find.text('Nodes'), findsWidgets);
-    await t.tap(find.text('Settings').last);
+    await t.tap(find.byTooltip('Settings'));
     await t.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
     // Settings hub shows the three sub-screen entries.
     expect(find.text('Device configuration'), findsOneWidget);
     expect(find.text('App settings'), findsOneWidget);
     expect(find.text('Profile & personalization'), findsOneWidget);
+  });
+
+  testWidgets('there is no switcher menu, only the strip (R64)',
+      (WidgetTester t) async {
+    await _pumpApp(t);
+    expect(find.byIcon(Icons.menu_open), findsNothing);
+    expect(find.bySemanticsLabel('Quick navigation'), findsNothing);
+    expect(find.byType(BottomSheet), findsNothing);
+    final AppBar bar = t.widget<AppBar>(find.byType(AppBar));
+    expect(bar.leading, isNull);
+  });
+
+  testWidgets('the strip is the accessible path: one labelled 48dp button '
+      'per view, current one selected (R64)', (WidgetTester t) async {
+    final SemanticsHandle h = t.ensureSemantics();
+    await _pumpApp(t);
+    for (final MmView v in MmView.values) {
+      final String label = const <MmView, String>{
+        MmView.dashboard: 'Dashboard',
+        MmView.chat: 'Chat',
+        MmView.nodes: 'Nodes',
+        MmView.grid: 'Hyperlocal grid',
+        MmView.map: 'Map',
+        MmView.settings: 'Settings',
+        MmView.docs: 'Docs',
+        MmView.about: 'About',
+      }[v]!;
+      final Finder tip = find.byTooltip(label);
+      expect(tip, findsOneWidget, reason: '$label has a strip button');
+      final Size size = t.getSize(tip);
+      expect(size.width, greaterThanOrEqualTo(48), reason: label);
+      expect(size.height, greaterThanOrEqualTo(48), reason: label);
+    }
+    SemanticsNode node(String tip) => t.getSemantics(find.byTooltip(tip));
+    expect(node('Dashboard').label, 'Dashboard');
+    // ignore: deprecated_member_use
+    expect(node('Dashboard').hasFlag(SemanticsFlag.isButton), isTrue);
+    // ignore: deprecated_member_use
+    expect(node('Dashboard').hasFlag(SemanticsFlag.isSelected), isTrue);
+    // ignore: deprecated_member_use
+    expect(node('Chat').hasFlag(SemanticsFlag.isSelected), isFalse);
+    h.dispose();
+  });
+
+  testWidgets('the strip fits a 320dp-wide phone by scrolling, and keeps '
+      'the current view in sight (R64)', (WidgetTester t) async {
+    t.view.physicalSize = const Size(320, 640);
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    await _pumpApp(t);
+    expect(t.takeException(), isNull, reason: 'no overflow at 320dp');
+    await t.fling(find.byType(PageView), const Offset(-400, 0), 1000);
+    await t.pumpAndSettle();
+    await t.fling(find.byType(PageView), const Offset(-400, 0), 1000);
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Nodes'), findsOneWidget);
+    final Rect r = t.getRect(find.byTooltip('Nodes'));
+    expect(r.left, greaterThanOrEqualTo(0));
+    expect(r.right, lessThanOrEqualTo(320));
   });
 
   testWidgets('horizontal swipe pages between views (R11)',
@@ -145,9 +219,7 @@ void main() {
       'offline as an empty radar (issue #4)', (WidgetTester t) async {
     GridScreen.resetSession();
     await _pumpApp(t);
-    await t.tap(find.byIcon(Icons.menu_open));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Nodes').last);
+    await t.tap(find.byTooltip('Nodes'));
     await t.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Nodes'), findsOneWidget);
     // The old entry point is gone from Nodes.
@@ -160,65 +232,104 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  Future<void> openGrid(WidgetTester t) async {
-    await t.tap(find.byIcon(Icons.menu_open));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Hyperlocal grid').last);
-    await settle(t);
-    expect(find.widgetWithText(AppBar, 'Hyperlocal grid'), findsOneWidget);
-  }
-
-  Future<void> pickGlobe(WidgetTester t) async {
-    await t.tap(find.byTooltip('Switch map view'));
-    await settle(t);
-    await t.tap(find.text('Globe').last);
-    await settle(t);
-    expect(find.text('Globe'), findsOneWidget);
-  }
-
-  testWidgets('from the grid one swipe left is Settings, one right is '
-      'Nodes (issue #4)', (WidgetTester t) async {
+  testWidgets('a panning grid view locks the shell swipe; the radar '
+      'does not', (WidgetTester t) async {
     GridScreen.resetSession();
     await _pumpApp(t);
-    await openGrid(t);
+    await t.tap(find.byTooltip('Hyperlocal grid'));
+    await settle(t);
+    expect(find.widgetWithText(AppBar, 'Hyperlocal grid'), findsOneWidget);
+
+    // Stand in for picking a pannable view (street map, globe, …).
+    GridScreen.capturesHorizontalDrag.value = true;
+    await t.pump();
     await t.fling(find.byType(PageView), const Offset(-400, 0), 1000);
     await settle(t);
-    expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Hyperlocal grid'), findsOneWidget);
 
-    await openGrid(t);
-    await t.fling(find.byType(PageView), const Offset(400, 0), 1000);
+    GridScreen.capturesHorizontalDrag.value = false;
+    await t.pump();
+    await t.fling(find.byType(PageView), const Offset(-400, 0), 1000);
     await settle(t);
-    expect(find.widgetWithText(AppBar, 'Nodes'), findsOneWidget);
-    expect(t.takeException(), isNull);
+    // The tab after the grid is Map (R61), then Settings.
+    expect(find.widgetWithText(AppBar, 'Map'), findsOneWidget);
+    // Leaving the tab frees the swipe for everyone else.
+    expect(GridScreen.capturesHorizontalDrag.value, isFalse);
   });
 
-  testWidgets('on a pan/zoom map, swipe mode swipes tabs; pan mode locks '
-      'the shell until toggled back', (WidgetTester t) async {
+  Future<void> openFromStrip(WidgetTester t, String label) async {
+    await t.tap(find.byTooltip(label));
+    await settle(t);
+  }
+
+  testWidgets('Map is a swipe page right after the grid, in every skin '
+      '(R61)', (WidgetTester t) async {
+    // The shell never reads the skin to build its pages, so each preset
+    // gets the same seven-plus-one views; prove it per preset rather
+    // than assume it.
+    expect(MmView.values, <MmView>[
+      MmView.dashboard,
+      MmView.chat,
+      MmView.nodes,
+      MmView.grid,
+      MmView.map,
+      MmView.settings,
+      MmView.docs,
+      MmView.about,
+    ]);
+    for (final MmThemePreset preset in MmThemePreset.values) {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      GridScreen.resetSession();
+      // Unmount the previous skin's tree, or Provider keeps its controller.
+      await t.pumpWidget(const SizedBox());
+      await _pumpApp(t, preset: preset);
+      expect(t.element(find.byType(HomeShell)).read<ThemeController>().preset,
+          preset,
+          reason: 'the skin under test is actually applied');
+      await openFromStrip(t, 'Hyperlocal grid');
+      await t.fling(find.byType(PageView), const Offset(-400, 0), 1000);
+      await settle(t);
+      expect(find.widgetWithText(AppBar, 'Map'), findsOneWidget,
+          reason: '${preset.name}: swipe from the grid lands on Map');
+      expect(find.byType(MapScreen), findsOneWidget);
+      expect(find.byTooltip('Offline maps'), findsOneWidget,
+          reason: 'the pack manager is one tap from the map');
+      expect(t.takeException(), isNull);
+    }
+  });
+
+  testWidgets('the Map tab owns horizontal drags; Back and the '
+      'view strip still leave it (R61)', (WidgetTester t) async {
     GridScreen.resetSession();
-    await t.binding.setSurfaceSize(const Size(800, 1600));
-    addTearDown(() => t.binding.setSurfaceSize(null));
     await _pumpApp(t);
-    await openGrid(t);
-    await pickGlobe(t);
-    final Finder toggle =
-        find.byKey(const ValueKey<String>('grid-pan-toggle'));
+    await openFromStrip(t, 'Map');
+    expect(find.widgetWithText(AppBar, 'Map'), findsOneWidget);
 
-    // Pan mode: the swipe stays on the grid.
-    await t.tap(toggle);
-    await settle(t);
-    expect(GridScreen.capturesHorizontalDrag.value, isTrue);
-    await t.fling(find.byType(PageView), const Offset(-400, 0), 1000);
-    await settle(t);
-    expect(find.widgetWithText(AppBar, 'Hyperlocal grid'), findsOneWidget);
-
-    // Back to swipe mode: one swipe is Settings.
-    await t.tap(toggle);
-    await settle(t);
+    // The lock is unconditional: no notifier needs to be flipped.
     expect(GridScreen.capturesHorizontalDrag.value, isFalse);
     await t.fling(find.byType(PageView), const Offset(-400, 0), 1000);
     await settle(t);
+    expect(find.widgetWithText(AppBar, 'Map'), findsOneWidget,
+        reason: 'a left swipe must not leave the map');
+    await t.fling(find.byType(PageView), const Offset(400, 0), 1000);
+    await settle(t);
+    expect(find.widgetWithText(AppBar, 'Map'), findsOneWidget,
+        reason: 'nor a right swipe');
+
+    // The strip leaves.
+    await openFromStrip(t, 'Settings');
     expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
-    expect(GridScreen.capturesHorizontalDrag.value, isFalse);
+
+    // The swipe is free again off the map.
+    await t.fling(find.byType(PageView), const Offset(400, 0), 1000);
+    await settle(t);
+    expect(find.widgetWithText(AppBar, 'Map'), findsOneWidget);
+
+    // Back from the map returns to the Dashboard.
+    final bool handled = await t.binding.handlePopRoute();
+    await settle(t);
+    expect(handled, isTrue);
+    expect(find.widgetWithText(AppBar, 'Dashboard'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }

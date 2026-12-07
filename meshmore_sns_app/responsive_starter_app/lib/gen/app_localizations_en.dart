@@ -24,6 +24,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabNodes => 'Nodes';
 
   @override
+  String get tabMap => 'Map';
+
+  @override
   String get tabDocs => 'Docs';
 
   @override
@@ -1094,6 +1097,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get locBeacon => 'Periodic position beacon';
+
+  @override
+  String get locBeaconSub =>
+      'Every 60 s while connected, send a zero-hop advert carrying your position over the air. Off by default: your radio does not do this by itself, and it costs airtime and battery.';
+
+  @override
   String get locBatteryHint =>
       'Smart-broadcast streams GPS (~10 mA continuous). Periodic-only is cheaper. Combine both for responsiveness; pick smart-broadcast alone if battery matters.';
 
@@ -1116,21 +1126,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get gridStatusOffline =>
       'Not connected — Settings → Diagnostics & connect';
-
-  @override
-  String get gridSwipeModeTooltip =>
-      'Swipe mode: swipe left/right for other screens. Tap to pan and zoom this map';
-
-  @override
-  String get gridPanModeTooltip =>
-      'Pan & zoom mode: drags move the map. Tap to swipe between screens again';
-
-  @override
-  String get gridSwipeHint =>
-      'Swipe ← → for other screens · tap ✋ to pan & zoom';
-
-  @override
-  String get gridPanHint => 'Pan & zoom · tap ⇆ to swipe screens';
 
   @override
   String get gridNotConnected => 'Not Connected to Mesh';
@@ -3602,4 +3597,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get selfCheckDisk => 'Storage matches the books';
+
+  @override
+  String get locGroupAutoPublish => 'Auto-publish';
+
+  @override
+  String get locGroupBeacon => 'Beacon';
+
+  @override
+  String get locGroupManual => 'Manual';
 }

@@ -7,6 +7,7 @@
   "tabDashboard": "Dashboard",
   "tabChat": "Chat",
   "tabNodes": "Nodes",
+  "tabMap": "Map",
   "tabDocs": "Docs",
   "tabSettings": "Settings",
   "tabAbout": "About",
@@ -445,6 +446,8 @@
       "trigger": {"type": "String"}
     }
   },
+  "locBeacon": "Periodic position beacon",
+  "locBeaconSub": "Every 60 s while connected, send a zero-hop advert carrying your position over the air. Off by default: your radio does not do this by itself, and it costs airtime and battery.",
   "locBatteryHint": "Smart-broadcast streams GPS (~10 mA continuous). Periodic-only is cheaper. Combine both for responsiveness; pick smart-broadcast alone if battery matters.",
   "@globeFooter": {
     "placeholders": {"n": {"type": "int"}}
@@ -460,10 +463,6 @@
     }
   },
   "gridStatusOffline": "Not connected — Settings → Diagnostics & connect",
-  "gridSwipeModeTooltip": "Swipe mode: swipe left/right for other screens. Tap to pan and zoom this map",
-  "gridPanModeTooltip": "Pan & zoom mode: drags move the map. Tap to swipe between screens again",
-  "gridSwipeHint": "Swipe ← → for other screens · tap ✋ to pan & zoom",
-  "gridPanHint": "Pan & zoom · tap ⇆ to swipe screens",
   "gridNotConnected": "Not Connected to Mesh",
   "gridPlayStatePaused": "paused",
   "gridPlayStateLive": "live ({interval})",
@@ -1562,5 +1561,8 @@
   "selfCheckResume": "Pause and resume on network loss",
   "selfCheckGuards": "Refusals (size, budget, policy, coverage)",
   "selfCheckExpiry": "Delete-after expiry",
-  "selfCheckDisk": "Storage matches the books"
+  "selfCheckDisk": "Storage matches the books",
+  "locGroupAutoPublish": "Auto-publish",
+  "locGroupBeacon": "Beacon",
+  "locGroupManual": "Manual"
 }

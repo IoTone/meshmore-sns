@@ -1066,7 +1066,75 @@ While Meshcore protocol is open source, the client is not open source.  We want 
   - No licensed or keyed maps are built in, and no event data ships.
     The user brings the URL and the publisher's terms.
 
+  - **Map tab**: the street map viewer is a primary swipe page after the
+    Hyperlocal grid, in every skin; swipe locked on it (pan/zoom owns
+    horizontal drags). Pack management stays under Settings.
+
   Full spec: [`meshmore-sns-maps-spec.md`](./meshmore-sns-maps-spec.md).
+
+- R62: **periodic position beacon is opt-in** (App settings → Auto-publish
+  location → "Periodic position beacon"). Findings audit, location, item 7.
+  - While connected, the app polled SelfInfo every 60 s by first sending a
+    **zero-hop self-advert carrying the node's position** (to coax a fresh GPS
+    read), then `appStart`. Stock companion firmware never advertises on its
+    own (`advert_interval` is commented out, `NodePrefs.h:127-128`, tag
+    `companion-v1.17.1`), so this was OTA traffic and a position broadcast on a
+    schedule the user never chose.
+  - It is now a persisted switch (`mm.advert.periodicBeacon`), **default
+    off**. **Upgraders stop beaconing**: the old behaviour was never a setting,
+    so there is no choice to preserve, and a privacy default must not depend on
+    the user finding the switch.
+  - The 60 s poll itself stays (the dashboard's device-GPS readout needs it).
+    With the beacon off a tick sends `appStart` only, a BLE-local request that
+    transmits nothing. Companion firmware answers it from the live
+    `sensors.node_lat/lon` (`MyMesh.cpp:1059-1063`). **Not yet verified on GPS
+    hardware**; the dashboard refresh button still does advert + appStart.
+  - Not touched: the `appStart` on connect, `refreshSelfInfo` triggered by a
+    settings write, and R36 auto-publish (its own zero-hop advert after a phone
+    fix is a different, user-initiated publish).
+
+- R63: **Studio skin, layer-stack tokens, collapsible groups** (a seventh
+  preset, `MmThemePreset.studio`, "Studio Dark — clean · square").
+  - Language: professional creative tools (Blender / GIMP / Photoshop):
+    a four-step grey layer stack (base `#141414`, panel `#202020`, raised
+    `#2B2B2B`, selected `#363636`), a 1px hairline (`#3A3A3A`), square
+    controls, ONE desaturated blue accent (`#5B94CC`) used only for the
+    active/primary state, no ornament, no new font. Echoes the ldmux
+    mobile client's palette without sharing its code.
+  - `MmTokens` gains `raised`, `selected`, `hairline`, `onAccent`,
+    `fgDisabled`. They are optional and **derived** when a preset omits
+    them (`raised`/`selected` = `surfaceAlt`, `hairline` = `line`,
+    `onAccent` = `base`), which is exactly what `buildMmTheme` already
+    drew, so the six older presets are appearance-neutral (pinned by
+    `test/theme/mm_layers_test.dart`). `MmShape` gains `hairlineWidth`
+    (default 1) and `squareControls` (default false; true squares chips,
+    cards, segmented buttons, dialogs and sheets).
+  - `MmCollapsibleSection` (`lib/ui/mm_collapsible.dart`): a section
+    label (same style as `MmSectionHeader`), chevron whose shape is the
+    state, hairline rule, 48dp whole-row button with `expanded`
+    semantics, content not built while closed. State is per visit. Used
+    by Location settings (Auto-publish / Beacon / Manual) under every skin.
+  - Audio: Studio **aliases** the Hyperlocal pack (`audioPackKey`), no
+    audio was synthesised. Haptics: the neutral profile.
+  - Not expressible yet: density/row-height per skin, persisted
+    collapse state, per-skin control height. Unverified on a device.
+
+- R64: **swipe-only navigation; the view strip replaces the quick-nav
+  sheet.** `HomeShell` no longer has a leading app-bar control or a
+  bottom sheet that switches views. The 6px dots (a ~4px-tall tap target
+  with no semantics, so the sheet had been the only accessible path) are
+  replaced by `_ViewStrip`: one icon per `MmView`, each a 48x48 button
+  labelled with the view's title, `selected` on the current one, scrolls
+  sideways on screens narrower than 8x48dp. Back still returns to the
+  Dashboard. Accessible alternative to swipe survives: the strip.
+  Tests: `test/shell/home_shell_test.dart`.
+  - Grouping: Device configuration (Region/band, Radio params,
+    Identity/advert, Other params, Device) and Profile & personalization
+    (Theme preset, Accessibility) use `MmCollapsibleSection`, all open
+    by default. Channels, Type and Audio alerts are single rows and stay
+    plain. The Settings hub stays a list: its seven rows are pushed
+    destinations, not content to fold. Test:
+    `test/screens/collapsible_screens_test.dart`.
 
 ### Terminology — Fabric vs Contact
 

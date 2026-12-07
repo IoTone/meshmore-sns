@@ -7,6 +7,7 @@
   "tabDashboard": "ダッシュボード",
   "tabChat": "チャット",
   "tabNodes": "ノード",
+  "tabMap": "地図",
   "tabDocs": "ドキュメント",
   "tabSettings": "設定",
   "tabAbout": "アプリ情報",
@@ -445,6 +446,8 @@
       "trigger": {"type": "String"}
     }
   },
+  "locBeacon": "定期位置ビーコン",
+  "locBeaconSub": "接続中、60 秒ごとに現在位置を含むゼロホップ アドバートを送信します。デフォルトはオフ：無線機は単独ではこれを行わず、通信時間とバッテリーを消費します。",
   "locBatteryHint": "スマートブロードキャストは GPS を継続使用 (約 10 mA)。定期のみは省電力。両方有効で応答性最大、バッテリー優先ならスマートブロードキャストのみ推奨。",
   "@globeFooter": {
     "placeholders": {"n": {"type": "int"}}
@@ -460,10 +463,6 @@
     }
   },
   "gridStatusOffline": "未接続 — 設定 → 診断で接続",
-  "gridSwipeModeTooltip": "スワイプモード:左右にスワイプで他の画面へ。タップでこのマップを移動・ズーム",
-  "gridPanModeTooltip": "移動・ズームモード:ドラッグでマップを移動。タップで画面スワイプに戻る",
-  "gridSwipeHint": "← → スワイプで他の画面 · ✋ をタップで移動・ズーム",
-  "gridPanHint": "移動・ズーム中 · ⇆ をタップで画面スワイプ",
   "gridNotConnected": "メッシュに未接続",
   "gridPlayStatePaused": "一時停止中",
   "gridPlayStateLive": "ライブ ({interval})",
@@ -1466,5 +1465,8 @@
   "selfCheckResume": "通信断での中断と再開",
   "selfCheckGuards": "拒否条件(サイズ・容量・規約・範囲)",
   "selfCheckExpiry": "期限切れ自動削除",
-  "selfCheckDisk": "保存量と記録の一致"
+  "selfCheckDisk": "保存量と記録の一致",
+  "locGroupAutoPublish": "自動送信",
+  "locGroupBeacon": "ビーコン",
+  "locGroupManual": "手動"
 }

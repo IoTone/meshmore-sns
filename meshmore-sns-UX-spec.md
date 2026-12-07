@@ -28,7 +28,7 @@ OSS/Flutter typography plan live in `meshmore-sns-UX-brief.md`.
 
 ### Information architecture
 
-Five primary views, navigated via horizontal swipe (R11). Each is a top-level
+Eight primary views (Dashboard, Chat, Nodes, Hyperlocal grid, Map, Settings, Docs, About), navigated via horizontal swipe (R11). Each is a top-level
 page in a `PageView`; secondary screens (pair device, edit channel, etc.) are
 pushed via `go_router`.
 
@@ -37,7 +37,8 @@ pushed via `go_router`.
 | 1 | **Dashboard** (default home) | Network status, RSSI/SNR gauges, peer count, link state, recent events, active-channel summary. Also hosts the small collapsible chat overlay. | R6, R8 |
 | 2 | **Chat** | Full chat for the active channel, with channel-selector chip strip on top. Per-channel TTS toggle in the header. | R6, R5 |
 | 3 | **Nodes** | Discovered peers with signal strength, distance estimate, last-heard, and a hook for the future live map (F1). | R6 |
-| 3a | **Hyperlocal grid** | The radar and the other map views, as the tab after Nodes (issue #4). Offline = empty radar + "Not Connected to Mesh"; the view choice lasts the session, launch resets to radar. Swipe ← → changes tab, the dropdown changes map; pan/zoom maps carry a Swipe ⇄ Pan toggle (pan mode locks the tab swipe), swipe mode on every visit. | R18, R25, R27 |
+| 3a | **Hyperlocal grid** | The radar and the other map views, as the tab after Nodes (issue #4). Offline = empty radar + "Not Connected to Mesh"; the view choice lasts the session, launch resets to radar. | R18, R25, R27 |
+| 3b | **Map** | The street map as its own page after the grid (R61). Pan/zoom owns every horizontal drag, so the shell's swipe is **locked on this tab** (leave via Back or the view strip). A corner button opens Settings → Offline maps. Same in every skin: `HomeShell` does not read the skin to build pages. | R25, R61 |
 | 4 | **Settings** (hub) | Entry point to the three sub-screens below. | R3,R4,R5,R7,R12,R13,R14 |
 | 5 | **About / Terms** | App info + legal. | R9, R10 |
 
@@ -49,15 +50,19 @@ swipe pages):
 |---|---|---|
 | **Device configuration** | Meshcore radio (freq/BW/SF/CR/TX power), identity/advert (name, lat/lon, self-advert), channels + PSK / QR import, other params + tuning, device info/battery/time. Drives the M4 protocol surface. | R7 |
 | **App settings** | BLE auto-reconnect (M7 backoff), language EN/JA, TTS global (off by default), notification/critical parity, diagnostics export (M6), About/Terms links. | R3,R4,R5 |
-| **Profile & personalization** | Theme preset (the six concepts incl. D high-contrast & F night) + custom palette, font family & **size scale**, density, **audio alerts master + per-event**, haptics + pattern preview, **accessibility switches incl. one-tap "visual + haptic only"**, identity/advert name. Persisted via `shared_preferences`. | R12,R13,R14 |
+| **Profile & personalization** | Theme preset (the six concepts incl. D high-contrast & F night, plus the R63 **Studio** clean-dark skin) + custom palette, font family & **size scale**, density, **audio alerts master + per-event**, haptics + pattern preview, **accessibility switches incl. one-tap "visual + haptic only"**, identity/advert name. Persisted via `shared_preferences`. | R12,R13,R14 |
 
 ### Navigation gestures (R11)
 
-- Horizontal swipe between the five primary views.
-- **Long-press on the leading app-bar icon** opens a bottom-sheet quick-nav
-  with the five destinations. (We are deliberately *not* using a hamburger
-  drawer — the long-press interaction matches the spec better and frees the
-  top-left area for status indicators.)
+- Horizontal swipe between the primary views (locked while a pan/zoom map is showing: the Map tab, and the grid's street-map/globe views).
+- **Swipe is the way.** There is no menu, sheet or drawer that switches
+  views (R64; the long-press quick-nav sheet and the hamburger were
+  removed). Under the app bar a **view strip** shows one icon per view with
+  the current one in the accent. Each icon is a 48x48 button with the
+  view's title as its semantic label and tooltip and `selected` on the
+  current one, so it is the non-gesture path for screen readers, switch
+  access and the locked Map tab. It scrolls sideways below 8x48dp
+  (320dp phones) and keeps the current view in sight.
 - App-bar trailing area shows live status pills: BLE link state, channel,
   TTS on/off.
 
@@ -152,8 +157,8 @@ sound-dependence.
   dark grounds); interactive targets ≥ 48 dp; one-handed reach;
   usable with gloves.
 - **Semantics.** All actionable widgets carry `Semantics` labels;
-  swipe navigation (R11) has an accessible equivalent (the long-press
-  quick-nav) so it is not gesture-only.
+  swipe navigation (R11) has an accessible equivalent (the R64 view strip:
+  labelled 48dp buttons) so it is not gesture-only.
 - **Settings.** Independent toggles for audio pack, haptics, TTS,
   reduce-motion override, and high-contrast; a one-switch
   "visual + haptic only" mode.
@@ -169,7 +174,7 @@ near-zero chrome, status as a full-width slab that colour-inverts to
 red on alert. D is *also* the high-contrast / sunlight accessibility
 benchmark, so the default is the most legible option.
 
-All **six concepts ship as selectable theme presets** via the R14
+All **six concepts ship as selectable theme presets** (a seventh, **Studio**, was added by R63, see below) via the R14
 theme system (see *Personalization & theme system*): a single
 `ThemeController` swaps a token set + type + motion flags at runtime;
 D is just the default token set. The other presets — A NERV, B
@@ -177,6 +182,18 @@ AG-HUD, C Hyperlocal, E DR Pop, F Recon Night — are defined token
 sets, not separate code paths. (Per-preset palettes are catalogued in
 `meshmore-sns-UX-brief.md`; screens are built against the *token
 names* below, never hard-coded colours, so every preset works.)
+
+#### Studio (R63) — clean-dark professional-tool skin
+A seventh preset in the language of Blender / GIMP / Photoshop. It is the
+only skin that supplies a real **layer stack** (`MmTokens.raised`,
+`selected`; base < panel < raised < selected, each step >= 1.08:1
+luminance), a `hairline` (1px, `MmShape.hairlineWidth`) and
+`onAccent`/`fgDisabled`; the six older presets *derive* these from their
+nine colours and look exactly as before. `MmShape.squareControls` makes
+Material's own controls square for Studio only. Grouped surfaces use
+`MmCollapsibleSection` (label + chevron + hairline, 48dp row, content not
+built when closed), first applied to Location settings. Studio reuses the
+Hyperlocal audio pack and the neutral haptic profile.
 
 #### Palette — token contract (preset-independent)
 
@@ -249,7 +266,7 @@ committed to the `meshmore-sns` submodule branch).
 | ID | Deliverable | Status |
 |----|-------------|--------|
 | U0 | Theme foundation: `MmTokens` + all 6 presets (D default), `ThemeController` (Provider, persisted via `shared_preferences`), wired into `MaterialApp`; a Personalization screen with the live preset/font/accessibility picker | ✅ done (submodule `cbb80b9`; 24 app tests) |
-| U1 | Nav shell: 5-view `PageView` swipe + long-press quick-nav (R11); Settings hub → 3 sub-screen routes (go_router) | ✅ done (submodule `1ef39df`; 27 app tests) |
+| U1 | Nav shell: `PageView` swipe + labelled view strip (R11, R64); Settings hub → 3 sub-screen routes (go_router) | ✅ done (submodule `1ef39df`; 27 app tests) |
 | UD | **Diagnostics & connect** screen (parallel, unblocks hardware): real Connect/disconnect, live state, raw frame log, test sends, in-app M6 channel-tail oracle + fixture export | ✅ done (submodule `pending`; 30 app tests) |
 | U2 | Dashboard (D "monolith" layout) wired to `MeshcoreController` (link/peers/channel/events) | ✅ done — submodule `259a8cb`; 40 app tests |
 | U3 | Chat (collapsible, channel switch, R6) + TTS toggle wiring (R5) | ✅ done — ChatScreen wired to `MeshcoreController`: collapsible channel chip strip, per-channel scrollable message list, composer → `SEND_CHANNEL_TXT_MSG` (0x03) + optimistic outgoing, channels probed via `GET_CHANNEL`/named from `CHANNEL_INFO`. `TtsController` (pluggable speaker seam, OFF by default, persisted global + per-channel mute) — functional SPEECH switch in App settings + per-channel toggle in the Chat header; inbound messages spoken through the gate (`ec6e1c6`; 54 app tests) |

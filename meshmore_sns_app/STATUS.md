@@ -42,15 +42,39 @@ codebase.
   / unknown), per-node telemetry (altitude + **temp/humidity/pressure**),
   on-tap telemetry query (contacts only).
 
+**Navigation (R64)**
+- Swipe between the eight views; no menu/sheet/drawer switches views.
+  A **view strip** under the app bar (48x48 labelled icon buttons,
+  `selected` on the current one, scrolls under 384dp) is the
+  non-gesture path.
+- Device configuration (5 groups) and Profile & personalization (2
+  groups) fold with `MmCollapsibleSection`, open by default.
+
+**Studio skin (R63)**
+- Seventh preset `studio` ("Studio Dark — clean · square"): grey layer
+  stack + 1px hairline + square controls + one blue accent. `MmTokens`
+  gained derived `raised/selected/hairline/onAccent/fgDisabled`; `MmShape`
+  gained `hairlineWidth`/`squareControls`; the six older skins are
+  unchanged by construction (`test/theme/mm_layers_test.dart`).
+- `MmCollapsibleSection` groups Location settings (Auto-publish / Beacon
+  / Manual). Collapse state is per visit, not persisted.
+- Audio aliases the Hyperlocal pack; **unverified on a device**.
+
+**Privacy (R62)**
+- The periodic 60 s position-bearing self-advert is **opt-in** (App
+  settings → Auto-publish location → *Periodic position beacon*, default
+  off). With it off the SelfInfo poll sends `appStart` only — nothing over
+  the air.
+
 **Hyperlocal grid (R18/R25/R27) — 9 view modes**
 - Its own primary tab, right after Nodes (issue #4). Disconnected, it
   shows the radar with no nodes and "Not Connected to Mesh". The chosen
   view is remembered for the session; every launch opens on the radar.
-  Swiping left/right always changes tab (Nodes / Settings); maps change
-  by the dropdown. A pan/zoom map (street map, globe, …) carries a
-  Swipe ⇄ Pan toggle: swipe mode (every visit starts here) holds the map
-  still so the swipe changes tab; pan mode gives the map every drag and
-  locks the shell swipe until toggled back.
+  While a panning view (street map, globe, …) shows, the shell's swipe
+  is locked so drags move the map — leave via Back or the view strip.
+- **Map tab (R61)** — the street map viewer as its own page right after
+  the grid, in every skin; swipe is always locked there. A corner button
+  opens Settings → Offline maps. Eight views in all.
 - **Radial "radar"** — range rings (Room…Wide…**City…Region**, Region
   auto-frames the known extent), signal/bearing placement, compass rose
   + heading needle, **north-up/heading-up toggle**, prominent top
