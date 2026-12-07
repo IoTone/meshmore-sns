@@ -1547,8 +1547,8 @@
     }
   },
   "channelsName": "Channel name",
-  "channelsInferPlaces": "Infer places from messages",
-  "channelsInferPlacesSub": "Scan this channel's banter for place names and plot them on the SNS grid.",
+  "channelsInferPlaces": "Find place names in messages",
+  "channelsInferPlacesSub": "Scan this channel's messages for place names and offer them under the message, so you can report one.",
   "notifTitleChannel": "Message on {name}",
   "@notifTitleChannel": {
     "description": "OS notification title for a channel message.",
@@ -3566,6 +3566,16 @@
     }
   },
   "chatSearchAction": "Search messages",
+    "settingsHistoryExportRow": "Export all history",
+  "settingsHistoryExportSubtitle": "One encrypted file, with every conversation in it. You choose where it goes.",
+  "settingsHistoryExportTitle": "Passphrase for the backup",
+  "settingsHistoryExportConfirm": "Export",
+  "settingsHistoryExportShared": "History ready to share.",
+  "settingsHistoryExportDone": "History saved to {path}",
+  "@settingsHistoryExportDone": {
+    "placeholders": { "path": { "type": "String" } }
+  },
+  "settingsHistoryExportEmpty": "There is no history to export yet.",
   "chatExportAction": "Export this conversation",
   "@chatExportAction": {
     "description": "Tooltip on the chat header action that exports one conversation."
@@ -3696,6 +3706,7 @@
       }
     }
   },
+  "reportShareBundle": "Share the report",
   "reportCopyBundle": "Copy the report",
   "reportCopied": "Report copied.",
   "blockedKeysNotPersisted": "This list could not be saved on this device. It filters for now and will be empty after a restart.",
@@ -3972,5 +3983,17 @@
         "type": "String"
       }
     }
-  }
+  },
+  "placeSuggestLooksLike": "Looks like a place: {name}",
+  "@placeSuggestLooksLike": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "placeSuggestReport": "Report place",
+  "placeSuggestDismiss": "Dismiss",
+  "placeSuggestNeedsLocation": "Turn on location to report a place.",
+  "mapCompassLegend": "The arrow is this phone's compass."
 }

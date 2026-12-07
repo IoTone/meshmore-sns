@@ -4121,13 +4121,13 @@ abstract class AppLocalizations {
   /// No description provided for @channelsInferPlaces.
   ///
   /// In en, this message translates to:
-  /// **'Infer places from messages'**
+  /// **'Find place names in messages'**
   String get channelsInferPlaces;
 
   /// No description provided for @channelsInferPlacesSub.
   ///
   /// In en, this message translates to:
-  /// **'Scan this channel\'s banter for place names and plot them on the SNS grid.'**
+  /// **'Scan this channel\'s messages for place names and offer them under the message, so you can report one.'**
   String get channelsInferPlacesSub;
 
   /// OS notification title for a channel message.
@@ -8878,6 +8878,48 @@ abstract class AppLocalizations {
   /// **'Search messages'**
   String get chatSearchAction;
 
+  /// No description provided for @settingsHistoryExportRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Export all history'**
+  String get settingsHistoryExportRow;
+
+  /// No description provided for @settingsHistoryExportSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'One encrypted file, with every conversation in it. You choose where it goes.'**
+  String get settingsHistoryExportSubtitle;
+
+  /// No description provided for @settingsHistoryExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase for the backup'**
+  String get settingsHistoryExportTitle;
+
+  /// No description provided for @settingsHistoryExportConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get settingsHistoryExportConfirm;
+
+  /// No description provided for @settingsHistoryExportShared.
+  ///
+  /// In en, this message translates to:
+  /// **'History ready to share.'**
+  String get settingsHistoryExportShared;
+
+  /// No description provided for @settingsHistoryExportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'History saved to {path}'**
+  String settingsHistoryExportDone(String path);
+
+  /// No description provided for @settingsHistoryExportEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no history to export yet.'**
+  String get settingsHistoryExportEmpty;
+
   /// Tooltip on the chat header action that exports one conversation.
   ///
   /// In en, this message translates to:
@@ -9057,6 +9099,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Report saved to {path}'**
   String reportBundleWritten(String path);
+
+  /// No description provided for @reportShareBundle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share the report'**
+  String get reportShareBundle;
 
   /// No description provided for @reportCopyBundle.
   ///
@@ -9729,6 +9777,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} has no direct route now, and a raw record cannot be flooded.'**
   String rawRecordNoRoute(String name);
+
+  /// No description provided for @placeSuggestLooksLike.
+  ///
+  /// In en, this message translates to:
+  /// **'Looks like a place: {name}'**
+  String placeSuggestLooksLike(String name);
+
+  /// No description provided for @placeSuggestReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Report place'**
+  String get placeSuggestReport;
+
+  /// No description provided for @placeSuggestDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get placeSuggestDismiss;
+
+  /// No description provided for @placeSuggestNeedsLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on location to report a place.'**
+  String get placeSuggestNeedsLocation;
+
+  /// No description provided for @mapCompassLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'The arrow is this phone\'s compass.'**
+  String get mapCompassLegend;
 }
 
 class _AppLocalizationsDelegate

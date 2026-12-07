@@ -2433,11 +2433,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channelsName => 'Channel name';
 
   @override
-  String get channelsInferPlaces => 'Infer places from messages';
+  String get channelsInferPlaces => 'Find place names in messages';
 
   @override
   String get channelsInferPlacesSub =>
-      'Scan this channel\'s banter for place names and plot them on the SNS grid.';
+      'Scan this channel\'s messages for place names and offer them under the message, so you can report one.';
 
   @override
   String notifTitleChannel(String name) {
@@ -5251,6 +5251,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatSearchAction => 'Search messages';
 
   @override
+  String get settingsHistoryExportRow => 'Export all history';
+
+  @override
+  String get settingsHistoryExportSubtitle =>
+      'One encrypted file, with every conversation in it. You choose where it goes.';
+
+  @override
+  String get settingsHistoryExportTitle => 'Passphrase for the backup';
+
+  @override
+  String get settingsHistoryExportConfirm => 'Export';
+
+  @override
+  String get settingsHistoryExportShared => 'History ready to share.';
+
+  @override
+  String settingsHistoryExportDone(String path) {
+    return 'History saved to $path';
+  }
+
+  @override
+  String get settingsHistoryExportEmpty => 'There is no history to export yet.';
+
+  @override
   String get chatExportAction => 'Export this conversation';
 
   @override
@@ -5386,6 +5410,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String reportBundleWritten(String path) {
     return 'Report saved to $path';
   }
+
+  @override
+  String get reportShareBundle => 'Share the report';
 
   @override
   String get reportCopyBundle => 'Copy the report';
@@ -5784,4 +5811,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String rawRecordNoRoute(String name) {
     return '$name has no direct route now, and a raw record cannot be flooded.';
   }
+
+  @override
+  String placeSuggestLooksLike(String name) {
+    return 'Looks like a place: $name';
+  }
+
+  @override
+  String get placeSuggestReport => 'Report place';
+
+  @override
+  String get placeSuggestDismiss => 'Dismiss';
+
+  @override
+  String get placeSuggestNeedsLocation => 'Turn on location to report a place.';
+
+  @override
+  String get mapCompassLegend => 'The arrow is this phone\'s compass.';
 }
