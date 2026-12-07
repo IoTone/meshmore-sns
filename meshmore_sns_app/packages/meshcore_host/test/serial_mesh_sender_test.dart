@@ -76,9 +76,23 @@ Contact _contact({
   );
 }
 
+/// Spend the flood warm-up a fresh bind starts with, so a test can look at what comes after it.
+Future<void> drainWarmup(SerialMeshSender sender, FakeLink link, Uint8List key) async {
+  for (int i = 0; i < SerialMeshSender.WARMUP_SENDS; i++) {
+    final Future<SendOutcome> o = sender.sendRecord(Uint8List(4), seq: i);
+    await Future<void>.delayed(Duration.zero);
+    link.push(const OkFrame(null));
+    await o;
+  }
+}
+
 int _rawSends(FakeLink link) => link.sent
     .where((Uint8List f) => f.first == MeshcoreCommand.sendRawData.code)
     .length;
+
+/// The hop count on the last raw send: byte 1 of `41 [pathLen] [path...]`.
+int _pathLen(FakeLink link) => link.sent
+    .lastWhere((Uint8List f) => f.first == MeshcoreCommand.sendRawData.code)[1];
 
 void main() {
   late FakeLink link;
@@ -162,13 +176,20 @@ void main() {
           reason: 'header and path length byte, no path bytes');
     });
 
-    test('refuses a contact with no direct path', () async {
+    test('binds a contact with no known path, and floods until one is learned',
+        () async {
+      // This used to be a refusal, and it made a two-radio link permanently unbindable: a route is
+      // only learned from a packet that arrived along it, and a flooded packet has no route to
+      // learn, so two ends that both flood can never satisfy the old rule. Measured 2026-11-01 on
+      // the real pair: `pathLen=255`, every bind answered `NoPath`, uplink records arriving fine.
       final Future<BindError?> bind = sender.bindPeer(peerKey);
       await Future<void>.delayed(Duration.zero);
       link
         ..push(ContactFrame(_contact(publicKey: peerKey, outPathLen: 0xFF)))
         ..push(const EndOfContactsFrame(0));
-      expect(await bind, BindError.noPath);
+      expect(await bind, isNull);
+      // 176 - 2 - 0 = 174 for a flooded packet, capped at the contract's 172.
+      expect(sender.uplinkRecordMax, GatewayLimits.recordMax);
     });
 
     test('refuses a path that leaves less than the record floor', () async {
@@ -214,6 +235,196 @@ void main() {
     });
   });
 
+  group('path trust', () {
+    // A chain the radio learned once is a claim about the mesh at that moment. A record sent
+    // down a dead chain is answered OK by the firmware and delivered nowhere, which looked
+    // exactly like "the host stopped answering" for a whole afternoon.
+    late DateTime now;
+    late SerialMeshSender aged;
+
+    Future<void> bindHeard({required bool heard}) async {
+      aged = SerialMeshSender(
+        link: link,
+        linkTimeout: const Duration(milliseconds: 100),
+        clock: () => now,
+      )..start();
+      final Future<BindError?> b = aged.bindPeer(peerKey);
+      await Future<void>.delayed(Duration.zero);
+      link
+        ..push(ContactFrame(_contact(publicKey: peerKey, outPathLen: 1)))
+        ..push(const EndOfContactsFrame(0));
+      await b;
+      if (heard) {
+        link.push(RawDataFrame(
+          snrDb: 7,
+          rssi: -60,
+          payload: Uint8List.fromList(<int>[9, 9]),
+        ));
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+
+    setUp(() => now = DateTime.utc(2026, 10, 31, 12));
+
+    test('an unproven chain floods instead of promising a route', () async {
+      await bindHeard(heard: false);
+      final Future<SendOutcome> out = aged.sendRecord(Uint8List(4), seq: 1);
+      await Future<void>.delayed(Duration.zero);
+      expect(_pathLen(link), 0, reason: 'nothing heard on this chain yet');
+      link.push(const OkFrame(null));
+      expect(await out, SendOutcome.sentDirect);
+    });
+
+    test('a chain proved by a record from the peer is used, and expires', () async {
+      await bindHeard(heard: true);
+      await drainWarmup(aged, link, peerKey);
+      link.push(RawDataFrame(
+        snrDb: 7,
+        rssi: -60,
+        payload: Uint8List.fromList(<int>[9, 9]),
+      ));
+      await Future<void>.delayed(Duration.zero);
+      final Future<SendOutcome> out = aged.sendRecord(Uint8List(4), seq: 2);
+      await Future<void>.delayed(Duration.zero);
+      expect(_pathLen(link), 1, reason: 'the peer was just heard on it');
+      link.push(const OkFrame(null));
+      await out;
+
+      now = now.add(const Duration(seconds: 11));
+      final Future<SendOutcome> stale = aged.sendRecord(Uint8List(4), seq: 3);
+      await Future<void>.delayed(Duration.zero);
+      expect(_pathLen(link), 0, reason: 'the proof has decayed');
+      link.push(const OkFrame(null));
+      await stale;
+    });
+  });
+
+  group('deaf radio', () {
+    // The two failures look identical from the daemon and have different cures: a radio that hears
+    // nothing at all needs a reboot, one that hears neighbours but not the peer needs a path reset.
+    late DateTime now;
+    setUp(() => now = DateTime.utc(2026, 10, 31, 12));
+
+    test('a radio that has heard nothing since it opened looks deaf after two minutes', () {
+      final SerialMeshSender s = SerialMeshSender(link: link, clock: () => now)..start();
+      final DateTime opened = now;
+      now = opened.add(const Duration(seconds: 30));
+      expect(s.radioLooksDeaf(opened), isFalse, reason: 'a fresh port gets its minute');
+      now = opened.add(const Duration(seconds: 121));
+      expect(s.radioLooksDeaf(opened), isTrue);
+    });
+
+    test('any packet off the air clears it, and a USB reply does not', () async {
+      final SerialMeshSender s = SerialMeshSender(link: link, clock: () => now)..start();
+      final DateTime opened = now;
+      // A contact push is the USB side talking, not the air.
+      link.push(ContactFrame(_contact(publicKey: peerKey, outPathLen: 1)));
+      await Future<void>.delayed(Duration.zero);
+      now = opened.add(const Duration(seconds: 121));
+      expect(s.radioLooksDeaf(opened), isTrue, reason: 'USB traffic proves nothing about the air');
+
+      link.push(NewAdvertFrame(_contact(publicKey: peerKey, outPathLen: 1)));
+      await Future<void>.delayed(Duration.zero);
+      now = opened.add(const Duration(seconds: 130));
+      expect(s.radioLooksDeaf(opened), isFalse, reason: 'an advert came off the air');
+    });
+
+    test('the reboot command is the documented one', () async {
+      final SerialMeshSender s = SerialMeshSender(link: link, clock: () => now)..start();
+      await s.rebootRadio();
+      expect(link.sent.last.first, MeshcoreCommand.reboot.code);
+    });
+  });
+
+  group('path reset', () {
+    // `CMD_RESET_PATH` is the documented cure for a chain that stopped delivering, and it is the
+    // only cure the companion API offers: a send along a dead chain is answered OK, so the radio
+    // never learns on its own.
+    late DateTime now;
+    late SerialMeshSender aged;
+
+    setUp(() => now = DateTime.utc(2026, 10, 31, 12));
+
+    Future<void> bound() async {
+      aged = SerialMeshSender(
+        link: link,
+        linkTimeout: const Duration(milliseconds: 50),
+        clock: () => now,
+      )..start();
+      final Future<BindError?> b = aged.bindPeer(peerKey);
+      await Future<void>.delayed(Duration.zero);
+      link
+        ..push(ContactFrame(_contact(publicKey: peerKey, outPathLen: 1)))
+        ..push(const EndOfContactsFrame(0));
+      await b;
+      now = now.add(const Duration(seconds: 30));
+    }
+
+    int resets() => link.sent
+        .where((Uint8List f) => f.first == MeshcoreCommand.resetPath.code)
+        .length;
+
+    Future<void> sendUnanswered(int seq) async {
+      final Future<SendOutcome> o = aged.sendRecord(Uint8List(4), seq: seq);
+      await Future<void>.delayed(Duration.zero);
+      // The radio answers; the peer does not.
+      link.push(ErrorFrame(MeshcoreErrorCode.tableFull.code));
+      await o;
+    }
+
+    test('a chain that stops answering is reset before the next record', () async {
+      await bound();
+      await drainWarmup(aged, link, peerKey);
+      link.push(RawDataFrame(
+        snrDb: 6,
+        rssi: -70,
+        payload: Uint8List.fromList(<int>[1, 2]),
+      ));
+      await Future<void>.delayed(Duration.zero);
+      expect(resets(), 0, reason: 'the chain just answered');
+
+      // A path is suspect on silence *and* unanswered sends: the peer's own acknowledgements keep
+      // arriving on a working chain, so ten seconds of nothing is the evidence.
+      now = now.add(const Duration(seconds: 11));
+      for (int i = 0; i < SerialMeshSender.SUSPECT_SENDS; i++) {
+        await sendUnanswered(i);
+      }
+      expect(resets(), 0, reason: 'the suspicion is not raised yet');
+
+      final Future<SendOutcome> o = aged.sendRecord(Uint8List(4), seq: 99);
+      await Future<void>.delayed(Duration.zero);
+      expect(resets(), 1, reason: 'three unanswered records is a dead chain');
+      expect(_pathLen(link), 0, reason: 'and this record floods');
+      link.push(const OkFrame(null));
+      await o;
+    });
+
+    test('hearing the peer again clears the suspicion', () async {
+      await bound();
+      await drainWarmup(aged, link, peerKey);
+      // It answered once during the warm-up, so the chain starts proven.
+      link.push(RawDataFrame(
+        snrDb: 6,
+        rssi: -70,
+        payload: Uint8List.fromList(<int>[1, 2]),
+      ));
+      await Future<void>.delayed(Duration.zero);
+      now = now.add(const Duration(seconds: 11));
+      for (int i = 0; i < SerialMeshSender.SUSPECT_SENDS - 1; i++) {
+        await sendUnanswered(i);
+      }
+      // A record from the peer lands between the second and third unanswered send.
+      link.push(RawDataFrame(
+        snrDb: 6,
+        rssi: -70,
+        payload: Uint8List.fromList(<int>[1, 2]),
+      ));
+      await Future<void>.delayed(Duration.zero);
+      await sendUnanswered(50);
+      expect(resets(), 0, reason: 'the chain answered, so it is not suspect');
+    });
+  });
+
   group('sendRecord', () {
     Future<void> bind() async {
       final Future<BindError?> b = sender.bindPeer(peerKey);
@@ -229,6 +440,25 @@ void main() {
           SendOutcome.errNotFound);
     });
 
+    test('sends a bound peer with no route by flood, not by refusal', () async {
+      // The pair this was measured on has no route in either direction and never can: a route is
+      // learned only from a packet that arrived along one, and both ends flood. Refusing here made
+      // that pair permanently unusable - the bind succeeded, the handshake reply was refused
+      // silently, and the phone re-keyed for ever (2026-11-01: five accepts, zero bytes).
+      final Future<BindError?> b = sender.bindPeer(peerKey);
+      await Future<void>.delayed(Duration.zero);
+      link
+        ..push(ContactFrame(_contact(publicKey: peerKey, outPathLen: 0xFF)))
+        ..push(const EndOfContactsFrame(0));
+      expect(await b, isNull);
+
+      final Future<SendOutcome> out = sender.sendRecord(Uint8List(4), seq: 1);
+      await Future<void>.delayed(Duration.zero);
+      expect(_pathLen(link), 0, reason: 'a flood carries no path');
+      link.push(const OkFrame(null));
+      expect(await out, SendOutcome.sentDirect);
+    });
+
     test('refuses a record above the advertised capacity', () async {
       await bind();
       final int before = _rawSends(link);
@@ -241,6 +471,15 @@ void main() {
 
     test('maps OK to sentDirect and carries the path', () async {
       await bind();
+      // A fresh bind floods its first window, and a path learned at bind time is a claim about
+      // the mesh then, not now: the rule is to flood until the peer has been heard. Both first.
+      await drainWarmup(sender, link, peerKey);
+      link.push(RawDataFrame(
+        snrDb: 7,
+        rssi: -60,
+        payload: Uint8List.fromList(<int>[9, 9]),
+      ));
+      await Future<void>.delayed(Duration.zero);
       final Future<SendOutcome> out =
           sender.sendRecord(Uint8List.fromList(<int>[1, 2, 3, 4]), seq: 3);
       await Future<void>.delayed(Duration.zero);

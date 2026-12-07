@@ -1,6 +1,7 @@
 // Copyright (c) 2026 IoTone, Inc.
 // SPDX-License-Identifier: MIT
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:meshcore/meshcore.dart';
@@ -17,11 +18,70 @@ import 'companion_link.dart';
 /// on a raw-data send (`MyMesh.cpp` writes a bare `writeOKFrame`), so two
 /// sends in flight cannot be told apart. Everything that expects a reply
 /// runs one at a time.
+/// How a record is addressed.
+enum PathMode {
+  /// Use the bound route while it keeps answering, and reset it when it does not.
+  auto,
+
+  /// Never use a route. Every record floods.
+  ///
+  /// This is not a throwback: MeshCore learns a route only from traffic that *arrived along it*,
+  /// so two ends that both flood never teach each other a route, and a route learned once can go
+  /// stale with nothing to correct it - the radio answers every send `OK` and delivers it nowhere.
+  /// On a private two-radio link flood is the honest setting; on a shared mesh it costs every
+  /// repeater a transmission, which is why `auto` is the default.
+  flood,
+}
+
 class SerialMeshSender implements MeshSender {
   SerialMeshSender({
     required CompanionLink link,
-    this.linkTimeout = const Duration(seconds: 20),
-  }) : _link = link;
+    // A record that is never answered must not hold the queue for twenty seconds: the
+    // firmware answers a raw send as soon as `sendDirect` returns, so a reply that has not
+    // arrived in a few seconds is lost, not slow. Measured on the device: a five-record screen
+    // took six seconds to leave because each record waited out a long, silent timeout.
+    this.linkTimeout = const Duration(seconds: 3),
+    // How long a learned path stays worth trying. The radio's contact table holds the route a
+    // peer *was* reachable by; nothing expires it, and nothing reports when it goes stale.
+    this.pathMode = PathMode.auto,
+    this.pathTrust = const Duration(seconds: 10),
+    DateTime Function()? clock,
+  })  : _link = link,
+        _clock = clock ?? DateTime.now;
+
+  /// How long a path learned from the radio stays worth trying. See [_pathForSend].
+  final Duration pathTrust;
+
+  /// How records are addressed. See [PathMode].
+  final PathMode pathMode;
+
+  /// Has this radio stopped hearing the air altogether?
+  ///
+  /// `true` when no packet of any kind has arrived since [since]. Only the USB side is known to
+  /// work then, and a reboot is the one cure that does not need someone to walk over and unplug
+  /// it.
+  bool radioLooksDeaf(DateTime since, {Duration deafAfter = const Duration(minutes: 2)}) {
+    final DateTime? heard = _heardAirAt;
+    if (heard != null && _clock().difference(heard) < deafAfter) return false;
+    // Give a freshly opened port its minute before judging it: the radio answers USB immediately
+    // and only then starts listening.
+    return _clock().difference(since) >= deafAfter;
+  }
+
+  /// Ask the radio to reboot. There is no reply: the link drops and the device re-enumerates.
+  Future<void> rebootRadio() => _link.sendCommand(MeshcoreFrameCodec.reboot());
+
+  /// How many records must go unanswered before the radio is told to forget the route. The
+  /// session's own window is eight, so three is well inside one window: a working chain answers
+  /// the first record, and nothing is reset on a link that is merely busy.
+  static const int SUSPECT_SENDS = 3;
+
+  /// How many records a fresh link sends by flood. One ARQ window: enough for `msg2`, `msg3` and
+  /// the attach reply, after which both radios have heard each other on a real path.
+  static const int WARMUP_SENDS = 8;
+
+  /// See [pathTrust]. Injected so a test can age a path without sleeping.
+  final DateTime Function() _clock;
 
   final CompanionLink _link;
 
@@ -43,6 +103,35 @@ class SerialMeshSender implements MeshSender {
   Completer<bool>? _awaitingReply;
   Uint8List? _boundPath;
   Uint8List? _boundKey;
+
+  /// When this radio last heard *anything* from the peer. A path is a claim about the mesh at
+  /// the moment it was learned, and only that moment.
+  DateTime? _heardPeerAt;
+
+  /// Records sent since the peer was last heard. Their count is the evidence that a path has
+  /// stopped working: the peer acknowledges every record, so sending several without hearing a
+  /// thing back means the chain is not delivering.
+  int _sentSinceHeard = 0;
+
+  /// When the radio last heard *any* frame off the air, as opposed to a USB reply.
+  ///
+  /// The distinction matters because the two failures look nothing alike from here and have
+  /// different cures: a radio whose USB side is fine but whose receiver has stopped (measured
+  /// 2026-10-31: 350 contact pushes over USB, one air packet in twenty-five minutes, `rssi -128`
+  /// throughout) needs a reboot, while a radio that hears other nodes but not the peer needs a
+  /// path reset. Nothing else in the daemon can tell those apart, and the symptom - "the host
+  /// stopped answering" - is identical.
+  DateTime? _heardAirAt;
+
+  /// Records still to be sent by flood at the start of a link.
+  ///
+  /// Hearing the peer is not proof that the *reverse* chain works, and a flooded packet teaches
+  /// the radio no route at all: a peer whose traffic arrives with an empty path leaves the stored
+  /// path exactly as stale as it was. That is how a handshake could be accepted eight times while
+  /// the phone received none of the answers - the host heard every `msg1` and kept sending `msg2`
+  /// down the same dead chain. The first window of every bind therefore floods, which costs a few
+  /// records once and lets both ends learn a route from traffic that provably arrived.
+  int _floodWarmup = WARMUP_SENDS;
   int _uplinkMax = GatewayLimits.recordFloor;
   int _lastRssi = GatewayLimits.unknownRssi;
 
@@ -67,6 +156,7 @@ class SerialMeshSender implements MeshSender {
         // chain.
         _boundPath = null;
         _uplinkMax = GatewayLimits.recordFloor;
+        _floodWarmup = WARMUP_SENDS;
       }
     });
   }
@@ -114,14 +204,22 @@ class SerialMeshSender implements MeshSender {
 
       // A zero-hop path is a neighbour, not a missing route; `directPath`
       // keeps that distinction (and is the same rule the app binds with).
+      //
+      // **No path is not a reason to refuse.** Flooding needs no route, and a route can only ever be
+      // learned from traffic that arrived along it: two ends that both flood teach each other
+      // nothing, so demanding a path before binding makes that pair permanently unbindable. Measured
+      // on 2026-11-01: the host's own banner read `pathLen=255`, every bind was answered
+      // `BindError::NoPath`, and the phone could do nothing but retry - while its uplink records
+      // were arriving at this radio as floods. Bind here, and send the first window flooded.
       final Uint8List? path = contact.directPath;
-      if (path == null) return BindError.noPath;
 
-      final int capacity = MeshCarryLimits.rawDataPayloadMax(path.length);
+      final int capacity =
+          MeshCarryLimits.rawDataPayloadMax(path?.length ?? 0);
       if (capacity < GatewayLimits.recordFloor) return BindError.noPath;
 
-      _boundPath = path;
+      _boundPath = path; // null: every send floods until the radio learns one.
       _boundKey = Uint8List.fromList(pubKey);
+      _floodWarmup = WARMUP_SENDS;
       _uplinkMax = capacity > GatewayLimits.recordMax
           ? GatewayLimits.recordMax
           : capacity;
@@ -137,8 +235,25 @@ class SerialMeshSender implements MeshSender {
   @override
   Future<SendOutcome> sendRecord(Uint8List record, {required int seq}) {
     return _serialise(() async {
-      final Uint8List? path = _boundPath;
-      if (path == null) return SendOutcome.errNotFound;
+      // **Only "nothing is bound" is a refusal.** A bound peer the radio has no route to sends by
+      // flood - `_pathForSend()` returns an empty path for exactly that case, and a route can only
+      // ever be learned from traffic that arrived along one. Refusing here turned the no-path bind
+      // into a livelock: the bind succeeded, the handshake reply was "sent", nothing went on the
+      // air, and the phone re-keyed for ever (measured 2026-11-01: `handshakes 5 accepted`, phone
+      // still on `handshaking`, no records sent).
+      if (_boundKey == null) return SendOutcome.errNotFound;
+      // **Ask the radio to forget the route when the route has stopped answering.** Sends along a
+      // learned chain are answered `OK` by the firmware whether or not the chain still exists, so
+      // the radio itself never learns that a hop went away: it keeps using the dead path for ever.
+      // `CMD_RESET_PATH` is the documented cure - the next send floods, and the flood's own reply
+      // teaches the radio a fresh route. Done before the record is framed, because the point is
+      // for *this* record to go out over flood.
+      if (_pathIsSuspect()) {
+        await _link.sendCommand(MeshcoreFrameCodec.resetPath(_boundKey!));
+        _sentSinceHeard = 0;
+      }
+      final Uint8List path = _pathForSend();
+      _sentSinceHeard++;
       if (record.length > _uplinkMax) return SendOutcome.errTooLong;
 
       final Uint8List frame;
@@ -265,13 +380,62 @@ class SerialMeshSender implements MeshSender {
 
   SendOutcome _lastErrorOutcome = SendOutcome.errBusy;
 
+  /// The path to put on the next record: the bound hop chain when it is worth trusting, and an
+  /// empty one (flood) when it is not.
+  ///
+  /// **Direct is a promise the mesh has to keep, and the radio cannot tell us when it stops.**
+  /// A record sent along a stale chain is answered `OK` by the firmware the moment `sendDirect`
+  /// returns, so the gateway reports `sentDirect`, the airtime is spent, and nothing arrives.
+  /// The only evidence that a chain is still real is hearing the peer travel it, and that
+  /// evidence decays: a repeater moved, a node rebooted, a neighbour's table was rewritten.
+  ///
+  /// Flood costs every repeater a transmission, so it is not the default - but it is the honest
+  /// choice when the path is unproven, and one flooded record buys back the proof. In the steady
+  /// state the peer's own records arrive every few seconds, so [pathTrust] is satisfied and
+  /// direct is used as before.
+  /// Has the bound chain gone quiet after we leaned on it?
+  ///
+  /// One silent send proves nothing (the radio may be busy), and the clock alone cannot decide:
+  /// a session that is idle sends nothing, so silence is harmless. What is not harmless is
+  /// sending again and again and hearing nothing back, which is what a dead hop chain looks like
+  /// from here.
+  bool _pathIsSuspect() {
+    if (pathMode == PathMode.flood) return false;
+    final DateTime? heard = _heardPeerAt;
+    // The warm-up is already flood, so there is nothing to reset on top of it.
+    if (_floodWarmup > 0) return false;
+    if (_boundPath == null || _sentSinceHeard < SUSPECT_SENDS) return false;
+    if (heard != null && _clock().difference(heard) <= pathTrust) return false;
+    return true;
+  }
+
+  Uint8List _pathForSend() {
+    final Uint8List? path = _boundPath;
+    if (path == null || pathMode == PathMode.flood) return Uint8List(0);
+    if (_floodWarmup > 0) {
+      _floodWarmup--;
+      return Uint8List(0);
+    }
+    final DateTime? heard = _heardPeerAt;
+    if (heard == null) return Uint8List(0);
+    return _clock().difference(heard) > pathTrust ? Uint8List(0) : path;
+  }
+
   void _onInbound(MeshcoreInbound frame) {
     switch (frame) {
       case RawDataFrame():
+        // Only a record from the peer proves the chain is real; an advert or a neighbour's
+        // traffic says nothing about these hops. Hearing it also clears the suspicion, whatever
+        // the radio is doing with its stored route.
+        _heardPeerAt = _clock();
+        _heardAirAt = _clock();
+        _sentSinceHeard = 0;
         if (!_inbound.isClosed) _inbound.add(frame.payload);
       case ContactFrame(contact: final Contact c):
         _contacts[meshKeyHex(c.publicKey)] = c;
       case NewAdvertFrame(contact: final Contact c):
+        // An advert means the receiver works, whoever it came from.
+        _heardAirAt = _clock();
         _contacts[meshKeyHex(c.publicKey)] = c;
       case ContactDeletedFrame(publicKey: final Uint8List key):
         _contacts.remove(meshKeyHex(key));
@@ -353,6 +517,19 @@ class SerialMeshSender implements MeshSender {
     final Future<void> previous = _tail;
     final Completer<void> done = Completer<void>();
     _tail = done.future;
-    return previous.then((_) => action()).whenComplete(done.complete);
+    // One queue for everything that talks to the radio, which is what makes the reply-to-command
+    // pairing safe on a firmware with no correlation tag. The cost is that a slow operation holds
+    // every later one, so the wait is worth being able to see: `MESHMORE_GATEWAY_DEBUG=1` prints
+    // how long each action spent waiting for the queue and how long it then took.
+    final bool trace = Platform.environment['MESHMORE_GATEWAY_DEBUG'] == '1';
+    final Stopwatch queued = Stopwatch()..start();
+    return previous.then((_) {
+      if (!trace) return action();
+      final int waited = queued.elapsedMilliseconds;
+      final Stopwatch ran = Stopwatch()..start();
+      return action().whenComplete(() {
+        stdout.writeln('gateway: serialised wait=${waited}ms ran=${ran.elapsedMilliseconds}ms');
+      });
+    }).whenComplete(done.complete);
   }
 }

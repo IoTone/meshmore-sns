@@ -70,6 +70,7 @@ Future<void> main(List<String> argv) async {
   final SelfInfo info = link.selfInfo!;
   final SerialMeshSender sender = SerialMeshSender(
     link: MeshcoreConnectionLink(link),
+    pathMode: o.path,
   )..start();
 
   final _FilePairingPersistence persistence =
@@ -83,6 +84,7 @@ Future<void> main(List<String> argv) async {
     mesh: sender,
     persistence: persistence,
     port: o.listenPort,
+    airtimePolicy: o.airtime,
     // The governor must meter the radio's REAL preset, not a default.
     estimator: AirtimeEstimator.lora(
       bandwidthHz: (info.bandwidthKhz * 1000).round(),
@@ -139,6 +141,30 @@ Future<void> main(List<String> argv) async {
     (_) => unawaited(sender.pollStats()),
   );
 
+  // **A radio that has stopped hearing the air cannot be talked to, and nobody is going to walk
+  // over and unplug it.** The USB side keeps answering - contact pushes, stats - so every cheap
+  // check says the link is fine while nothing is received at all (measured 2026-10-31: 350 contact
+  // frames in seventy seconds, one air packet in twenty-five minutes, `rssi -128` throughout). The
+  // companion protocol has `CMD_REBOOT` for exactly this, so the gateway uses it.
+  final DateTime openedAt = DateTime.now();
+  final Timer deaf = Timer.periodic(const Duration(seconds: 30), (_) async {
+    if (!sender.radioLooksDeaf(openedAt)) return;
+    stderr.writeln(
+      'warning: nothing heard off the air for two minutes; rebooting the radio and exiting',
+    );
+    try {
+      await sender.rebootRadio();
+    } catch (e) {
+      stderr.writeln('warning: the reboot request failed: $e');
+    }
+    // **Exit rather than carry on.** Rebooting the radio re-enumerates it: the device node is
+    // recreated and this process is left holding a dead handle, so staying alive would mean a
+    // gateway that is up and cannot hear. A supervisor restarts us with a fresh handle on a stable
+    // path (`/dev/serial/by-id/...`), which is the only version of this that actually recovers.
+    // EX_TEMPFAIL: come back shortly, with a fresh handle.
+    exit(75);
+  });
+
   final Completer<void> stop = Completer<void>();
   final StreamSubscription<ProcessSignal> sigint =
       ProcessSignal.sigint.watch().listen((_) {
@@ -149,8 +175,27 @@ Future<void> main(List<String> argv) async {
     if (!stop.isCompleted) stop.complete();
   });
 
+  // **A radio that vanishes is a failure to serve, not a clean stop.** Unplugging the board closes
+  // the serial port, and the process used to unwind and exit 0 - which every sane supervisor reads
+  // as "finished, do not restart" (observed 2026-11-01: the unit stayed dead for nine minutes after
+  // a replug). Three consecutive checks of a closed link means the device is really gone, so exit
+  // with a temporary failure and let the supervisor hand us a fresh handle.
+  int gone = 0;
+  final Timer presence = Timer.periodic(const Duration(seconds: 2), (_) {
+    if (link.state != MeshcoreConnectionState.disconnected) {
+      gone = 0;
+      return;
+    }
+    gone += 1;
+    if (gone < 3) return;
+    stderr.writeln("warning: the radio's port closed; exiting so it can be reopened");
+    exit(75);
+  });
+
   await stop.future;
   stats.cancel();
+  deaf.cancel();
+  presence.cancel();
   await sigint.cancel();
   await sigterm.cancel();
   await gateway.stop();
@@ -243,7 +288,7 @@ class _FilePairingPersistence implements PairingPersistence {
 
 class _Options {
   _Options(this.port, this.baud, this.token, this.statePath, this.listenPort,
-      this.peerName, this.help);
+      this.peerName, this.airtime, this.path, this.help);
 
   final String? port;
   final int baud;
@@ -253,6 +298,15 @@ class _Options {
 
   /// Contact name whose public key the daemon should send to, or null.
   final String? peerName;
+
+  /// How much airtime the gateway allows itself. `duty` is the voluntary 1 %
+  /// duty cycle (36 s/hour, the EU/UK limit and a safety margin elsewhere);
+  /// `owned` is no voluntary cap, for a private frequency the operator controls.
+  final AirtimePolicy airtime;
+
+  /// How records are addressed: `auto` trusts a learned route while it keeps answering, `flood`
+  /// never uses one.
+  final PathMode path;
   final bool help;
 
   static const String usage = '''
@@ -264,6 +318,15 @@ meshmore gateway (host, USB-serial companion radio)
   --state <path>    identity + token file the daemon reads  (default below)
   --listen <port>   loopback port                           (default 41731)
   --peer-name <n>   resolve the peer radio by contact name, and publish its key
+  --path <mode>     auto (use a learned route while it keeps answering, the default)
+                    or flood (never use one). Flood is right for a two-radio private
+                    link: MeshCore only learns a route from traffic that arrived, so
+                    two ends that both flood never teach each other one, and a stale
+                    route is never corrected - every record is answered OK and
+                    delivered nowhere. `auto` resets the route after three unanswered
+                    records and floods the first window of each bind.
+  --airtime <mode>  duty (36 s/hour, the default) or owned (no voluntary cap,
+                    for a private frequency you control)
   --help
 
 The state file is the one thing a host needs to hand to ldmuxd: it holds the
@@ -273,7 +336,21 @@ hand. A name that does not resolve is a startup error listing what the radio
 does hold, because guessing a peer would send records into the wrong path.
 
 The radio must run a companion build with ENABLE_USB_INTERFACE. A BLE-only
-build exposes no serial companion interface.''';
+build exposes no serial companion interface.
+
+Two faults are left to a supervisor, and both exit 75 (EX_TEMPFAIL) rather than
+0, so "Run it again" is the correct response and a clean exit is not:
+
+  * nothing heard off the air for two minutes. The radio is asked to reboot, and
+    then this process quits: a reboot re-enumerates USB, and a process that
+    survives it holds a handle to a device that no longer exists.
+  * the radio's port vanishing. Three 2-second checks that see the link
+    disconnected end the process the same way; without this a replug left the
+    gateway dead, and with Restart=on-failure nothing brought it back.
+
+Neither is a user action, so neither is a reason to stay down: run this behind
+Restart=always, on a /dev/serial/by-id path, because the kernel renumbers
+/dev/ttyACM* across a replug.''';
 
   static _Options parse(List<String> argv) {
     String? port;
@@ -281,6 +358,8 @@ build exposes no serial companion interface.''';
     String? token;
     int listen = GatewayServer.defaultPort;
     String? peerName;
+    AirtimePolicy airtime = AirtimePolicy.onePercentDutyCycle;
+    PathMode path = PathMode.auto;
     bool help = false;
     final String home = Platform.environment['HOME'] ?? '.';
     String state = '$home/.local/state/meshmore/gateway.json';
@@ -303,13 +382,27 @@ build exposes no serial companion interface.''';
           listen = int.tryParse(next() ?? '') ?? listen;
         case '--peer-name':
           peerName = next();
+        case '--path':
+          path = switch (next()) {
+            'auto' || null => PathMode.auto,
+            'flood' => PathMode.flood,
+            final String other => throw FormatException(
+                '--path takes "auto" or "flood", not "$other"'),
+          };
+        case '--airtime':
+          airtime = switch (next()) {
+            'owned' => AirtimePolicy.ownedChannel,
+            'duty' || null => AirtimePolicy.onePercentDutyCycle,
+            final String other => (throw FormatException(
+                '--airtime takes "duty" or "owned", not "$other"')),
+          };
         default:
           if (a.startsWith('--')) {
             stderr.writeln('warning: unknown option $a');
           }
       }
     }
-    return _Options(port, baud, token, state, listen, peerName, help);
+    return _Options(port, baud, token, state, listen, peerName, airtime, path, help);
   }
 }
 
