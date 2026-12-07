@@ -511,7 +511,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get termsLocalBody =>
-      'メッセージ、連絡先、チャンネル、設定、記録した軌跡はこの端末に保存されます。アプリ自身のデータはクラウドバックアップと端末間転送の対象外なので、新しい端末が黙って引き継ぐことはありません。アプリを削除すると、そのデータも削除されます。';
+      'メッセージ、連絡先、チャンネル、設定はこの端末に保存されます。メッセージ履歴はこの端末が持つ鍵で暗号化され、鍵は書き出せません。プレイス、軌跡、カバレッジ、ジオフェンスは、地図が使用中に描くデータであるため、この端末に平文で保存されます。いずれもクラウドバックアップと端末間転送は無効で、新しい端末が黙って引き継ぐことはありません。アプリを削除するとそのデータも削除されます。';
 
   @override
   String get termsSectionLeaves => '端末の外に出るもの';
@@ -843,7 +843,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nodesUnfavTooltip => 'お気に入りから削除';
 
   @override
-  String get gridTitle => 'ハイパーローカルグリッド';
+  String get gridTitle => '調査';
 
   @override
   String get gridShowLegend => '凡例を表示';
@@ -920,16 +920,22 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gridViewGlobe => 'グローブ';
 
   @override
-  String get gridViewEqualGrid => '等分グリッド';
-
-  @override
   String get gridViewPicker => '表示';
 
   @override
-  String get gridViewFabric => 'メッシュ調査';
+  String get gridZoomWider => '広く（ズームアウト）';
 
   @override
-  String get gridViewElevation => 'Fujiさん';
+  String get gridZoomTighter => '狭く（ズームイン）';
+
+  @override
+  String get gridNeedsFix => 'この表示には自分の位置が必要です。GPS 取得待ち（スマートフォンまたはデバイス）。';
+
+  @override
+  String get gridViewFabric => 'カバレッジ';
+
+  @override
+  String get gridViewElevation => '高度';
 
   @override
   String get fujiLegendTitle => 'Fujiさん';
@@ -1027,27 +1033,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String deviceRegionLoadedOffline(String label) {
     return '$label を読み込みました — デバイス接続時に「適用」してください。';
   }
-
-  @override
-  String get equalGridAwaitingFix =>
-      '等分グリッド表示には自分の位置が必要です — GPS 取得待ち（スマートフォンまたはデバイス）。';
-
-  @override
-  String equalGridCellSize(String size) {
-    return 'セル $size';
-  }
-
-  @override
-  String get equalGridZoomIn => 'ズームイン（セルを狭く）';
-
-  @override
-  String get equalGridZoomOut => 'ズームアウト（セルを広く）';
-
-  @override
-  String get equalGridShowStats => 'ターゲティングパネルを表示';
-
-  @override
-  String get equalGridHideStats => 'ターゲティングパネルを非表示';
 
   @override
   String globeFooter(int n) {
@@ -1411,6 +1396,80 @@ class AppLocalizationsJa extends AppLocalizations {
       one: '古いメッセージ1件が削除済み',
     );
     return '$_temp0 — 各会話は最新の$cap件を保持します';
+  }
+
+  @override
+  String get chatHistoryUnreadableTitle => 'この端末では履歴を開けません';
+
+  @override
+  String get chatHistoryUnreadableBody =>
+      'メッセージはこの端末に残っています。この端末にもう無い鍵で封印されているため、暗号化した書き出しから復元するまで読めません。';
+
+  @override
+  String get diagnosticsHistoryStore => '履歴ストア';
+
+  @override
+  String get diagnosticsHistoryStoreOk => '封印済みで読み取り可能';
+
+  @override
+  String get diagnosticsHistoryStoreKeyLost => '封印済みだが、鍵がこの端末にありません';
+
+  @override
+  String diagnosticsHistoryStoreWriteFailed(String code) {
+    return '最後の書き込みがストアに届きませんでした（$code）';
+  }
+
+  @override
+  String get chatHistoryRestoreAction => '書き出しから復元';
+
+  @override
+  String get chatRestoreMenu => '書き出しから復元…';
+
+  @override
+  String get chatRestoreNothing => '書き出しファイルをこのアプリで開くか、ここに共有してから、もう一度復元してください。';
+
+  @override
+  String get chatRestoreTitle => '会話を復元';
+
+  @override
+  String get chatRestorePassphrase => '書き出しのパスフレーズ';
+
+  @override
+  String get chatRestoreConfirm => '復元';
+
+  @override
+  String chatRestoreDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'メッセージ$count件を復元しました',
+      one: 'メッセージ1件を復元しました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatRestoreFailed => 'そのパスフレーズでは開けませんでした。書き出しファイルではない可能性があります。';
+
+  @override
+  String get diagnosticsPlaceStore => 'プレイスストア';
+
+  @override
+  String get diagnosticsPlaceStoreWriteFailed =>
+      '最後の保存が届きませんでした — ピンは再起動後に残りません';
+
+  @override
+  String get diagnosticsPlaceStoreOk => '保存済み';
+
+  @override
+  String mediaReceiveDropped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '空きを作るため以前の転送$count件が破棄され、それらの写真は途中で止まりました',
+      one: '空きを作るため以前の転送1件が破棄され、その写真は途中で止まりました',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2310,6 +2369,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get notifBodySos => '位置はアプリで確認してください。警報には座標が含まれますが、ロック画面には表示しません。';
 
   @override
+  String get notifAlarmRunningBody => '警報を繰り返し送信中です。アプリを開いて停止してください。';
+
+  @override
   String get notifSectionTitle => '通知';
 
   @override
@@ -2338,6 +2400,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get notifDeniedBanner => 'このアプリの通知がオフのため、メッセージはロック画面に表示されません。';
+
+  @override
+  String get notifQuietBanner =>
+      'このアプリの通知が Android 設定でサイレントになっているため、警告音は鳴りません。';
+
+  @override
+  String get notifMissingChannelBanner =>
+      'このアプリの通知チャンネルが削除されていたため、一部の通知を表示できませんでした。再作成しました。';
 
   @override
   String get channelsKeySource => '鍵ソース';
@@ -3897,8 +3967,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get rxViaUnknown => '無線の報告なし';
 
   @override
-  String diagnosticsFramingLine(String truncated, String trailing) {
-    return '不完全なフレーム: 途中で切れた $truncated 件、余りのバイトがある $trailing 件';
+  String diagnosticsFramingLine(
+      String truncated, String trailing, Object empty) {
+    return '不完全なフレーム: 途中で切れた $truncated 件、余りのバイトがある $trailing 件、空の $empty 件';
   }
 
   @override
@@ -4388,7 +4459,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String failureMtuTooSmall(String mtu, String need) {
-    return 'このリンクは $mtu バイトで、1 フレームには $need 必要です。再接続して試してください。リンクを広げられないラジオはすべてのフレームを運べません。';
+    return 'この無線機のリンクは $mtu バイトで、1フレームには $need バイト必要です。小さい値を要求するファームウェアもあるため、この無線機は最大サイズのフレームを運べません。ファームウェアを新しくするか、再接続してください。';
   }
 
   @override
@@ -4405,6 +4476,52 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get failureRadioSilent =>
       'ラジオは要求を受け取りましたが、時間内に応答しませんでした。実行済みの可能性があります。再試行の前にラジオを確認してください。';
+
+  @override
+  String diagnosticsRadioChangedLine(String previous, String current) {
+    return 'この無線機は前回まで使っていたものではありません(前回 $previous、今回 $current)。履歴は引き継がれません。';
+  }
+
+  @override
+  String get diagnosticsRadioChangedAccept => 'この無線機を使う';
+
+  @override
+  String get failureAirtimeBudget =>
+      'この1時間でアプリの送信時間の上限に達したため、送信していません。時間の経過とともにまた送信できます。';
+
+  @override
+  String airtimeSpentLine(String spent, String budget) {
+    return 'この1時間の送信時間: $spent / $budget';
+  }
+
+  @override
+  String airtimeSpentLineUnlimited(String spent) {
+    return 'この1時間の送信時間: $spent(上限なし)';
+  }
+
+  @override
+  String airtimeRefusedCount(int count) {
+    return '$count 件が上限で拒否されました';
+  }
+
+  @override
+  String get settingsAirtimeTitle => '送信時間の上限';
+
+  @override
+  String get settingsAirtimeHelp =>
+      'このアプリが送信したフレームはすべて記録されます。上限に達すると、1時間が経過するまで送信を止めます。無線側の法的な上限は別に働きます。';
+
+  @override
+  String get airtimePolicyOnePercent => '1 % デューティ比';
+
+  @override
+  String get airtimePolicyOnePercentSub => '1時間あたり36秒の送信。EU・英国の法定上限です。';
+
+  @override
+  String get airtimePolicyOwned => '上限なし';
+
+  @override
+  String get airtimePolicyOwnedSub => '自分が使う周波数で、他に利用者がいない場合。';
 
   @override
   String get clockUnknown => '時刻不明';
@@ -4555,6 +4672,21 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get sosSafeSent => '安全メッセージを送信しました。';
+
+  @override
+  String get sosSafeNotSent =>
+      '安全メッセージはこの端末から送信されませんでした。繰り返しは停止しましたが、安全であることは誰にも伝わっていません。';
+
+  @override
+  String get sosResumed =>
+      'この警報は前回アプリを閉じたときに実行中でした。残り時間の分は継続します。アプリが閉じている間に逃した繰り返しは送信されていません。';
+
+  @override
+  String get sosBestEffort =>
+      '端末がスリープしている間の繰り返しはベストエフォートです。遅れた分は直近の1回だけを送り、まとめて送信はしません。';
+
+  @override
   String get sosSendFailed => '無線が繰り返し送信を拒否しました。スケジュールは継続します。';
 
   @override
@@ -4700,7 +4832,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mediaOffOnPublic =>
-      'パブリックチャンネルではメディアは無効です。先にそのチャンネルの設定で有効にしてください。';
+      'パブリックチャンネルではメディアは送信できません。プライベートなチャンネルで送ってください。';
 
   @override
   String get mediaPayloadUnusable => '送信する内容がありません。';
@@ -5162,6 +5294,14 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String placePinSemanticsUnkeyed(String label, String expiry) {
+    return '$label、$expiry。チャンネル名から送られたため、そのチャンネルを知る誰でも書けます。';
+  }
+
+  @override
+  String get placeUnkeyedShort => '名前のみ';
+
+  @override
   String placeClusterSemantics(int count) {
     return 'ここに $count 件の場所';
   }
@@ -5261,4 +5401,33 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nodeDetailAltitudeNotReported => '報告されません';
+
+  @override
+  String get gridPurposeRadial => '各ノードまでの距離と、最後に聞こえた時刻。';
+
+  @override
+  String get gridPurposeCoverage => 'メッシュが応答した場所をセルごとに。';
+
+  @override
+  String get gridPurposeWeather => '温度・湿度・気圧（報告するノードのみ）。';
+
+  @override
+  String get gridPurposeGlobe => '同じ位置を地球儀で。距離がひと目で分かります。';
+
+  @override
+  String get gridPurposeTree => 'ノード同士の経路（広告されたルートより）。';
+
+  @override
+  String get gridPurposeSnsCells => 'メッセージの発信元を直近1時間で。';
+
+  @override
+  String get gridPurposeElevation => '各ノードの高度を地形と比較して。';
+
+  @override
+  String get gridPurposeMeshbook => 'このチャンネルの直近1日: メッセージ・返信・主な発言者。';
+
+  @override
+  String meshTreeCounts(String shown, String input, String total) {
+    return '表示 $shown · 入力 $input · 合計 $total';
+  }
 }

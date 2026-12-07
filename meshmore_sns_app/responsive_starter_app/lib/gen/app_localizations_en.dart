@@ -538,7 +538,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get termsLocalBody =>
-      'Messages, contacts, channels, settings and the trail you record are stored on this device. Cloud backup and device transfer are switched off for the app\'s own data, so a new phone does not silently inherit it. Deleting the app deletes that data.';
+      'Messages, contacts, channels and settings are stored on this device; message history is encrypted with a key this phone holds and cannot export. Places, the trail, coverage and geofences are kept in the clear on this device, because they are what the map draws while you use it. Cloud backup and device transfer are off for all of it, so a new phone does not silently inherit it. Deleting the app deletes that data.';
 
   @override
   String get termsSectionLeaves => 'WHAT LEAVES THE DEVICE';
@@ -889,7 +889,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nodesUnfavTooltip => 'Remove from favourites';
 
   @override
-  String get gridTitle => 'Hyperlocal grid';
+  String get gridTitle => 'Survey';
 
   @override
   String get gridShowLegend => 'Show legend';
@@ -972,16 +972,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gridViewGlobe => 'Globe';
 
   @override
-  String get gridViewEqualGrid => 'Equal grid';
-
-  @override
   String get gridViewPicker => 'View';
 
   @override
-  String get gridViewFabric => 'Mesh survey';
+  String get gridZoomWider => 'Wider (zoom out)';
 
   @override
-  String get gridViewElevation => 'Fujiさん';
+  String get gridZoomTighter => 'Tighter (zoom in)';
+
+  @override
+  String get gridNeedsFix =>
+      'This view needs your own position. Waiting for a GPS fix (phone or device).';
+
+  @override
+  String get gridViewFabric => 'Coverage';
+
+  @override
+  String get gridViewElevation => 'Altitude';
 
   @override
   String get fujiLegendTitle => 'FUJIさん';
@@ -1085,27 +1092,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String deviceRegionLoadedOffline(String label) {
     return '$label loaded — Apply when a device is connected.';
   }
-
-  @override
-  String get equalGridAwaitingFix =>
-      'Equal-grid view needs your own location — waiting for a GPS fix (phone or device).';
-
-  @override
-  String equalGridCellSize(String size) {
-    return 'CELL $size';
-  }
-
-  @override
-  String get equalGridZoomIn => 'Zoom in (tighter cells)';
-
-  @override
-  String get equalGridZoomOut => 'Zoom out (wider cells)';
-
-  @override
-  String get equalGridShowStats => 'Show targeting panel';
-
-  @override
-  String get equalGridHideStats => 'Hide targeting panel';
 
   @override
   String globeFooter(int n) {
@@ -1477,6 +1463,86 @@ class AppLocalizationsEn extends AppLocalizations {
       one: '1 older message is gone',
     );
     return '$_temp0 — each conversation keeps its newest $cap';
+  }
+
+  @override
+  String get chatHistoryUnreadableTitle =>
+      'History cannot be opened on this device';
+
+  @override
+  String get chatHistoryUnreadableBody =>
+      'The messages are still saved here. They were sealed with a key this phone no longer has, so they cannot be read until they are restored from an encrypted export.';
+
+  @override
+  String get diagnosticsHistoryStore => 'History store';
+
+  @override
+  String get diagnosticsHistoryStoreOk => 'sealed and readable';
+
+  @override
+  String get diagnosticsHistoryStoreKeyLost =>
+      'sealed, but the key is gone from this device';
+
+  @override
+  String diagnosticsHistoryStoreWriteFailed(String code) {
+    return 'last write did not reach the store ($code)';
+  }
+
+  @override
+  String get chatHistoryRestoreAction => 'Restore from an export';
+
+  @override
+  String get chatRestoreMenu => 'Restore from export…';
+
+  @override
+  String get chatRestoreNothing =>
+      'Open the export file with this app, or share it here, and then run restore again.';
+
+  @override
+  String get chatRestoreTitle => 'Restore a conversation';
+
+  @override
+  String get chatRestorePassphrase => 'Passphrase for the export';
+
+  @override
+  String get chatRestoreConfirm => 'Restore';
+
+  @override
+  String chatRestoreDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages restored',
+      one: '1 message restored',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatRestoreFailed =>
+      'That file could not be opened with that passphrase, or it is not an export.';
+
+  @override
+  String get diagnosticsPlaceStore => 'Places store';
+
+  @override
+  String get diagnosticsPlaceStoreWriteFailed =>
+      'the last save did not land — pins will not survive a restart';
+
+  @override
+  String get diagnosticsPlaceStoreOk => 'saved';
+
+  @override
+  String mediaReceiveDropped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count earlier transfers were dropped to make room, so those pictures stopped',
+      one:
+          'One earlier transfer was dropped to make room, so that picture stopped',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2416,6 +2482,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Open the app for the position. The alert carries coordinates that this phone does not show on the lock screen.';
 
   @override
+  String get notifAlarmRunningBody =>
+      'An alarm is repeating. Open the app to stop it.';
+
+  @override
   String get notifSectionTitle => 'Notifications';
 
   @override
@@ -2447,6 +2517,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get notifDeniedBanner =>
       'Notifications are turned off for this app, so messages will not appear on your lock screen.';
+
+  @override
+  String get notifQuietBanner =>
+      'Notifications for this app are set to silent in Android settings, so alerts will not make a sound.';
+
+  @override
+  String get notifMissingChannelBanner =>
+      'One of this app\'s notification channels was deleted, so some alerts could not be shown. It has been recreated.';
 
   @override
   String get channelsKeySource => 'Key source';
@@ -4047,8 +4125,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rxViaUnknown => 'an unreported radio';
 
   @override
-  String diagnosticsFramingLine(String truncated, String trailing) {
-    return 'incomplete frames: $truncated cut short, $trailing with bytes left over';
+  String diagnosticsFramingLine(
+      String truncated, String trailing, Object empty) {
+    return 'incomplete frames: $truncated cut short, $trailing with bytes left over, $empty empty';
   }
 
   @override
@@ -4550,7 +4629,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String failureMtuTooSmall(String mtu, String need) {
-    return 'This phone link is $mtu bytes and one radio frame needs $need. Reconnect to try again; a radio that caps the link smaller cannot carry every frame.';
+    return 'This radio\'s link is $mtu bytes and a full frame needs $need. Some firmware builds ask for the smaller size themselves, so this radio cannot carry the largest frames: try a newer firmware, or reconnect.';
   }
 
   @override
@@ -4568,6 +4647,60 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get failureRadioSilent =>
       'The radio accepted the request but did not answer in time. It may still have carried it out; check the radio before retrying.';
+
+  @override
+  String diagnosticsRadioChangedLine(String previous, String current) {
+    return 'This radio is not the one this app last used ($previous then, $current now). Its history is not carried over.';
+  }
+
+  @override
+  String get diagnosticsRadioChangedAccept => 'This is my radio';
+
+  @override
+  String get failureAirtimeBudget =>
+      'This phone has used its own radio time limit for the last hour, so nothing was sent. It sends again as the hour rolls on.';
+
+  @override
+  String airtimeSpentLine(String spent, String budget) {
+    return 'Radio time this hour: $spent of $budget';
+  }
+
+  @override
+  String airtimeSpentLineUnlimited(String spent) {
+    return 'Radio time this hour: $spent, with no limit set';
+  }
+
+  @override
+  String airtimeRefusedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sends refused by the limit',
+      one: '1 send refused by the limit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsAirtimeTitle => 'Radio time limit';
+
+  @override
+  String get settingsAirtimeHelp =>
+      'Every frame this app sends is counted. At the limit it stops sending until the hour rolls on. The radio keeps its own legal limit either way.';
+
+  @override
+  String get airtimePolicyOnePercent => '1 % duty cycle';
+
+  @override
+  String get airtimePolicyOnePercentSub =>
+      '36 seconds of sending per hour. The legal limit in the EU and UK.';
+
+  @override
+  String get airtimePolicyOwned => 'No limit';
+
+  @override
+  String get airtimePolicyOwnedSub =>
+      'For a channel you own, where nobody else uses the frequency.';
 
   @override
   String get clockUnknown => 'time unknown';
@@ -4720,6 +4853,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String sosMissedSends(int count) {
     return 'Not sent while the app was asleep: $count';
   }
+
+  @override
+  String get sosSafeSent => 'Your safe message was sent.';
+
+  @override
+  String get sosSafeNotSent =>
+      'Your safe message did not leave this phone. The repeats have stopped here, but nobody was told you are safe.';
+
+  @override
+  String get sosResumed =>
+      'This alarm was running when the app last closed. What is left of the hour continues; repeats missed while the app was closed were not sent.';
+
+  @override
+  String get sosBestEffort =>
+      'Repeats are best effort while the phone sleeps: a delayed tick sends the most recent one, not a burst.';
 
   @override
   String get sosSendFailed =>
@@ -4878,7 +5026,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mediaOffOnPublic =>
-      'Media is off on the Public channel. Turn it on for that channel in its settings first.';
+      'Media stays off on the Public channel. Send it on a private channel instead.';
 
   @override
   String get mediaPayloadUnusable => 'There is nothing to send.';
@@ -5365,6 +5513,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String placePinSemanticsUnkeyed(String label, String expiry) {
+    return '$label, $expiry. Sent from a channel name, so anyone with the channel could have written it.';
+  }
+
+  @override
+  String get placeUnkeyedShort => 'name only';
+
+  @override
   String placeClusterSemantics(int count) {
     return '$count places here';
   }
@@ -5464,4 +5620,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nodeDetailAltitudeNotReported => 'not reported';
+
+  @override
+  String get gridPurposeRadial =>
+      'How far each node is, and how long ago it was heard.';
+
+  @override
+  String get gridPurposeCoverage =>
+      'Where the mesh has answered, cell by cell.';
+
+  @override
+  String get gridPurposeWeather =>
+      'Temperature, humidity and pressure, from nodes that report them.';
+
+  @override
+  String get gridPurposeGlobe =>
+      'The same positions on a globe, for distance at a glance.';
+
+  @override
+  String get gridPurposeTree =>
+      'How nodes reach each other, from the routes they advertise.';
+
+  @override
+  String get gridPurposeSnsCells =>
+      'Where messages came from, cooling over the last hour.';
+
+  @override
+  String get gridPurposeElevation =>
+      'How high each node is, against landmarks.';
+
+  @override
+  String get gridPurposeMeshbook =>
+      'What this channel did in the last day: messages, replies, top voices.';
+
+  @override
+  String meshTreeCounts(String shown, String input, String total) {
+    return '$shown shown · $input in · $total total';
+  }
 }

@@ -270,7 +270,7 @@
   "termsTitle": "利用規約とプライバシー",
   "termsLead": "このアプリはメッシュ無線と通信します。アカウントもクラウドも解析もありません。",
   "termsSectionLocal": "この端末に残るもの",
-  "termsLocalBody": "メッセージ、連絡先、チャンネル、設定、記録した軌跡はこの端末に保存されます。アプリ自身のデータはクラウドバックアップと端末間転送の対象外なので、新しい端末が黙って引き継ぐことはありません。アプリを削除すると、そのデータも削除されます。",
+  "termsLocalBody": "メッセージ、連絡先、チャンネル、設定はこの端末に保存されます。メッセージ履歴はこの端末が持つ鍵で暗号化され、鍵は書き出せません。プレイス、軌跡、カバレッジ、ジオフェンスは、地図が使用中に描くデータであるため、この端末に平文で保存されます。いずれもクラウドバックアップと端末間転送は無効で、新しい端末が黙って引き継ぐことはありません。アプリを削除するとそのデータも削除されます。",
   "termsSectionLeaves": "端末の外に出るもの",
   "termsLeavesBody": "送信したもの以外は出ません。メッセージと位置は接続中の無線から送られます。オンライン地図パックは既定でオフで、有効にしたときだけ取得し、取得元を画面に表示します。書き出したファイルの保管先はあなたが決めます。",
   "termsSectionPermissions": "権限とその理由",
@@ -419,7 +419,7 @@
   "nodesEmptyOffline": "ラジオを接続して周辺ノードを発見してください。",
   "nodesFavTooltip": "お気に入りに追加",
   "nodesUnfavTooltip": "お気に入りから削除",
-  "gridTitle": "ハイパーローカルグリッド",
+  "gridTitle": "調査",
   "gridShowLegend": "凡例を表示",
   "gridHideLegend": "凡例を非表示",
   "gridPlayTooltip": "再生 (一定間隔で更新)",
@@ -451,10 +451,12 @@
   "gridLegendTap": "ノードをタップで詳細 + メッセージ / お気に入り。",
   "gridViewRadial": "ラジアル",
   "gridViewGlobe": "グローブ",
-  "gridViewEqualGrid": "等分グリッド",
   "gridViewPicker": "表示",
-  "gridViewFabric": "メッシュ調査",
-  "gridViewElevation": "Fujiさん",
+  "gridZoomWider": "広く（ズームアウト）",
+  "gridZoomTighter": "狭く（ズームイン）",
+  "gridNeedsFix": "この表示には自分の位置が必要です。GPS 取得待ち（スマートフォンまたはデバイス）。",
+  "gridViewFabric": "カバレッジ",
+  "gridViewElevation": "高度",
   "fujiLegendTitle": "Fujiさん",
   "fujiLegendDesc": "標高測量。√スケール軸で有名な建造物と高さを比較。自分の標高はデバイスGPSテレメトリまたは電話の位置情報から取得。",
   "fujiLegendMe": "破線 = あなた。標高が判明していればその位置に、未取得なら地面に「ALT?」表示。",
@@ -505,19 +507,6 @@
       }
     }
   },
-  "equalGridAwaitingFix": "等分グリッド表示には自分の位置が必要です — GPS 取得待ち（スマートフォンまたはデバイス）。",
-  "equalGridCellSize": "セル {size}",
-  "@equalGridCellSize": {
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "equalGridZoomIn": "ズームイン（セルを狭く）",
-  "equalGridZoomOut": "ズームアウト（セルを広く）",
-  "equalGridShowStats": "ターゲティングパネルを表示",
-  "equalGridHideStats": "ターゲティングパネルを非表示",
   "globeFooter": "位置が分かる {n} 件のノードを表示",
   "globeOverlayArcs": "アーク",
   "globeOverlayRegion": "地域",
@@ -825,6 +814,24 @@
       }
     }
   },
+  "chatHistoryUnreadableTitle": "この端末では履歴を開けません",
+  "chatHistoryUnreadableBody": "メッセージはこの端末に残っています。この端末にもう無い鍵で封印されているため、暗号化した書き出しから復元するまで読めません。",
+  "diagnosticsHistoryStore": "履歴ストア",
+  "diagnosticsHistoryStoreOk": "封印済みで読み取り可能",
+  "diagnosticsHistoryStoreKeyLost": "封印済みだが、鍵がこの端末にありません",
+  "diagnosticsHistoryStoreWriteFailed": "最後の書き込みがストアに届きませんでした（{code}）",
+  "chatHistoryRestoreAction": "書き出しから復元",
+  "chatRestoreMenu": "書き出しから復元…",
+  "chatRestoreNothing": "書き出しファイルをこのアプリで開くか、ここに共有してから、もう一度復元してください。",
+  "chatRestoreTitle": "会話を復元",
+  "chatRestorePassphrase": "書き出しのパスフレーズ",
+  "chatRestoreConfirm": "復元",
+  "chatRestoreDone": "{count, plural, =1{メッセージ1件を復元しました} other{メッセージ{count}件を復元しました}}",
+  "chatRestoreFailed": "そのパスフレーズでは開けませんでした。書き出しファイルではない可能性があります。",
+  "diagnosticsPlaceStore": "プレイスストア",
+  "diagnosticsPlaceStoreWriteFailed": "最後の保存が届きませんでした — ピンは再起動後に残りません",
+  "diagnosticsPlaceStoreOk": "保存済み",
+  "mediaReceiveDropped": "{count, plural, =1{空きを作るため以前の転送1件が破棄され、その写真は途中で止まりました} other{空きを作るため以前の転送{count}件が破棄され、それらの写真は途中で止まりました}}",
   "chatEmpty": "— このチャンネルにメッセージはありません —",
   "chatJumpToNewest": "新着 {count} 件",
   "@chatJumpToNewest": {
@@ -1480,6 +1487,7 @@
   "notifTitleDirect": "{name} からのダイレクトメッセージ",
   "notifTitleSos": "緊急アラート",
   "notifBodySos": "位置はアプリで確認してください。警報には座標が含まれますが、ロック画面には表示しません。",
+  "notifAlarmRunningBody": "警報を繰り返し送信中です。アプリを開いて停止してください。",
   "notifSectionTitle": "通知",
   "notifOs": "通知を表示",
   "notifAudio": "音を鳴らす",
@@ -1490,6 +1498,8 @@
   "notifKeySuffix": "ID の末尾 4 文字にも一致させる",
   "notifKeySuffixSub": "4 文字は誰でも選べるので、送信者が確かなとき以外はオフにしてください。",
   "notifDeniedBanner": "このアプリの通知がオフのため、メッセージはロック画面に表示されません。",
+  "notifQuietBanner": "このアプリの通知が Android 設定でサイレントになっているため、警告音は鳴りません。",
+  "notifMissingChannelBanner": "このアプリの通知チャンネルが削除されていたため、一部の通知を表示できませんでした。再作成しました。",
   "channelsKeySource": "鍵ソース",
   "channelsKeyPublic": "Public",
   "channelsKeyHashtag": "#タグ",
@@ -2082,7 +2092,7 @@
   "rxViaPrimary": "プライマリ無線",
   "rxViaSecondary": "無線 2",
   "rxViaUnknown": "無線の報告なし",
-  "diagnosticsFramingLine": "不完全なフレーム: 途中で切れた {truncated} 件、余りのバイトがある {trailing} 件",
+  "diagnosticsFramingLine": "不完全なフレーム: 途中で切れた {truncated} 件、余りのバイトがある {trailing} 件、空の {empty} 件",
   "diagnosticsScanConnect": "スキャンして接続",
   "diagnosticsForgetShort": "解除",
   "diagnosticsPairedLine": "ペアリング済み: {name} — 起動時に自動再接続します",
@@ -2224,11 +2234,23 @@
   "failurePairingNotKept": "ラジオはペアリングできましたが、次の接続で暗号化できず、ペアリングが保存されていません。電源を入れ直して再ペアリングしてください。繰り返す場合はラジオ側の問題です。",
   "failureServiceMissing": "このデバイスは MeshCore サービスを公開していないため、MeshCore ラジオではない可能性があります。",
   "failureCharacteristicMissing": "ラジオのリンクに、アプリが必要とするキャラクタリスティックがありません。ファームウェアがこのアプリの想定より古い可能性があります。",
-  "failureMtuTooSmall": "このリンクは {mtu} バイトで、1 フレームには {need} 必要です。再接続して試してください。リンクを広げられないラジオはすべてのフレームを運べません。",
+  "failureMtuTooSmall": "この無線機のリンクは {mtu} バイトで、1フレームには {need} バイト必要です。小さい値を要求するファームウェアもあるため、この無線機は最大サイズのフレームを運べません。ファームウェアを新しくするか、再接続してください。",
   "failureFrameTruncated": "メッセージの一部が届きませんでした。件数は診断ページにあります。",
   "failureFrameTrailingBytes": "メッセージの末尾に余分なバイトがあり、破棄しました。件数は診断ページにあります。",
   "failureStorageFull": "ストレージが満杯のため書き込みを拒否しました。無言で削除はしていません。空き容量を確保してください。履歴はそのまま残ります。",
   "failureRadioSilent": "ラジオは要求を受け取りましたが、時間内に応答しませんでした。実行済みの可能性があります。再試行の前にラジオを確認してください。",
+  "diagnosticsRadioChangedLine": "この無線機は前回まで使っていたものではありません(前回 {previous}、今回 {current})。履歴は引き継がれません。",
+  "diagnosticsRadioChangedAccept": "この無線機を使う",
+  "failureAirtimeBudget": "この1時間でアプリの送信時間の上限に達したため、送信していません。時間の経過とともにまた送信できます。",
+  "airtimeSpentLine": "この1時間の送信時間: {spent} / {budget}",
+  "airtimeSpentLineUnlimited": "この1時間の送信時間: {spent}(上限なし)",
+  "airtimeRefusedCount": "{count} 件が上限で拒否されました",
+  "settingsAirtimeTitle": "送信時間の上限",
+  "settingsAirtimeHelp": "このアプリが送信したフレームはすべて記録されます。上限に達すると、1時間が経過するまで送信を止めます。無線側の法的な上限は別に働きます。",
+  "airtimePolicyOnePercent": "1 % デューティ比",
+  "airtimePolicyOnePercentSub": "1時間あたり36秒の送信。EU・英国の法定上限です。",
+  "airtimePolicyOwned": "上限なし",
+  "airtimePolicyOwnedSub": "自分が使う周波数で、他に利用者がいない場合。",
   "clockUnknown": "時刻不明",
   "clockJustNow": "たった今",
   "clockMinutesAgo": "{count} 分前",
@@ -2266,6 +2288,10 @@
   "sosStopRepeats": "繰り返しを停止",
   "sosStopHint": "この端末での繰り返しを止めます。送信しないため、誰にも伝わりません。",
   "sosMissedSends": "アプリのスリープ中に送信できなかった回数: {count}",
+  "sosSafeSent": "安全メッセージを送信しました。",
+  "sosSafeNotSent": "安全メッセージはこの端末から送信されませんでした。繰り返しは停止しましたが、安全であることは誰にも伝わっていません。",
+  "sosResumed": "この警報は前回アプリを閉じたときに実行中でした。残り時間の分は継続します。アプリが閉じている間に逃した繰り返しは送信されていません。",
+  "sosBestEffort": "端末がスリープしている間の繰り返しはベストエフォートです。遅れた分は直近の1回だけを送り、まとめて送信はしません。",
   "sosSendFailed": "無線が繰り返し送信を拒否しました。スケジュールは継続します。",
   "sosDefaultWords": "助けが必要です",
   "sosClaimedBy": "{name} が受信したと主張しています（チャンネル）。警報は継続します。",
@@ -2308,7 +2334,7 @@
   "mediaSend": "送信",
   "mediaRetrySend": "再試行",
   "mediaClose": "閉じる",
-  "mediaOffOnPublic": "パブリックチャンネルではメディアは無効です。先にそのチャンネルの設定で有効にしてください。",
+  "mediaOffOnPublic": "パブリックチャンネルではメディアは送信できません。プライベートなチャンネルで送ってください。",
   "mediaPayloadUnusable": "送信する内容がありません。",
   "mediaChannelUnknown": "チャンネルが選択されていないため、送信先がありません。",
   "mediaReceiveWaiting": "{total} 中 {received} パケット · 残り {missing} を待機中",
@@ -2460,6 +2486,9 @@
   "toolsGroupDiagnostics": "無線の診断",
   "nodeMarkerSemantics": "{name} — 詳細はタップ",
   "placePinSemantics": "{label}、{expiry}",
+  "placePinSemanticsUnkeyed": "{label}、{expiry}。チャンネル名から送られたため、そのチャンネルを知る誰でも書けます。",
+  "placeUnkeyedShort": "名前のみ",
+
   "placeClusterSemantics": "ここに {count} 件の場所",
   "mapCanvasSemantics": "マップ上のマーカーをタップすると開きます",
   "gridLegendSignalOnly": "中抜き · 位置なし",
@@ -2492,5 +2521,27 @@
   "fujiPeersShort": "点 · ピア",
   "fujiUnknownShort": "縞 · 標高なし",
   "chatSpeechOffAction": "読み上げはアプリ設定でオフです",
-  "nodeDetailAltitudeNotReported": "報告されません"
+  "nodeDetailAltitudeNotReported": "報告されません",
+  "gridPurposeRadial": "各ノードまでの距離と、最後に聞こえた時刻。",
+  "gridPurposeCoverage": "メッシュが応答した場所をセルごとに。",
+  "gridPurposeWeather": "温度・湿度・気圧（報告するノードのみ）。",
+  "gridPurposeGlobe": "同じ位置を地球儀で。距離がひと目で分かります。",
+  "gridPurposeTree": "ノード同士の経路（広告されたルートより）。",
+  "gridPurposeSnsCells": "メッセージの発信元を直近1時間で。",
+  "gridPurposeElevation": "各ノードの高度を地形と比較して。",
+  "gridPurposeMeshbook": "このチャンネルの直近1日: メッセージ・返信・主な発言者。",
+  "meshTreeCounts": "表示 {shown} · 入力 {input} · 合計 {total}",
+  "@meshTreeCounts": {
+    "placeholders": {
+      "shown": {
+        "type": "String"
+      },
+      "input": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  }
 }

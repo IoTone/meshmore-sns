@@ -1019,7 +1019,7 @@ abstract class AppLocalizations {
   /// No description provided for @termsLocalBody.
   ///
   /// In en, this message translates to:
-  /// **'Messages, contacts, channels, settings and the trail you record are stored on this device. Cloud backup and device transfer are switched off for the app\'s own data, so a new phone does not silently inherit it. Deleting the app deletes that data.'**
+  /// **'Messages, contacts, channels and settings are stored on this device; message history is encrypted with a key this phone holds and cannot export. Places, the trail, coverage and geofences are kept in the clear on this device, because they are what the map draws while you use it. Cloud backup and device transfer are off for all of it, so a new phone does not silently inherit it. Deleting the app deletes that data.'**
   String get termsLocalBody;
 
   /// No description provided for @termsSectionLeaves.
@@ -1631,7 +1631,7 @@ abstract class AppLocalizations {
   /// No description provided for @gridTitle.
   ///
   /// In en, this message translates to:
-  /// **'Hyperlocal grid'**
+  /// **'Survey'**
   String get gridTitle;
 
   /// No description provided for @gridShowLegend.
@@ -1778,28 +1778,40 @@ abstract class AppLocalizations {
   /// **'Globe'**
   String get gridViewGlobe;
 
-  /// No description provided for @gridViewEqualGrid.
-  ///
-  /// In en, this message translates to:
-  /// **'Equal grid'**
-  String get gridViewEqualGrid;
-
   /// No description provided for @gridViewPicker.
   ///
   /// In en, this message translates to:
   /// **'View'**
   String get gridViewPicker;
 
+  /// No description provided for @gridZoomWider.
+  ///
+  /// In en, this message translates to:
+  /// **'Wider (zoom out)'**
+  String get gridZoomWider;
+
+  /// No description provided for @gridZoomTighter.
+  ///
+  /// In en, this message translates to:
+  /// **'Tighter (zoom in)'**
+  String get gridZoomTighter;
+
+  /// No description provided for @gridNeedsFix.
+  ///
+  /// In en, this message translates to:
+  /// **'This view needs your own position. Waiting for a GPS fix (phone or device).'**
+  String get gridNeedsFix;
+
   /// No description provided for @gridViewFabric.
   ///
   /// In en, this message translates to:
-  /// **'Mesh survey'**
+  /// **'Coverage'**
   String get gridViewFabric;
 
   /// No description provided for @gridViewElevation.
   ///
   /// In en, this message translates to:
-  /// **'Fujiさん'**
+  /// **'Altitude'**
   String get gridViewElevation;
 
   /// No description provided for @fujiLegendTitle.
@@ -1975,42 +1987,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{label} loaded — Apply when a device is connected.'**
   String deviceRegionLoadedOffline(String label);
-
-  /// No description provided for @equalGridAwaitingFix.
-  ///
-  /// In en, this message translates to:
-  /// **'Equal-grid view needs your own location — waiting for a GPS fix (phone or device).'**
-  String get equalGridAwaitingFix;
-
-  /// No description provided for @equalGridCellSize.
-  ///
-  /// In en, this message translates to:
-  /// **'CELL {size}'**
-  String equalGridCellSize(String size);
-
-  /// No description provided for @equalGridZoomIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Zoom in (tighter cells)'**
-  String get equalGridZoomIn;
-
-  /// No description provided for @equalGridZoomOut.
-  ///
-  /// In en, this message translates to:
-  /// **'Zoom out (wider cells)'**
-  String get equalGridZoomOut;
-
-  /// No description provided for @equalGridShowStats.
-  ///
-  /// In en, this message translates to:
-  /// **'Show targeting panel'**
-  String get equalGridShowStats;
-
-  /// No description provided for @equalGridHideStats.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide targeting panel'**
-  String get equalGridHideStats;
 
   /// No description provided for @globeFooter.
   ///
@@ -2593,6 +2569,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 older message is gone} other{{count} older messages are gone}} — each conversation keeps its newest {cap}'**
   String chatRetentionDropped(int count, int cap);
+
+  /// No description provided for @chatHistoryUnreadableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'History cannot be opened on this device'**
+  String get chatHistoryUnreadableTitle;
+
+  /// No description provided for @chatHistoryUnreadableBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The messages are still saved here. They were sealed with a key this phone no longer has, so they cannot be read until they are restored from an encrypted export.'**
+  String get chatHistoryUnreadableBody;
+
+  /// No description provided for @diagnosticsHistoryStore.
+  ///
+  /// In en, this message translates to:
+  /// **'History store'**
+  String get diagnosticsHistoryStore;
+
+  /// No description provided for @diagnosticsHistoryStoreOk.
+  ///
+  /// In en, this message translates to:
+  /// **'sealed and readable'**
+  String get diagnosticsHistoryStoreOk;
+
+  /// No description provided for @diagnosticsHistoryStoreKeyLost.
+  ///
+  /// In en, this message translates to:
+  /// **'sealed, but the key is gone from this device'**
+  String get diagnosticsHistoryStoreKeyLost;
+
+  /// No description provided for @diagnosticsHistoryStoreWriteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'last write did not reach the store ({code})'**
+  String diagnosticsHistoryStoreWriteFailed(String code);
+
+  /// No description provided for @chatHistoryRestoreAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from an export'**
+  String get chatHistoryRestoreAction;
+
+  /// No description provided for @chatRestoreMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from export…'**
+  String get chatRestoreMenu;
+
+  /// No description provided for @chatRestoreNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the export file with this app, or share it here, and then run restore again.'**
+  String get chatRestoreNothing;
+
+  /// No description provided for @chatRestoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore a conversation'**
+  String get chatRestoreTitle;
+
+  /// No description provided for @chatRestorePassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase for the export'**
+  String get chatRestorePassphrase;
+
+  /// No description provided for @chatRestoreConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get chatRestoreConfirm;
+
+  /// No description provided for @chatRestoreDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 message restored} other{{count} messages restored}}'**
+  String chatRestoreDone(int count);
+
+  /// No description provided for @chatRestoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That file could not be opened with that passphrase, or it is not an export.'**
+  String get chatRestoreFailed;
+
+  /// No description provided for @diagnosticsPlaceStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Places store'**
+  String get diagnosticsPlaceStore;
+
+  /// No description provided for @diagnosticsPlaceStoreWriteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'the last save did not land — pins will not survive a restart'**
+  String get diagnosticsPlaceStoreWriteFailed;
+
+  /// No description provided for @diagnosticsPlaceStoreOk.
+  ///
+  /// In en, this message translates to:
+  /// **'saved'**
+  String get diagnosticsPlaceStoreOk;
+
+  /// No description provided for @mediaReceiveDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{One earlier transfer was dropped to make room, so that picture stopped} other{{count} earlier transfers were dropped to make room, so those pictures stopped}}'**
+  String mediaReceiveDropped(int count);
 
   /// No description provided for @chatEmpty.
   ///
@@ -4112,6 +4196,12 @@ abstract class AppLocalizations {
   /// **'Open the app for the position. The alert carries coordinates that this phone does not show on the lock screen.'**
   String get notifBodySos;
 
+  /// Ongoing notification shown while an SOS is running.
+  ///
+  /// In en, this message translates to:
+  /// **'An alarm is repeating. Open the app to stop it.'**
+  String get notifAlarmRunningBody;
+
   /// Section heading in the channel editor for the per-channel notification bundle.
   ///
   /// In en, this message translates to:
@@ -4171,6 +4261,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notifications are turned off for this app, so messages will not appear on your lock screen.'**
   String get notifDeniedBanner;
+
+  /// Shown when one of the app's notification channels is below high importance.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications for this app are set to silent in Android settings, so alerts will not make a sound.'**
+  String get notifQuietBanner;
+
+  /// Shown when a notification channel was deleted by the user.
+  ///
+  /// In en, this message translates to:
+  /// **'One of this app\'s notification channels was deleted, so some alerts could not be shown. It has been recreated.'**
+  String get notifMissingChannelBanner;
 
   /// No description provided for @channelsKeySource.
   ///
@@ -6971,8 +7073,9 @@ abstract class AppLocalizations {
   /// No description provided for @diagnosticsFramingLine.
   ///
   /// In en, this message translates to:
-  /// **'incomplete frames: {truncated} cut short, {trailing} with bytes left over'**
-  String diagnosticsFramingLine(String truncated, String trailing);
+  /// **'incomplete frames: {truncated} cut short, {trailing} with bytes left over, {empty} empty'**
+  String diagnosticsFramingLine(
+      String truncated, String trailing, Object empty);
 
   /// No description provided for @diagnosticsScanConnect.
   ///
@@ -7824,7 +7927,7 @@ abstract class AppLocalizations {
   /// No description provided for @failureMtuTooSmall.
   ///
   /// In en, this message translates to:
-  /// **'This phone link is {mtu} bytes and one radio frame needs {need}. Reconnect to try again; a radio that caps the link smaller cannot carry every frame.'**
+  /// **'This radio\'s link is {mtu} bytes and a full frame needs {need}. Some firmware builds ask for the smaller size themselves, so this radio cannot carry the largest frames: try a newer firmware, or reconnect.'**
   String failureMtuTooSmall(String mtu, String need);
 
   /// No description provided for @failureFrameTruncated.
@@ -7850,6 +7953,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The radio accepted the request but did not answer in time. It may still have carried it out; check the radio before retrying.'**
   String get failureRadioSilent;
+
+  /// No description provided for @diagnosticsRadioChangedLine.
+  ///
+  /// In en, this message translates to:
+  /// **'This radio is not the one this app last used ({previous} then, {current} now). Its history is not carried over.'**
+  String diagnosticsRadioChangedLine(String previous, String current);
+
+  /// No description provided for @diagnosticsRadioChangedAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'This is my radio'**
+  String get diagnosticsRadioChangedAccept;
+
+  /// No description provided for @failureAirtimeBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone has used its own radio time limit for the last hour, so nothing was sent. It sends again as the hour rolls on.'**
+  String get failureAirtimeBudget;
+
+  /// No description provided for @airtimeSpentLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio time this hour: {spent} of {budget}'**
+  String airtimeSpentLine(String spent, String budget);
+
+  /// No description provided for @airtimeSpentLineUnlimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio time this hour: {spent}, with no limit set'**
+  String airtimeSpentLineUnlimited(String spent);
+
+  /// No description provided for @airtimeRefusedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 send refused by the limit} other{{count} sends refused by the limit}}'**
+  String airtimeRefusedCount(int count);
+
+  /// No description provided for @settingsAirtimeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio time limit'**
+  String get settingsAirtimeTitle;
+
+  /// No description provided for @settingsAirtimeHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Every frame this app sends is counted. At the limit it stops sending until the hour rolls on. The radio keeps its own legal limit either way.'**
+  String get settingsAirtimeHelp;
+
+  /// No description provided for @airtimePolicyOnePercent.
+  ///
+  /// In en, this message translates to:
+  /// **'1 % duty cycle'**
+  String get airtimePolicyOnePercent;
+
+  /// No description provided for @airtimePolicyOnePercentSub.
+  ///
+  /// In en, this message translates to:
+  /// **'36 seconds of sending per hour. The legal limit in the EU and UK.'**
+  String get airtimePolicyOnePercentSub;
+
+  /// No description provided for @airtimePolicyOwned.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit'**
+  String get airtimePolicyOwned;
+
+  /// No description provided for @airtimePolicyOwnedSub.
+  ///
+  /// In en, this message translates to:
+  /// **'For a channel you own, where nobody else uses the frequency.'**
+  String get airtimePolicyOwnedSub;
 
   /// No description provided for @clockUnknown.
   ///
@@ -8072,6 +8247,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not sent while the app was asleep: {count}'**
   String sosMissedSends(int count);
+
+  /// Ended panel after I'm safe, when the [SAFE] left the phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your safe message was sent.'**
+  String get sosSafeSent;
+
+  /// Ended panel after I'm safe, when the radio refused it or there was no link.
+  ///
+  /// In en, this message translates to:
+  /// **'Your safe message did not leave this phone. The repeats have stopped here, but nobody was told you are safe.'**
+  String get sosSafeNotSent;
+
+  /// Running panel, when the alarm was restored from disk after a restart.
+  ///
+  /// In en, this message translates to:
+  /// **'This alarm was running when the app last closed. What is left of the hour continues; repeats missed while the app was closed were not sent.'**
+  String get sosResumed;
+
+  /// Running panel, honest limit of a one-second timer under Doze.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeats are best effort while the phone sleeps: a delayed tick sends the most recent one, not a burst.'**
+  String get sosBestEffort;
 
   /// Active alarm: at least one repeat did not leave the radio.
   ///
@@ -8328,7 +8527,7 @@ abstract class AppLocalizations {
   /// No description provided for @mediaOffOnPublic.
   ///
   /// In en, this message translates to:
-  /// **'Media is off on the Public channel. Turn it on for that channel in its settings first.'**
+  /// **'Media stays off on the Public channel. Send it on a private channel instead.'**
   String get mediaOffOnPublic;
 
   /// No description provided for @mediaPayloadUnusable.
@@ -9069,6 +9268,18 @@ abstract class AppLocalizations {
   /// **'{label}, {expiry}'**
   String placePinSemantics(String label, String expiry);
 
+  /// No description provided for @placePinSemanticsUnkeyed.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}, {expiry}. Sent from a channel name, so anyone with the channel could have written it.'**
+  String placePinSemanticsUnkeyed(String label, String expiry);
+
+  /// No description provided for @placeUnkeyedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'name only'**
+  String get placeUnkeyedShort;
+
   /// No description provided for @placeClusterSemantics.
   ///
   /// In en, this message translates to:
@@ -9266,6 +9477,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'not reported'**
   String get nodeDetailAltitudeNotReported;
+
+  /// No description provided for @gridPurposeRadial.
+  ///
+  /// In en, this message translates to:
+  /// **'How far each node is, and how long ago it was heard.'**
+  String get gridPurposeRadial;
+
+  /// No description provided for @gridPurposeCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Where the mesh has answered, cell by cell.'**
+  String get gridPurposeCoverage;
+
+  /// No description provided for @gridPurposeWeather.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature, humidity and pressure, from nodes that report them.'**
+  String get gridPurposeWeather;
+
+  /// No description provided for @gridPurposeGlobe.
+  ///
+  /// In en, this message translates to:
+  /// **'The same positions on a globe, for distance at a glance.'**
+  String get gridPurposeGlobe;
+
+  /// No description provided for @gridPurposeTree.
+  ///
+  /// In en, this message translates to:
+  /// **'How nodes reach each other, from the routes they advertise.'**
+  String get gridPurposeTree;
+
+  /// No description provided for @gridPurposeSnsCells.
+  ///
+  /// In en, this message translates to:
+  /// **'Where messages came from, cooling over the last hour.'**
+  String get gridPurposeSnsCells;
+
+  /// No description provided for @gridPurposeElevation.
+  ///
+  /// In en, this message translates to:
+  /// **'How high each node is, against landmarks.'**
+  String get gridPurposeElevation;
+
+  /// No description provided for @gridPurposeMeshbook.
+  ///
+  /// In en, this message translates to:
+  /// **'What this channel did in the last day: messages, replies, top voices.'**
+  String get gridPurposeMeshbook;
+
+  /// No description provided for @meshTreeCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} shown · {input} in · {total} total'**
+  String meshTreeCounts(String shown, String input, String total);
 }
 
 class _AppLocalizationsDelegate
