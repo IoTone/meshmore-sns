@@ -3,7 +3,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:meshcore/meshcore.dart';
 import 'package:provider/provider.dart';
 
@@ -13,6 +12,7 @@ import '../theme/mm_skin.dart';
 import '../meshcore/discovered_node.dart';
 import '../meshcore/mesh_graph.dart';
 import '../meshcore/meshcore_controller.dart';
+import '../meshcore/mesh_radial_layout.dart';
 import '../util/force_layout.dart';
 import 'node_detail_sheet.dart';
 import '../ui/mm_shape.dart';
@@ -59,6 +59,22 @@ class MeshTreeView extends StatefulWidget {
         : '$base · ${l.meshTreeHopsRouted(routed)}';
   }
 
+  /// The stop the tree opens on.
+  ///
+  /// The smallest stop that just covers every learned route, so the tree opens
+  /// on a *number* that is populated and complete rather than on All. All is
+  /// still one drag away, and stays the only honest answer when the radio has
+  /// learned no routes at all — a limit cannot be applied to a depth nobody
+  /// measured, so at that point the control has nothing to do and says so.
+  @visibleForTesting
+  static int defaultHops(int deepestRouted, {int routed = 1}) {
+    if (routed <= 0 || deepestRouted <= 0) return allHops;
+    for (final int stop in hopStops) {
+      if (stop >= deepestRouted) return stop;
+    }
+    return allHops;
+  }
+
   /// The slider position for a depth.
   @visibleForTesting
   static int hopIndex(int hops) {
@@ -92,12 +108,17 @@ class MeshTreeView extends StatefulWidget {
   State<MeshTreeView> createState() => _MeshTreeViewState();
 }
 
-class _MeshTreeViewState extends State<MeshTreeView>
-    with SingleTickerProviderStateMixin {
-  late final Ticker _ticker;
+class _MeshTreeViewState extends State<MeshTreeView> {
+  /// No ticker: the layout is a function of the graph, so there is nothing to
+  /// animate. The force simulation this replaced ran every frame and drew a
+  /// different picture of the same mesh each time it was opened.
+
   final Map<String, NodePosition> _positions = <String, NodePosition>{};
   final TransformationController _transform = TransformationController();
-  ForceLayout? _layout;
+  RadialLayout? _radial;
+
+  /// Who gets a name drawn; see `_labelsFor`.
+  Set<String> _labels = const <String>{'self'};
   int _lastGraphSignature = 0;
   Size _lastSize = Size.zero;
 
@@ -108,31 +129,21 @@ class _MeshTreeViewState extends State<MeshTreeView>
   /// surprise). Start wide; the user dials *down* to declutter.
   int _maxHops = MeshTreeView.allHops;
 
+  /// Whether the opening stop has been chosen from the graph that arrived. One
+  /// shot each: after that the slider is the user's and a rebuild must not move
+  /// it under their finger.
+  bool _stopChosen = false;
+
   /// When true the view continuously scales/pans to frame the whole
   /// graph (so a few-hundred-node cloud is always visible). Disabled
   /// the moment the user pinch-zooms or pans; re-enabled by the
   /// recenter button.
   bool _autoFit = true;
 
-  @override
-  void initState() {
-    super.initState();
-    _ticker = Ticker(_onTick)..start();
-  }
-
-  void _onTick(Duration _) {
-    if (widget.frozen) return;
-    if (_layout == null) return;
-    _layout!.step();
-    if (_autoFit) _fitToContent();
-    // Touch state so CustomPaint repaints with the new positions.
-    if (mounted) setState(() {});
-  }
-
   /// Scale + pan the InteractiveViewer so every node fits the
   /// viewport with padding. Lerped toward the target each frame so
   /// the framing eases as the layout settles instead of snapping.
-  void _fitToContent() {
+  void _fitToContent({bool immediate = false}) {
     if (_positions.isEmpty || _lastSize == Size.zero) return;
     double minX = double.infinity, minY = double.infinity;
     double maxX = -double.infinity, maxY = -double.infinity;
@@ -158,7 +169,7 @@ class _MeshTreeViewState extends State<MeshTreeView>
     // Matrix4 storage is column-major; translation x/y live at 12/13.
     final double curTx = cur.storage[12];
     final double curTy = cur.storage[13];
-    const double k = 0.18; // lerp factor — smooth easing
+    final double k = immediate ? 1.0 : 0.18;
     final double ns = curScale + (target - curScale) * k;
     final double ntx = curTx + (tTx - curTx) * k;
     final double nty = curTy + (tTy - curTy) * k;
@@ -169,11 +180,33 @@ class _MeshTreeViewState extends State<MeshTreeView>
       ..setEntry(1, 1, ns) // scale y
       ..setEntry(0, 3, ntx) // translate x
       ..setEntry(1, 3, nty); // translate y
+    if (immediate && mounted) setState(() {});
+  }
+
+  /// Who gets a name drawn, and who is just a mark.
+  ///
+  /// A hand-sized mesh labels everyone. A public mesh with two hundred peers on
+  /// one ring cannot: at 197 labels the text covers the whole dial and the
+  /// picture stops being a tree. So the cap sorts by *depth* first — the rings
+  /// nearest the radio keep their names — and the rest are marks you tap. Every
+  /// favourite and known contact is always named, because those are the ones a
+  /// reader is looking for.
+  static Set<String> _labelsFor(RadialLayout radial, MeshGraph g) {
+    final List<RadialPlace> ordered = radial.places.toList()
+      ..sort((RadialPlace a, RadialPlace b) {
+        final int d = (a.depth < 0 ? 999 : a.depth)
+            .compareTo(b.depth < 0 ? 999 : b.depth);
+        return d != 0 ? d : a.id.compareTo(b.id);
+      });
+    const int cap = 60;
+    return <String>{
+      'self',
+      for (final RadialPlace p in ordered.take(cap)) p.id,
+    };
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
     _transform.dispose();
     super.dispose();
   }
@@ -184,69 +217,54 @@ class _MeshTreeViewState extends State<MeshTreeView>
     setState(() => _autoFit = true);
   }
 
-  /// Rebuild the simulation when the graph's node-set changes. We
-  /// hash node ids cheaply so a transient lat/lon update doesn't
-  /// invalidate the layout (re-randomising positions every frame
-  /// would never settle).
+  /// Rebuild the radial tree when the graph's node-set or the viewport
+  /// changes.
+  ///
+  /// Cheap enough to be a pure function of the graph: no simulation, no
+  /// settling, no frame-to-frame drift. The signature keeps a rebuild that only
+  /// changed a name or a timestamp from re-laying the tree out.
   void _ensureLayout(MeshGraph g, Size size) {
     int sig = 17;
     for (final MeshGraphNode n in g.nodes) {
       sig = (sig * 31 + n.id.hashCode) & 0x7fffffff;
     }
+    for (final MeshGraphEdge e in g.edges) {
+      sig = (sig * 31 + e.key.hashCode) & 0x7fffffff;
+    }
     final bool sizeChanged = (_lastSize.width - size.width).abs() > 8 ||
         (_lastSize.height - size.height).abs() > 8;
-    if (sig == _lastGraphSignature && _layout != null && !sizeChanged) {
+    if (sig == _lastGraphSignature && _radial != null && !sizeChanged) {
       return;
     }
     _lastGraphSignature = sig;
     _lastSize = size;
 
+    final RadialLayout radial = radialHopLayout(g);
     final double cx = size.width / 2;
     final double cy = size.height / 2;
-    // Seed positions on a circle around the centre so the initial
-    // burst of repulsion has somewhere to push toward. Self is
-    // pinned dead centre — every other node settles around it.
-    final math.Random rnd = math.Random(sig);
-    final double r0 = math.min(size.width, size.height) * 0.30;
+    // The outermost ring has to fit, and its labels sit just inside the edge.
+    final double maxR = math.max(24, math.min(size.width, size.height) / 2 - 34);
     final Map<String, NodePosition> next = <String, NodePosition>{};
-    int i = 0;
-    for (final MeshGraphNode n in g.nodes) {
-      if (n.isSelf) {
-        next[n.id] = NodePosition(x: cx, y: cy, pinned: true);
-      } else {
-        // Reuse the prior position if we already have one — keeps
-        // the layout stable when a peer's name/type updates.
-        final NodePosition? prev = _positions[n.id];
-        if (prev != null) {
-          next[n.id] = prev;
-        } else {
-          final double angle = 2 * math.pi * i / math.max(1, g.nodes.length);
-          final double jitter = (rnd.nextDouble() - 0.5) * r0 * 0.4;
-          next[n.id] = NodePosition(
-            x: cx + (r0 + jitter) * math.cos(angle),
-            y: cy + (r0 + jitter) * math.sin(angle),
-          );
-        }
-      }
-      i++;
+    for (final RadialPlace p in radial.places) {
+      final double r = p.radius * maxR;
+      next[p.id] = NodePosition(
+        x: cx + r * math.sin(p.angle),
+        y: cy - r * math.cos(p.angle),
+        pinned: p.id == 'self',
+      );
     }
     _positions
       ..clear()
       ..addAll(next);
-
-    _layout = ForceLayout(
-      positions: _positions,
-      edges: <(String, String)>[
-        for (final MeshGraphEdge e in g.edges) (e.fromId, e.toId),
-      ],
-      centerX: cx,
-      centerY: cy,
-      // No bounds — let the cloud spread to its natural size (capped
-      // by the centering force). Visibility is handled by auto-fit
-      // in the view, which scales the InteractiveViewer to frame the
-      // whole graph however large it gets. Clamping to the viewport
-      // instead just piles hundreds of nodes into overlapping blobs.
-    );
+    _radial = radial;
+    _labels = _labelsFor(radial, g);
+    if (_autoFit) {
+      // Straight to the framing, not lerped: the layout arrives complete, so
+      // there is no settling to ease through. The ticker that used to do this
+      // every frame is gone with the force simulation.
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _fitToContent(immediate: true));
+    }
   }
 
   void _maybeShowDetail(MeshcoreController mc, Offset tap) {
@@ -305,6 +323,18 @@ class _MeshTreeViewState extends State<MeshTreeView>
       filteredNodes: widget.filteredNodes,
       maxHops: _maxHops,
     );
+    if (!_stopChosen && graph.peers > 0) {
+      _stopChosen = true;
+      final int opening =
+          MeshTreeView.defaultHops(graph.deepestRouted, routed: graph.routed);
+      if (opening != _maxHops) {
+        // A frame later: choosing it here would change the graph this build is
+        // already holding.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _maxHops = opening);
+        });
+      }
+    }
 
     return LayoutBuilder(
       builder: (BuildContext _, BoxConstraints c) {
@@ -348,6 +378,9 @@ class _MeshTreeViewState extends State<MeshTreeView>
                       child: CustomPaint(
                         painter: _MeshTreePainter(
                           type: context.skin.type,
+                          radial: _radial,
+                          labels: _labels,
+                          textScale: MediaQuery.textScalerOf(context).scale(1),
                           graph: graph,
                           positions: _positions,
                           knownPubKeys: mc.known,
@@ -378,9 +411,15 @@ class _MeshTreeViewState extends State<MeshTreeView>
               Positioned.fill(
                 child: GridNotice(
                   message: graph.hidden > 0
-                      // `hidden > 0` only happens below Flood / All, so the
-                      // stop's own value is the one to name.
-                      ? l.meshTreeFilteredEmpty(graph.hidden, _maxHops)
+                      // Named by the stop's own label, and with the two counts
+                      // in the order the message declares them: `n` is the stop
+                      // and `count` is how many peers it hid. They were swapped,
+                      // which is how a stop of three hops came to read "within
+                      // 201 hops" — 201 being the peers it had hidden.
+                      ? l.meshTreeFilteredEmptyFor(
+                          MeshTreeView.hopLabelFor(_maxHops, l,
+                              routed: graph.routed),
+                          graph.hidden)
                       : l.meshTreeEmpty,
                   icon: Icons.account_tree,
                 ),
@@ -416,18 +455,39 @@ class _MeshTreeViewState extends State<MeshTreeView>
               left: 12,
               right: 12,
               bottom: 12,
-              child: _HopSlider(
-                index: MeshTreeView.hopIndex(_maxHops),
-                stops: MeshTreeView.hopStops.length,
-                label: MeshTreeView.hopLabelFor(_maxHops, l,
-                    routed: graph.routed),
-                cs: cs,
-                onChanged: (int i) {
-                  final int hops = MeshTreeView.hopStops[
-                      i.clamp(0, MeshTreeView.hopStops.length - 1)];
-                  if (hops != _maxHops) setState(() => _maxHops = hops);
-                },
-              ),
+              // No learned routes means no depth to limit: every peer is an
+              // unknown, and a stop cannot be applied to a depth nobody
+              // measured. Offering the slider anyway is what made the ladder
+              // read as broken — every stop below All drew the same empty tree,
+              // and the notice blamed a hop count the reader could not act on.
+              child: graph.routed == 0
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: cs.surface,
+                        borderRadius: mmRadius(context, 8),
+                        border: Border.all(color: cs.outline),
+                      ),
+                      child: Text(
+                        l.meshTreeNoRoutes,
+                        style: TextStyle(
+                            color: cs.onSurfaceVariant,
+                            fontSize: context.skin.type.sizeSm),
+                      ),
+                    )
+                  : _HopSlider(
+                      index: MeshTreeView.hopIndex(_maxHops),
+                      stops: MeshTreeView.hopStops.length,
+                      label: MeshTreeView.hopLabelFor(_maxHops, l,
+                          routed: graph.routed),
+                      cs: cs,
+                      onChanged: (int i) {
+                        final int hops = MeshTreeView.hopStops[
+                            i.clamp(0, MeshTreeView.hopStops.length - 1)];
+                        if (hops != _maxHops) setState(() => _maxHops = hops);
+                      },
+                    ),
             ),
           ],
         );
@@ -463,9 +523,11 @@ class _HopSlider extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
-        color: cs.surface.withValues(alpha: .88),
+        // Solid: the slider is a control over the tree's own strokes, and the
+        // label above it has to be read before the canvas is.
+        color: cs.surface,
         borderRadius: mmRadius(context, 8),
-        border: Border.all(color: cs.outline.withValues(alpha: .55)),
+        border: Border.all(color: cs.outline),
       ),
       // The label sits above the slider, not beside it.
       //
@@ -520,6 +582,9 @@ class _HopSlider extends StatelessWidget {
 class _MeshTreePainter extends CustomPainter {
   _MeshTreePainter({
     required this.type,
+    required this.textScale,
+    required this.radial,
+    required this.labels,
     required this.graph,
     required this.positions,
     required this.knownPubKeys,
@@ -536,6 +601,20 @@ class _MeshTreePainter extends CustomPainter {
   /// The skin's type roles, passed in because a painter has no [BuildContext].
   final MmType type;
 
+  /// The user's text scale, multiplied into every label this painter draws.
+  ///
+  /// `MmType` carries the *skin's* scale only, so a painted label was the one
+  /// text in the app that ignored the font setting: at 200 % the list, the
+  /// sheets and the notice grew and the tree's own node names did not.
+  final double textScale;
+
+  /// The hop rings, so the canvas can draw and label them.
+  final RadialLayout? radial;
+
+  /// The nodes whose names are drawn. See `_labelsFor` for why this is a cap
+  /// rather than everything.
+  final Set<String> labels;
+
   final MeshGraph graph;
   final Map<String, NodePosition> positions;
   final Set<String> knownPubKeys;
@@ -551,6 +630,40 @@ class _MeshTreePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = bg);
+
+    // Hop rings, then the edges over them. The radius *is* the hop count, so
+    // the rings are the scale of the picture rather than decoration: ring 3 is
+    // "everything learned three hops out", and the outermost ring, labelled
+    // with a question mark, is the peers nobody has a route for.
+    final RadialLayout? r = radial;
+    if (r != null && r.rings > 0) {
+      final Offset c0 = size.center(Offset.zero);
+      final double maxR =
+          math.max(24, math.min(size.width, size.height) / 2 - 34);
+      final Paint ringPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = edgeFloat;
+      for (int d = 1; d <= r.rings; d++) {
+        final double radius = maxR * d / r.rings;
+        if (d < r.rings) {
+          canvas.drawCircle(c0, radius, ringPaint);
+        }
+        final String text = (r.hasUnknown && d == r.rings) ? '?' : '$d';
+        final TextPainter tp = TextPainter(
+          text: TextSpan(
+            text: text,
+            style: TextStyle(
+              color: edge,
+              fontSize: type.sizeMicro * textScale,
+              fontFamily: type.monoFamily,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, Offset(c0.dx + 4, c0.dy - radius + 2));
+      }
+    }
 
     // Edges first so node circles sit on top.
     final Paint edgePaint = Paint()
@@ -610,13 +723,14 @@ class _MeshTreePainter extends CustomPainter {
       if (n.isSelf) {
         canvas.drawCircle(c, 3.0, Paint()..color = style.colour);
       }
-      // Label.
+      // Label, if this node is inside the cap.
+      if (!labels.contains(n.id)) continue;
       final TextPainter tp = TextPainter(
         text: TextSpan(
           text: n.label,
           style: TextStyle(
             color: label,
-            fontSize: type.sizeMicro,
+            fontSize: type.sizeMicro * textScale,
             fontFamily: type.monoFamily,
             letterSpacing: 0.5,
           ),

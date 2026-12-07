@@ -39,6 +39,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dashboardPeersInRange => 'NODES IN RANGE';
 
   @override
+  String get dashboardPeersInRangeStale => 'NODES NEAR YOU (LAST KNOWN)';
+
+  @override
   String dashboardKnownCount(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -1167,9 +1170,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get locPublishNowSub => 'Send your position once, now.';
 
   @override
-  String locLastPublished(String lat, String lon, String time, String trigger) {
-    return 'Last: $lat, $lon  ·  $time  ·  $trigger';
-  }
+  String get locLastPublishedLabel => 'Last published';
 
   @override
   String get locBeacon => 'Periodic position beacon';
@@ -1348,9 +1349,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String eventMsgSent(String ack) {
-    return 'sent (confirmed by $ack)';
-  }
+  String get eventMsgSent => 'sent · the radio acknowledged it';
 
   @override
   String eventDeviceInfo(String version) {
@@ -2152,17 +2151,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Waiting for contact sync — the tree is built from each contact\'s outPath.';
 
   @override
-  String meshTreeFilteredEmpty(int n, int count) {
+  String meshTreeFilteredEmptyFor(String stop, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other:
-          'None of your peers has a learned route within $n hops. $count are heard without one — Flood / All shows them.',
+          'None of your peers has a learned route at $stop. $count are heard without one — Flood / All shows them.',
       one:
-          'None of your peers has a learned route within $n hops. 1 is heard without one — Flood / All shows it.',
+          'None of your peers has a learned route at $stop. 1 is heard without one — Flood / All shows it.',
     );
     return '$_temp0';
   }
+
+  @override
+  String get meshTreeNoRoutes =>
+      'This radio has not learned any routes yet, so every peer is drawn. The stop appears once it does.';
 
   @override
   String get meshTreeHopsDirect => 'Direct';
@@ -2746,7 +2749,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'The hash length this radio stamps on the packets it sends. Repeaters follow each packet\'s own length, so nodes need not agree. Longer hashes tell repeaters apart better but shrink the directed payload budget.';
 
   @override
-  String get devicePathHashUnread => 'unknown';
+  String get devicePathHashUnread =>
+      'The radio has not said which length it uses yet.';
 
   @override
   String devicePathHashMismatch(String device, String form) {
@@ -3129,7 +3133,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolsTitle => 'Tools';
 
   @override
-  String get toolsOffline => 'Not connected — the tools need the radio.';
+  String get toolsOffline =>
+      'Not connected — the tools need the radio. Settings → Diagnostics & connect';
 
   @override
   String get toolsRunning => 'RUNNING';
@@ -3508,8 +3513,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapsTitle => 'Offline maps';
 
   @override
-  String get mapsOffline =>
-      'No network. New maps can be set up only while online; downloads resume on their own.';
+  String get mapsOffline => 'No network. Downloads resume on their own.';
 
   @override
   String get mapsStorage => 'Storage';
@@ -3540,15 +3544,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapsAddPack => 'Download a region';
 
   @override
-  String get mapsNoPacks =>
-      'No regions yet. Regions come from servers that allow offline use: USGS inside the US, or a tile server you add.';
+  String get mapsNoPacks => 'No regions yet.';
 
   @override
   String get mapsArchives => 'Region files';
 
   @override
-  String get mapsNoArchives =>
-      'No region files. A region file is one download for a whole area: a .pmtiles file from a host you trust. Add its link.';
+  String get mapsNoArchives => 'No region files yet.';
 
   @override
   String get mapsAddArchive => 'Add region file';
@@ -3599,8 +3601,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapsPacksPublished => 'Available packs';
 
   @override
-  String get mapsPacksEmpty =>
-      'No offline maps published yet. You can still install one from a link.';
+  String get mapsPacksEmpty => 'No packs published. Install one from a link.';
 
   @override
   String mapsPacksFrom(String source) {
@@ -3612,7 +3613,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mapsPacksUnreadable =>
-      'The published list could not be read. Showing the built-in one.';
+      'Couldn\'t read the published list; showing the built-in one.';
 
   @override
   String get mapsPackInstall => 'Download';
@@ -3639,14 +3640,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapsNoLayersShort => 'No event maps added';
 
   @override
-  String get mapsManageLayers => 'Manage event maps…';
-
-  @override
   String get mapsAddLayer => 'Add event map';
 
   @override
-  String get mapsNoLayers =>
-      'No event maps. Add a GeoJSON URL: a festival\'s street plan, a race course, a camp layout.';
+  String get mapsNoLayers => 'No event maps yet.';
 
   @override
   String get mapsSources => 'Map sources';
@@ -3743,6 +3740,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String mapsLayerFeatures(int n) {
     return '$n features';
   }
+
+  @override
+  String get mapsLayerNotLoaded => 'Not downloaded yet';
 
   @override
   String get mapsLayerName => 'Name';
@@ -4407,6 +4407,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get placeDirectionsCopied => 'Coordinates copied';
 
   @override
+  String get placeShareAddress => 'Share the address';
+
+  @override
+  String get placeShareSubject => 'A place on the mesh';
+
+  @override
+  String get placeShareFailed => 'No app took the address.';
+
+  @override
   String get placeHistoryTitle => 'Places';
 
   @override
@@ -4433,20 +4442,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get placeKeyedOnly => 'Keyed places only';
-
-  @override
-  String get placeExportLedger => 'Export places';
-
-  @override
-  String get placeExportShared => 'Places ready to share.';
-
-  @override
-  String placeExportDone(String path) {
-    return 'Places saved to $path';
-  }
-
-  @override
-  String get placeExportFailed => 'Could not save the list.';
 
   @override
   String get placeCoordinatesRefused => 'Those coordinates cannot be sent.';
@@ -4853,8 +4848,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'One message with a deadline. The app marks it overdue here; the radio keeps no timer.';
 
   @override
-  String checkinInMinutes(int minutes) {
-    return 'Deadline in $minutes min';
+  String get checkinDeadline => 'Deadline';
+
+  @override
+  String checkinMinutes(int minutes) {
+    return '$minutes min';
   }
 
   @override
@@ -5575,6 +5573,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nodeDetailAltitudeNotReported => 'not reported';
 
   @override
+  String get gridCompassDisturbed =>
+      'No heading — the magnetic field here is too strong. Lay the phone flat, away from magnets, and turn it right round once.';
+
+  @override
   String get gridPurposeRadial =>
       'How far each node is, and how long ago it was heard.';
 
@@ -5644,9 +5646,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get chatActionsMeta => 'Delivery, route and signal';
-
-  @override
   String get chatMoreActions => 'More';
 
   @override
@@ -5656,7 +5655,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channelsInfoTooltip => 'How channels work';
 
   @override
-  String get channelsOptionsTooltip => 'Channel settings';
+  String get channelsOptionsTooltip => 'Notifications and behaviour';
 
   @override
   String get sosSafeUnconfirmed =>
@@ -6473,7 +6472,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String mapDensityCellSize(String size) {
-    return 'Cells $size';
+    return 'Squares: nodes per $size';
   }
 
   @override

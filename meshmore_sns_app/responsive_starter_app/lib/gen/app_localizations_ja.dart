@@ -39,6 +39,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dashboardPeersInRange => '範囲内のノード';
 
   @override
+  String get dashboardPeersInRangeStale => '付近のノード（既知の位置）';
+
+  @override
   String dashboardKnownCount(int n) {
     return '$n件 既知';
   }
@@ -1106,9 +1109,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get locPublishNowSub => '現在地を一度だけ送ります。';
 
   @override
-  String locLastPublished(String lat, String lon, String time, String trigger) {
-    return '最終: $lat, $lon  ·  $time  ·  $trigger';
-  }
+  String get locLastPublishedLabel => '最終送信';
 
   @override
   String get locBeacon => '定期位置ビーコン';
@@ -1282,9 +1283,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String eventMsgSent(String ack) {
-    return '送信済み（$ack が確認）';
-  }
+  String get eventMsgSent => '送信 · 無線機が確認しました';
 
   @override
   String eventDeviceInfo(String version) {
@@ -2056,16 +2055,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get meshTreeEmpty => 'コンタクト同期を待機中 — ツリーは各コンタクトの outPath から構築されます。';
 
   @override
-  String meshTreeFilteredEmpty(int n, int count) {
+  String meshTreeFilteredEmptyFor(String stop, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other:
-          '$n ホップ以内に経路が分かっている相手はいません。経路不明の相手が $count 台います。「Flood / All」で表示されます。',
-      one: '$n ホップ以内に経路が分かっている相手はいません。経路不明の相手が 1 台います。「Flood / All」で表示されます。',
+          '$stop に経路が分かっている相手はいません。経路不明の相手が $count 台います。「Flood / All」で表示されます。',
+      one: '$stop に経路が分かっている相手はいません。経路不明の相手が 1 台います。「Flood / All」で表示されます。',
     );
     return '$_temp0';
   }
+
+  @override
+  String get meshTreeNoRoutes =>
+      'この無線機はまだ経路を学習していないため、すべての相手を表示しています。学習すると停止位置が使えるようになります。';
 
   @override
   String get meshTreeHopsDirect => '直接';
@@ -2629,7 +2632,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'このラジオが送信するパケットに付けるハッシュ長です。中継は各パケット自身の長さに従うため、ノード間で揃える必要はありません。長いほど中継を区別しやすい一方、直接送信のペイロード容量が減ります。';
 
   @override
-  String get devicePathHashUnread => '不明';
+  String get devicePathHashUnread => '無線機はまだハッシュ長を伝えていません。';
 
   @override
   String devicePathHashMismatch(String device, String form) {
@@ -2996,7 +2999,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get toolsTitle => 'ツール';
 
   @override
-  String get toolsOffline => '未接続 — ツールには無線機が必要です。';
+  String get toolsOffline => '未接続 — ツールには無線機が必要です。設定 → 接続と診断';
 
   @override
   String get toolsRunning => '実行中';
@@ -3366,8 +3369,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mapsTitle => 'オフライン地図';
 
   @override
-  String get mapsOffline =>
-      'ネットワークがありません。新しい地図の設定はオンライン時のみ可能です。ダウンロードは自動で再開します。';
+  String get mapsOffline => 'ネットワークがありません。ダウンロードは自動で再開します。';
 
   @override
   String get mapsStorage => 'ストレージ';
@@ -3398,15 +3400,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mapsAddPack => '地域をダウンロード';
 
   @override
-  String get mapsNoPacks =>
-      'まだ地域がありません。オフライン利用を許可するサーバー(米国内の USGS、または追加したタイルサーバー)から取得します。';
+  String get mapsNoPacks => '地域はまだありません。';
 
   @override
   String get mapsArchives => '地域ファイル';
 
   @override
-  String get mapsNoArchives =>
-      '地域ファイルがありません。地域ファイルは、信頼できる配信元の .pmtiles ファイルで、一つの地域をまとめてダウンロードします。リンクを追加してください。';
+  String get mapsNoArchives => '地域ファイルはまだありません。';
 
   @override
   String get mapsAddArchive => '地域ファイルを追加';
@@ -3454,7 +3454,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mapsPacksPublished => 'ダウンロード可能なパック';
 
   @override
-  String get mapsPacksEmpty => '公開されているオフライン地図はまだありません。リンクから追加できます。';
+  String get mapsPacksEmpty => '公開パックはありません。リンクから追加できます。';
 
   @override
   String mapsPacksFrom(String source) {
@@ -3465,7 +3465,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mapsPacksBundle => '同梱リスト';
 
   @override
-  String get mapsPacksUnreadable => '公開リストを読めなかったため、同梱リストを表示しています。';
+  String get mapsPacksUnreadable => '公開リストを読めませんでした。内蔵リストを表示しています。';
 
   @override
   String get mapsPackInstall => 'ダウンロード';
@@ -3491,14 +3491,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mapsNoLayersShort => 'イベントマップ未登録';
 
   @override
-  String get mapsManageLayers => 'イベントマップを管理…';
-
-  @override
   String get mapsAddLayer => 'イベント地図を追加';
 
   @override
-  String get mapsNoLayers =>
-      'イベント地図はありません。GeoJSON の URL(祭りの街区図、レースのコース、キャンプ配置など)を追加してください。';
+  String get mapsNoLayers => 'イベントマップはまだありません。';
 
   @override
   String get mapsSources => '地図ソース';
@@ -3594,6 +3590,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String mapsLayerFeatures(int n) {
     return '$n 件';
   }
+
+  @override
+  String get mapsLayerNotLoaded => '未ダウンロード';
 
   @override
   String get mapsLayerName => '名前';
@@ -4237,6 +4236,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get placeDirectionsCopied => '座標をコピーしました';
 
   @override
+  String get placeShareAddress => '住所を共有';
+
+  @override
+  String get placeShareSubject => 'メッシュ上の地点';
+
+  @override
+  String get placeShareFailed => '住所を引き受けるアプリがありません。';
+
+  @override
   String get placeHistoryTitle => '場所';
 
   @override
@@ -4262,20 +4270,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get placeKeyedOnly => '鍵のある場所のみ';
-
-  @override
-  String get placeExportLedger => '場所を書き出す';
-
-  @override
-  String get placeExportShared => '場所の一覧を共有できます。';
-
-  @override
-  String placeExportDone(String path) {
-    return '場所を $path に保存しました';
-  }
-
-  @override
-  String get placeExportFailed => '一覧を保存できませんでした。';
 
   @override
   String get placeCoordinatesRefused => 'この座標は送信できません。';
@@ -4663,8 +4657,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get checkinIntro => '期限付きの1通のみ。期限切れはこのアプリが判断します。無線側にタイマーはありません。';
 
   @override
-  String checkinInMinutes(int minutes) {
-    return '期限は $minutes 分後';
+  String get checkinDeadline => '期限';
+
+  @override
+  String checkinMinutes(int minutes) {
+    return '$minutes 分';
   }
 
   @override
@@ -5351,6 +5348,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nodeDetailAltitudeNotReported => '報告されません';
 
   @override
+  String get gridCompassDisturbed =>
+      '方位が取れません — ここは磁場が強すぎます。磁石から離し、平らに置いて一度ぐるりと回してください。';
+
+  @override
   String get gridPurposeRadial => '各ノードまでの距離と、最後に聞こえた時刻。';
 
   @override
@@ -5415,9 +5416,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get chatActionsMeta => '配送・経路・信号';
-
-  @override
   String get chatMoreActions => 'その他';
 
   @override
@@ -5427,7 +5425,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get channelsInfoTooltip => 'チャンネルの仕組み';
 
   @override
-  String get channelsOptionsTooltip => 'チャンネル設定';
+  String get channelsOptionsTooltip => '通知と動作';
 
   @override
   String get sosSafeUnconfirmed => '確認できません。送信中に接続が切れたため、届いたかどうかは不明です。';
@@ -6213,7 +6211,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String mapDensityCellSize(String size) {
-    return 'セル $size';
+    return '四角 = $size あたりのノード数';
   }
 
   @override

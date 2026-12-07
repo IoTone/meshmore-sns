@@ -10,6 +10,7 @@
   "tabSettings": "Settings",
   "tabAbout": "About",
   "dashboardPeersInRange": "NODES IN RANGE",
+  "dashboardPeersInRangeStale": "NODES NEAR YOU (LAST KNOWN)",
   "dashboardKnownCount": "{n, plural, =0{0 known} =1{1 known} other{{n} known}}",
   "@dashboardKnownCount": {
     "placeholders": {
@@ -623,23 +624,7 @@
   },
   "locPublishNow": "Publish now",
   "locPublishNowSub": "Send your position once, now.",
-  "locLastPublished": "Last: {lat}, {lon}  ·  {time}  ·  {trigger}",
-  "@locLastPublished": {
-    "placeholders": {
-      "lat": {
-        "type": "String"
-      },
-      "lon": {
-        "type": "String"
-      },
-      "time": {
-        "type": "String"
-      },
-      "trigger": {
-        "type": "String"
-      }
-    }
-  },
+  "locLastPublishedLabel": "Last published",
   "locBeacon": "Periodic position beacon",
   "locBeaconSub": "Every 60 s, announce your position to every node in range. Uses airtime and battery.",
   "locBatteryHint": "Streaming GPS reacts faster and uses more battery.",
@@ -789,14 +774,7 @@
       }
     }
   },
-  "eventMsgSent": "sent (confirmed by {ack})",
-  "@eventMsgSent": {
-    "placeholders": {
-      "ack": {
-        "type": "String"
-      }
-    }
-  },
+  "eventMsgSent": "sent · the radio acknowledged it",
   "eventDeviceInfo": "device {version}",
   "@eventDeviceInfo": {
     "placeholders": {
@@ -1345,10 +1323,18 @@
   "snsCellsLegendChannel": "Channel messages carry the sender's name — they warm the sender's cell when we know their location, otherwise your own cell (the receive point).",
   "snsCellsLegendDecay": "Only the last hour is tracked; nothing is stored.",
   "meshTreeEmpty": "Waiting for contact sync — the tree is built from each contact's outPath.",
-  "meshTreeFilteredEmpty": "{count, plural, =1{None of your peers has a learned route within {n} hops. 1 is heard without one — Flood / All shows it.} other{None of your peers has a learned route within {n} hops. {count} are heard without one — Flood / All shows them.}}",
-  "@meshTreeFilteredEmpty": {
-    "description": "Shown instead of the no-peers notice when a hop limit is what emptied the tree.",
-    "placeholders": {"n": {"type": "int"}, "count": {"type": "int"}}
+  "meshTreeFilteredEmptyFor": "{count, plural, =1{None of your peers has a learned route at {stop}. 1 is heard without one — Flood / All shows it.} other{None of your peers has a learned route at {stop}. {count} are heard without one — Flood / All shows them.}}",
+  "meshTreeNoRoutes": "This radio has not learned any routes yet, so every peer is drawn. The stop appears once it does.",
+  "@meshTreeFilteredEmptyFor": {
+    "description": "Shown instead of the no-peers notice when the hop stop is what emptied the tree. The stop is named by its own label (Direct, <=3 hops, ...) rather than as a number, so it reads the same as the slider above it.",
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "meshTreeHopsDirect": "Direct",
   "meshTreeHopsFlood": "Flood / All",
@@ -1741,7 +1727,7 @@
     "description": "Radio/network setting. MeshCore path hash length."
   },
   "devicePathHashSizeHelp": "The hash length this radio stamps on the packets it sends. Repeaters follow each packet's own length, so nodes need not agree. Longer hashes tell repeaters apart better but shrink the directed payload budget.",
-  "devicePathHashUnread": "unknown",
+  "devicePathHashUnread": "The radio has not said which length it uses yet.",
   "devicePathHashMismatch": "On the radio: {device}. Yours: {form}. Tap Apply to send yours.",
   "@devicePathHashMismatch": {
     "placeholders": {
@@ -1987,7 +1973,7 @@
   "deliveryUnknown": "Sent while the app was closing — whether the radio transmitted it is not knowable",
   "settingsHubTools": "Tools",
   "toolsTitle": "Tools",
-  "toolsOffline": "Not connected — the tools need the radio.",
+  "toolsOffline": "Not connected — the tools need the radio. Settings → Diagnostics & connect",
   "toolsRunning": "RUNNING",
   "toolsStart": "Start",
   "toolsStop": "Stop",
@@ -2278,7 +2264,7 @@
   "deviceAdvertPropagatesHint": "Takes effect the next time the radio announces itself.",
   "settingsHubMaps": "Offline maps",
   "mapsTitle": "Offline maps",
-  "mapsOffline": "No network. New maps can be set up only while online; downloads resume on their own.",
+  "mapsOffline": "No network. Downloads resume on their own.",
   "mapsStorage": "Storage",
   "mapsUsed": "{used} of {budget} used",
   "@mapsUsed": {
@@ -2310,9 +2296,9 @@
   "mapsClearView": "Clear viewed tiles",
   "mapsPacks": "Region downloads",
   "mapsAddPack": "Download a region",
-  "mapsNoPacks": "No regions yet. Regions come from servers that allow offline use: USGS inside the US, or a tile server you add.",
+  "mapsNoPacks": "No regions yet.",
   "mapsArchives": "Region files",
-  "mapsNoArchives": "No region files. A region file is one download for a whole area: a .pmtiles file from a host you trust. Add its link.",
+  "mapsNoArchives": "No region files yet.",
   "mapsAddArchive": "Add region file",
   "archiveUrl": "Link (https)",
   "archiveSize": "Size in MB (optional)",
@@ -2328,7 +2314,7 @@
   "archiveStateWaitingWifi": "Waiting for Wi-Fi",
   "archiveRefusalNoSpace": "Not enough free space. Free up some and try again.",
   "mapsPacksPublished": "Available packs",
-  "mapsPacksEmpty": "No offline maps published yet. You can still install one from a link.",
+  "mapsPacksEmpty": "No packs published. Install one from a link.",
   "mapsPacksFrom": "List from {source}",
   "@mapsPacksFrom": {
     "placeholders": {
@@ -2338,7 +2324,7 @@
     }
   },
   "mapsPacksBundle": "Built-in list",
-  "mapsPacksUnreadable": "The published list could not be read. Showing the built-in one.",
+  "mapsPacksUnreadable": "Couldn't read the published list; showing the built-in one.",
   "mapsPackInstall": "Download",
   "mapsPackLicence": "{licence} · {attribution}",
   "@mapsPackLicence": {
@@ -2356,9 +2342,8 @@
   "mapsOutsidePacks": "Outside your offline maps, the map needs a connection.",
   "mapsLayers": "Event maps",
   "mapsNoLayersShort": "No event maps added",
-  "mapsManageLayers": "Manage event maps…",
   "mapsAddLayer": "Add event map",
-  "mapsNoLayers": "No event maps. Add a GeoJSON URL: a festival's street plan, a race course, a camp layout.",
+  "mapsNoLayers": "No event maps yet.",
   "mapsSources": "Map sources",
   "mapsAddSource": "Add tile server",
   "mapsSourcePacks": "Offline download allowed",
@@ -2437,6 +2422,7 @@
     }
   },
   "mapsLayerFeatures": "{n} features",
+  "mapsLayerNotLoaded": "Not downloaded yet",
   "@mapsLayerFeatures": {
     "placeholders": {
       "n": {
@@ -2925,6 +2911,9 @@
   "placeHiddenByRefutation": "Hidden here after a refutation from a known key",
   "placeDirections": "Directions",
   "placeDirectionsCopied": "Coordinates copied",
+  "placeShareAddress": "Share the address",
+  "placeShareSubject": "A place on the mesh",
+  "placeShareFailed": "No app took the address.",
   "placeHistoryTitle": "Places",
   "placeHistoryEmpty": "No places yet. Long-press the map to tag one.",
   "placeStateLive": "live",
@@ -2934,20 +2923,6 @@
   "placeWithinHour": "Expires within 1 h",
   "placeWithinDay": "Expires within 24 h",
   "placeKeyedOnly": "Keyed places only",
-  "placeExportLedger": "Export places",
-  "placeExportShared": "Places ready to share.",
-  "@placeExportShared": {
-    "description": "Snackbar after the ledger was handed to the share sheet."
-  },
-  "placeExportDone": "Places saved to {path}",
-  "@placeExportDone": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "placeExportFailed": "Could not save the list.",
   "placeCoordinatesRefused": "Those coordinates cannot be sent.",
   "placeEchoLine": "{label} · {type} · {expiry}",
   "@placeEchoLine": {
@@ -3264,7 +3239,16 @@
   "sosRefusedHold": "The hold is not finished.",
   "checkinTitle": "Check-in",
   "checkinIntro": "One message with a deadline. The app marks it overdue here; the radio keeps no timer.",
-  "checkinInMinutes": "Deadline in {minutes} min",
+  "checkinDeadline": "Deadline",
+  "checkinMinutes": "{minutes} min",
+  "@checkinMinutes": {
+    "description": "A deadline choice in minutes; the section header above already says what the number is.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "@checkinInMinutes": {
     "placeholders": {
       "minutes": {
@@ -3830,6 +3814,7 @@
   "fujiUnknownShort": "Striped · no altitude",
   "chatSpeechOffAction": "Speech is off in App settings",
   "nodeDetailAltitudeNotReported": "not reported",
+  "gridCompassDisturbed": "No heading — the magnetic field here is too strong. Lay the phone flat, away from magnets, and turn it right round once.",
   "gridPurposeRadial": "How far each node is, and how long ago it was heard.",
   "gridPurposeWeather": "Temperature, humidity and pressure, from nodes that report them.",
   "gridPurposeTree": "How nodes reach each other, from the routes they advertise.",
@@ -3871,11 +3856,10 @@
       }
     }
   },
-  "chatActionsMeta": "Delivery, route and signal",
   "chatMoreActions": "More",
   "dmKeyCopied": "Peer key copied",
   "channelsInfoTooltip": "How channels work",
-  "channelsOptionsTooltip": "Channel settings",
+  "channelsOptionsTooltip": "Notifications and behaviour",
   "sosSafeUnconfirmed": "Not confirmed. The link dropped while sending, so this may or may not have been heard.",
   "sosSendUnconfirmed": "{count, plural, =1{One repeat was not confirmed. The schedule continues.} other{{count} repeats were not confirmed. The schedule continues.}}",
   "@sosSendUnconfirmed": {
@@ -4392,7 +4376,7 @@
       }
     }
   },
-  "mapDensityCellSize": "Cells {size}",
+  "mapDensityCellSize": "Squares: nodes per {size}",
   "@mapDensityCellSize": {
     "placeholders": {
       "size": {

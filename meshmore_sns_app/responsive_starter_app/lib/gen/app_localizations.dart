@@ -158,6 +158,12 @@ abstract class AppLocalizations {
   /// **'NODES IN RANGE'**
   String get dashboardPeersInRange;
 
+  /// No description provided for @dashboardPeersInRangeStale.
+  ///
+  /// In en, this message translates to:
+  /// **'NODES NEAR YOU (LAST KNOWN)'**
+  String get dashboardPeersInRangeStale;
+
   /// No description provided for @dashboardKnownCount.
   ///
   /// In en, this message translates to:
@@ -2096,11 +2102,11 @@ abstract class AppLocalizations {
   /// **'Send your position once, now.'**
   String get locPublishNowSub;
 
-  /// No description provided for @locLastPublished.
+  /// No description provided for @locLastPublishedLabel.
   ///
   /// In en, this message translates to:
-  /// **'Last: {lat}, {lon}  ·  {time}  ·  {trigger}'**
-  String locLastPublished(String lat, String lon, String time, String trigger);
+  /// **'Last published'**
+  String get locLastPublishedLabel;
 
   /// No description provided for @locBeacon.
   ///
@@ -2381,8 +2387,8 @@ abstract class AppLocalizations {
   /// No description provided for @eventMsgSent.
   ///
   /// In en, this message translates to:
-  /// **'sent (confirmed by {ack})'**
-  String eventMsgSent(String ack);
+  /// **'sent · the radio acknowledged it'**
+  String get eventMsgSent;
 
   /// No description provided for @eventDeviceInfo.
   ///
@@ -3638,11 +3644,17 @@ abstract class AppLocalizations {
   /// **'Waiting for contact sync — the tree is built from each contact\'s outPath.'**
   String get meshTreeEmpty;
 
-  /// Shown instead of the no-peers notice when a hop limit is what emptied the tree.
+  /// Shown instead of the no-peers notice when the hop stop is what emptied the tree. The stop is named by its own label (Direct, <=3 hops, ...) rather than as a number, so it reads the same as the slider above it.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{None of your peers has a learned route within {n} hops. 1 is heard without one — Flood / All shows it.} other{None of your peers has a learned route within {n} hops. {count} are heard without one — Flood / All shows them.}}'**
-  String meshTreeFilteredEmpty(int n, int count);
+  /// **'{count, plural, =1{None of your peers has a learned route at {stop}. 1 is heard without one — Flood / All shows it.} other{None of your peers has a learned route at {stop}. {count} are heard without one — Flood / All shows them.}}'**
+  String meshTreeFilteredEmptyFor(String stop, int count);
+
+  /// No description provided for @meshTreeNoRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'This radio has not learned any routes yet, so every peer is drawn. The stop appears once it does.'**
+  String get meshTreeNoRoutes;
 
   /// No description provided for @meshTreeHopsDirect.
   ///
@@ -4643,7 +4655,7 @@ abstract class AppLocalizations {
   /// No description provided for @devicePathHashUnread.
   ///
   /// In en, this message translates to:
-  /// **'unknown'**
+  /// **'The radio has not said which length it uses yet.'**
   String get devicePathHashUnread;
 
   /// No description provided for @devicePathHashMismatch.
@@ -5297,7 +5309,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolsOffline.
   ///
   /// In en, this message translates to:
-  /// **'Not connected — the tools need the radio.'**
+  /// **'Not connected — the tools need the radio. Settings → Diagnostics & connect'**
   String get toolsOffline;
 
   /// No description provided for @toolsRunning.
@@ -5945,7 +5957,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapsOffline.
   ///
   /// In en, this message translates to:
-  /// **'No network. New maps can be set up only while online; downloads resume on their own.'**
+  /// **'No network. Downloads resume on their own.'**
   String get mapsOffline;
 
   /// No description provided for @mapsStorage.
@@ -5999,7 +6011,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapsNoPacks.
   ///
   /// In en, this message translates to:
-  /// **'No regions yet. Regions come from servers that allow offline use: USGS inside the US, or a tile server you add.'**
+  /// **'No regions yet.'**
   String get mapsNoPacks;
 
   /// No description provided for @mapsArchives.
@@ -6011,7 +6023,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapsNoArchives.
   ///
   /// In en, this message translates to:
-  /// **'No region files. A region file is one download for a whole area: a .pmtiles file from a host you trust. Add its link.'**
+  /// **'No region files yet.'**
   String get mapsNoArchives;
 
   /// No description provided for @mapsAddArchive.
@@ -6107,7 +6119,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapsPacksEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No offline maps published yet. You can still install one from a link.'**
+  /// **'No packs published. Install one from a link.'**
   String get mapsPacksEmpty;
 
   /// No description provided for @mapsPacksFrom.
@@ -6125,7 +6137,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapsPacksUnreadable.
   ///
   /// In en, this message translates to:
-  /// **'The published list could not be read. Showing the built-in one.'**
+  /// **'Couldn\'t read the published list; showing the built-in one.'**
   String get mapsPacksUnreadable;
 
   /// No description provided for @mapsPackInstall.
@@ -6170,12 +6182,6 @@ abstract class AppLocalizations {
   /// **'No event maps added'**
   String get mapsNoLayersShort;
 
-  /// No description provided for @mapsManageLayers.
-  ///
-  /// In en, this message translates to:
-  /// **'Manage event maps…'**
-  String get mapsManageLayers;
-
   /// No description provided for @mapsAddLayer.
   ///
   /// In en, this message translates to:
@@ -6185,7 +6191,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapsNoLayers.
   ///
   /// In en, this message translates to:
-  /// **'No event maps. Add a GeoJSON URL: a festival\'s street plan, a race course, a camp layout.'**
+  /// **'No event maps yet.'**
   String get mapsNoLayers;
 
   /// No description provided for @mapsSources.
@@ -6349,6 +6355,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{n} features'**
   String mapsLayerFeatures(int n);
+
+  /// No description provided for @mapsLayerNotLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not downloaded yet'**
+  String get mapsLayerNotLoaded;
 
   /// No description provided for @mapsLayerName.
   ///
@@ -7480,6 +7492,24 @@ abstract class AppLocalizations {
   /// **'Coordinates copied'**
   String get placeDirectionsCopied;
 
+  /// No description provided for @placeShareAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Share the address'**
+  String get placeShareAddress;
+
+  /// No description provided for @placeShareSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'A place on the mesh'**
+  String get placeShareSubject;
+
+  /// No description provided for @placeShareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'No app took the address.'**
+  String get placeShareFailed;
+
   /// No description provided for @placeHistoryTitle.
   ///
   /// In en, this message translates to:
@@ -7533,30 +7563,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keyed places only'**
   String get placeKeyedOnly;
-
-  /// No description provided for @placeExportLedger.
-  ///
-  /// In en, this message translates to:
-  /// **'Export places'**
-  String get placeExportLedger;
-
-  /// Snackbar after the ledger was handed to the share sheet.
-  ///
-  /// In en, this message translates to:
-  /// **'Places ready to share.'**
-  String get placeExportShared;
-
-  /// No description provided for @placeExportDone.
-  ///
-  /// In en, this message translates to:
-  /// **'Places saved to {path}'**
-  String placeExportDone(String path);
-
-  /// No description provided for @placeExportFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not save the list.'**
-  String get placeExportFailed;
 
   /// No description provided for @placeCoordinatesRefused.
   ///
@@ -8170,11 +8176,17 @@ abstract class AppLocalizations {
   /// **'One message with a deadline. The app marks it overdue here; the radio keeps no timer.'**
   String get checkinIntro;
 
-  /// No description provided for @checkinInMinutes.
+  /// No description provided for @checkinDeadline.
   ///
   /// In en, this message translates to:
-  /// **'Deadline in {minutes} min'**
-  String checkinInMinutes(int minutes);
+  /// **'Deadline'**
+  String get checkinDeadline;
+
+  /// A deadline choice in minutes; the section header above already says what the number is.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String checkinMinutes(int minutes);
 
   /// No description provided for @checkinSend.
   ///
@@ -9316,6 +9328,12 @@ abstract class AppLocalizations {
   /// **'not reported'**
   String get nodeDetailAltitudeNotReported;
 
+  /// No description provided for @gridCompassDisturbed.
+  ///
+  /// In en, this message translates to:
+  /// **'No heading — the magnetic field here is too strong. Lay the phone flat, away from magnets, and turn it right round once.'**
+  String get gridCompassDisturbed;
+
   /// No description provided for @gridPurposeRadial.
   ///
   /// In en, this message translates to:
@@ -9436,12 +9454,6 @@ abstract class AppLocalizations {
   /// **'SNR {snr} dB'**
   String chatMetaSnr(String snr);
 
-  /// No description provided for @chatActionsMeta.
-  ///
-  /// In en, this message translates to:
-  /// **'Delivery, route and signal'**
-  String get chatActionsMeta;
-
   /// No description provided for @chatMoreActions.
   ///
   /// In en, this message translates to:
@@ -9463,7 +9475,7 @@ abstract class AppLocalizations {
   /// No description provided for @channelsOptionsTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Channel settings'**
+  /// **'Notifications and behaviour'**
   String get channelsOptionsTooltip;
 
   /// No description provided for @sosSafeUnconfirmed.
@@ -10759,7 +10771,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapDensityCellSize.
   ///
   /// In en, this message translates to:
-  /// **'Cells {size}'**
+  /// **'Squares: nodes per {size}'**
   String mapDensityCellSize(String size);
 
   /// No description provided for @actionReplyMention.

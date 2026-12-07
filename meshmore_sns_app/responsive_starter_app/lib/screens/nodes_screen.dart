@@ -54,10 +54,8 @@ class _NodesScreenState extends State<NodesScreen> {
   /// The compact age the row carries. The boundaries are
   /// `util/relative_time.dart`'s; the em dash is this screen's own "never
   /// heard", which is not an age.
-  String _ago(int unix) {
-    if (unix <= 0) return '—';
-    return compactAgo(ageSinceUnix(unix));
-  }
+  String _ago(AppLocalizations l, int unix) =>
+      nodeHeardAgo(l, unix, compact: true);
 
   bool _passesFilters(
       DiscoveredNode n, MeshcoreController mc, Set<String> favs) {
@@ -662,7 +660,7 @@ class _NodesScreenState extends State<NodesScreen> {
                         children: <Widget>[
                           Padding(
                             padding: const EdgeInsets.only(top: 2),
-                            child: Text(_ago(n.lastHeardUnix),
+                            child: Text(_ago(l, n.lastHeardUnix),
                                 style: TextStyle(
                                     color: cs.onSurfaceVariant)),
                           ),

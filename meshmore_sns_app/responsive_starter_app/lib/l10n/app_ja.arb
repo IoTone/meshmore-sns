@@ -10,6 +10,7 @@
   "tabSettings": "設定",
   "tabAbout": "アプリ情報",
   "dashboardPeersInRange": "範囲内のノード",
+  "dashboardPeersInRangeStale": "付近のノード（既知の位置）",
   "dashboardKnownCount": "{n}件 既知",
   "@dashboardKnownCount": {
     "placeholders": {
@@ -584,23 +585,7 @@
   },
   "locPublishNow": "今すぐ公開",
   "locPublishNowSub": "現在地を一度だけ送ります。",
-  "locLastPublished": "最終: {lat}, {lon}  ·  {time}  ·  {trigger}",
-  "@locLastPublished": {
-    "placeholders": {
-      "lat": {
-        "type": "String"
-      },
-      "lon": {
-        "type": "String"
-      },
-      "time": {
-        "type": "String"
-      },
-      "trigger": {
-        "type": "String"
-      }
-    }
-  },
+  "locLastPublishedLabel": "最終送信",
   "locBeacon": "定期位置ビーコン",
   "locBeaconSub": "60秒ごとに現在地を範囲内のすべてのノードに知らせます。通信時間と電池を使います。",
   "locBatteryHint": "GPS を流し続けると反応は速くなりますが、電池を多く使います。",
@@ -737,14 +722,7 @@
       }
     }
   },
-  "eventMsgSent": "送信済み（{ack} が確認）",
-  "@eventMsgSent": {
-    "placeholders": {
-      "ack": {
-        "type": "String"
-      }
-    }
-  },
+  "eventMsgSent": "送信 · 無線機が確認しました",
   "eventDeviceInfo": "デバイス {version}",
   "@eventDeviceInfo": {
     "placeholders": {
@@ -1265,10 +1243,18 @@
   "snsCellsLegendChannel": "チャンネルメッセージは送信者名を含みます — 送信者の位置が分かればそのセルを、分からなければ自分のセル（受信地点）を温めます。",
   "snsCellsLegendDecay": "直近1時間のみ追跡。保存はされません。",
   "meshTreeEmpty": "コンタクト同期を待機中 — ツリーは各コンタクトの outPath から構築されます。",
-  "meshTreeFilteredEmpty": "{count, plural, =1{{n} ホップ以内に経路が分かっている相手はいません。経路不明の相手が 1 台います。「Flood / All」で表示されます。} other{{n} ホップ以内に経路が分かっている相手はいません。経路不明の相手が {count} 台います。「Flood / All」で表示されます。}}",
-  "@meshTreeFilteredEmpty": {
-    "description": "Shown instead of the no-peers notice when a hop limit is what emptied the tree.",
-    "placeholders": {"n": {"type": "int"}, "count": {"type": "int"}}
+  "meshTreeFilteredEmptyFor": "{count, plural, =1{{stop} に経路が分かっている相手はいません。経路不明の相手が 1 台います。「Flood / All」で表示されます。} other{{stop} に経路が分かっている相手はいません。経路不明の相手が {count} 台います。「Flood / All」で表示されます。}}",
+  "meshTreeNoRoutes": "この無線機はまだ経路を学習していないため、すべての相手を表示しています。学習すると停止位置が使えるようになります。",
+  "@meshTreeFilteredEmptyFor": {
+    "description": "Shown instead of the no-peers notice when the hop stop is what emptied the tree.",
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "meshTreeHopsDirect": "直接",
   "meshTreeHopsFlood": "フラッド / 全て",
@@ -1595,7 +1581,7 @@
   "deviceTxPower": "送信電力 (dBm)",
   "devicePathHashSize": "パスハッシュ長",
   "devicePathHashSizeHelp": "このラジオが送信するパケットに付けるハッシュ長です。中継は各パケット自身の長さに従うため、ノード間で揃える必要はありません。長いほど中継を区別しやすい一方、直接送信のペイロード容量が減ります。",
-  "devicePathHashUnread": "不明",
+  "devicePathHashUnread": "無線機はまだハッシュ長を伝えていません。",
   "devicePathHashMismatch": "無線: {device}。この画面: {form}。適用を押すと画面の値が送られます。",
   "deviceRadioApplied": "無線機が変更を確認しました。",
   "deviceRadioRefused": "無線機が {param} を拒否しました(エラー {code})。以降の書き込みは送信していません。",
@@ -1776,7 +1762,7 @@
   "deliveryUnknown": "アプリ終了中に送信 — 無線機が送信したかは不明です",
   "settingsHubTools": "ツール",
   "toolsTitle": "ツール",
-  "toolsOffline": "未接続 — ツールには無線機が必要です。",
+  "toolsOffline": "未接続 — ツールには無線機が必要です。設定 → 接続と診断",
   "toolsRunning": "実行中",
   "toolsStart": "開始",
   "toolsStop": "停止",
@@ -1884,7 +1870,7 @@
   "deviceAdvertPropagatesHint": "ラジオが次に自分の名前を知らせたときに反映されます。",
   "settingsHubMaps": "オフライン地図",
   "mapsTitle": "オフライン地図",
-  "mapsOffline": "ネットワークがありません。新しい地図の設定はオンライン時のみ可能です。ダウンロードは自動で再開します。",
+  "mapsOffline": "ネットワークがありません。ダウンロードは自動で再開します。",
   "mapsStorage": "ストレージ",
   "mapsUsed": "{budget} 中 {used} 使用",
   "mapsBreakdown": "地域 {packs}・イベント地図 {layers}・保存済みタイル {view}",
@@ -1893,9 +1879,9 @@
   "mapsClearView": "閲覧済みタイルを消去",
   "mapsPacks": "地域ダウンロード",
   "mapsAddPack": "地域をダウンロード",
-  "mapsNoPacks": "まだ地域がありません。オフライン利用を許可するサーバー(米国内の USGS、または追加したタイルサーバー)から取得します。",
+  "mapsNoPacks": "地域はまだありません。",
   "mapsArchives": "地域ファイル",
-  "mapsNoArchives": "地域ファイルがありません。地域ファイルは、信頼できる配信元の .pmtiles ファイルで、一つの地域をまとめてダウンロードします。リンクを追加してください。",
+  "mapsNoArchives": "地域ファイルはまだありません。",
   "mapsAddArchive": "地域ファイルを追加",
   "archiveUrl": "リンク (https)",
   "archiveSize": "サイズ (MB・任意)",
@@ -1911,10 +1897,10 @@
   "archiveStateWaitingWifi": "Wi-Fi 待ち",
   "archiveRefusalNoSpace": "空き容量が足りません。空けてからやり直してください。",
   "mapsPacksPublished": "ダウンロード可能なパック",
-  "mapsPacksEmpty": "公開されているオフライン地図はまだありません。リンクから追加できます。",
+  "mapsPacksEmpty": "公開パックはありません。リンクから追加できます。",
   "mapsPacksFrom": "リスト提供: {source}",
   "mapsPacksBundle": "同梱リスト",
-  "mapsPacksUnreadable": "公開リストを読めなかったため、同梱リストを表示しています。",
+  "mapsPacksUnreadable": "公開リストを読めませんでした。内蔵リストを表示しています。",
   "mapsPackInstall": "ダウンロード",
   "mapsPackLicence": "{licence} · {attribution}",
   "mapsWifiOnly": "Wi-Fi のみでダウンロード",
@@ -1922,9 +1908,8 @@
   "mapsOutsidePacks": "オフライン地図の範囲外では、地図に接続が必要です。",
   "mapsLayers": "イベント地図",
   "mapsNoLayersShort": "イベントマップ未登録",
-  "mapsManageLayers": "イベントマップを管理…",
   "mapsAddLayer": "イベント地図を追加",
-  "mapsNoLayers": "イベント地図はありません。GeoJSON の URL(祭りの街区図、レースのコース、キャンプ配置など)を追加してください。",
+  "mapsNoLayers": "イベントマップはまだありません。",
   "mapsSources": "地図ソース",
   "mapsAddSource": "タイルサーバーを追加",
   "mapsSourcePacks": "オフラインダウンロード可",
@@ -1952,6 +1937,7 @@
   "mapsKeepNever": "しない",
   "mapsKeepDays": "{days} 日",
   "mapsLayerFeatures": "{n} 件",
+  "mapsLayerNotLoaded": "未ダウンロード",
   "mapsLayerName": "名前",
   "mapsLayerUrl": "GeoJSON の URL(https)",
   "mapsLayerTerms": "データの利用条件は提供元に従います。",
@@ -2140,6 +2126,9 @@
   "placeHiddenByRefutation": "既知の鍵からの否定によりここでは非表示",
   "placeDirections": "経路",
   "placeDirectionsCopied": "座標をコピーしました",
+  "placeShareAddress": "住所を共有",
+  "placeShareSubject": "メッシュ上の地点",
+  "placeShareFailed": "住所を引き受けるアプリがありません。",
   "placeHistoryTitle": "場所",
   "placeHistoryEmpty": "まだ場所はありません。地図を長押しするとタグ付けできます。",
   "placeStateLive": "有効",
@@ -2149,10 +2138,6 @@
   "placeWithinHour": "1時間以内に期限",
   "placeWithinDay": "24時間以内に期限",
   "placeKeyedOnly": "鍵のある場所のみ",
-  "placeExportLedger": "場所を書き出す",
-  "placeExportShared": "場所の一覧を共有できます。",
-  "placeExportDone": "場所を {path} に保存しました",
-  "placeExportFailed": "一覧を保存できませんでした。",
   "placeCoordinatesRefused": "この座標は送信できません。",
   "placeEchoLine": "{label} · {type} · {expiry}",
   "placeTypeHazard": "危険",
@@ -2273,7 +2258,16 @@
   "sosRefusedHold": "長押しが完了していません。",
   "checkinTitle": "チェックイン",
   "checkinIntro": "期限付きの1通のみ。期限切れはこのアプリが判断します。無線側にタイマーはありません。",
-  "checkinInMinutes": "期限は {minutes} 分後",
+  "checkinDeadline": "期限",
+  "checkinMinutes": "{minutes} 分",
+  "@checkinMinutes": {
+    "description": "A deadline choice in minutes; the section header above already says what the number is.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "checkinSend": "チェックインを送信",
   "checkinOneMessage": "チェックインは1通のみで、繰り返しません。",
   "checkinUntil": "期限 {time}",
@@ -2492,6 +2486,7 @@
   "fujiUnknownShort": "縞 · 標高なし",
   "chatSpeechOffAction": "読み上げはアプリ設定でオフです",
   "nodeDetailAltitudeNotReported": "報告されません",
+  "gridCompassDisturbed": "方位が取れません — ここは磁場が強すぎます。磁石から離し、平らに置いて一度ぐるりと回してください。",
   "gridPurposeRadial": "各ノードまでの距離と、最後に聞こえた時刻。",
   "gridPurposeWeather": "温度・湿度・気圧（報告するノードのみ）。",
   "gridPurposeTree": "ノード同士の経路（広告されたルートより）。",
@@ -2512,11 +2507,10 @@
   "chatBudgetEstimateNear": "残り約 {remaining}",
   "chatMetaFlood": "フラッド経由",
   "chatMetaSnr": "SNR {snr} dB",
-  "chatActionsMeta": "配送・経路・信号",
   "chatMoreActions": "その他",
   "dmKeyCopied": "相手の鍵をコピーしました",
   "channelsInfoTooltip": "チャンネルの仕組み",
-  "channelsOptionsTooltip": "チャンネル設定",
+  "channelsOptionsTooltip": "通知と動作",
   "sosSafeUnconfirmed": "確認できません。送信中に接続が切れたため、届いたかどうかは不明です。",
   "sosSendUnconfirmed": "{count, plural, other{{count} 回の送信は確認できません。スケジュールは継続します。}}",
   "rawRecordTitle": "生データを送信",
@@ -2823,7 +2817,7 @@
     "description": "The body of the one line standing for a queue of messages the app did not announce one by one.",
     "placeholders": {"count": {"type": "int"}}
   },
-  "mapDensityCellSize": "セル {size}",
+  "mapDensityCellSize": "四角 = {size} あたりのノード数",
   "actionReplyMention": "{name} に返信",
   "actionReplyMentionSub": "名前を宛先にします。MeshCore のクライアントはこれを返信として読みます。",
   "actionQuote": "このメッセージを引用",

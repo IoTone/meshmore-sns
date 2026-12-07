@@ -229,7 +229,8 @@ class _GridScreenState extends State<GridScreen>
   /// Which way the phone is pointing. Started with the screen and disposed with
   /// it; null until the first sample, and every consumer falls back to north-up
   /// while it is null.
-  final CompassHeading _compass = CompassHeading();
+  late final CompassHeading _compass;
+  late final bool _ownsCompass;
 
   /// R18's anonymous-channel ripple: anchors a transient centre-out
   /// wave on every incoming channel message. The painter reads this
@@ -280,6 +281,9 @@ class _GridScreenState extends State<GridScreen>
       vsync: this,
       duration: const Duration(seconds: 4), // arbitrary; we read .value
     )..repeat();
+    final CompassHeading? shared = context.sharedCompass;
+    _ownsCompass = shared == null;
+    _compass = shared ?? CompassHeading();
     _compass.start();
     final MeshcoreController mc = context.read<MeshcoreController>();
     _snapshot = List<DiscoveredNode>.of(mc.nodes); // initial paused frame
@@ -336,7 +340,7 @@ class _GridScreenState extends State<GridScreen>
     _refreshTimer?.cancel();
     _msgSub?.cancel();
     _tick.dispose();
-    _compass.dispose();
+    if (_ownsCompass) _compass.dispose();
     super.dispose();
   }
 
@@ -738,8 +742,16 @@ class _GridScreenState extends State<GridScreen>
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
             child: Text(
-              _purposeFor(_viewMode, l),
-              maxLines: 1,
+              // A dial that cannot point says why, in the line it already uses
+              // to explain itself. Without this, a phone near a magnet simply
+              // does nothing when it is turned, which reads as a broken compass
+              // rather than as an unusable field.
+              _compass.disturbed && !_compass.hasHeading &&
+                      (_viewMode == _GridViewMode.radial ||
+                          _viewMode == _GridViewMode.tree)
+                  ? l.gridCompassDisturbed
+                  : _purposeFor(_viewMode, l),
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                   color: cs.onSurfaceVariant,
@@ -810,8 +822,13 @@ class _GridScreenState extends State<GridScreen>
                   IconButton(
                     tooltip:
                         _legendVisible ? l.gridHideLegend : l.gridShowLegend,
-                    icon:
-                        Icon(_legendVisible ? Icons.info : Icons.info_outline),
+                    // A legend glyph, not an info one. `info` is this app's
+                    // "about this screen" mark everywhere else (About, SOS's
+                    // notes, the mesh tree's explainer), so a legend toggle
+                    // wearing it read as a link to documentation.
+                    icon: Icon(_legendVisible
+                        ? Icons.legend_toggle
+                        : Icons.legend_toggle_outlined),
                     onPressed: () =>
                         setState(() => _legendVisible = !_legendVisible),
                   ),
@@ -954,6 +971,9 @@ class _GridScreenState extends State<GridScreen>
                                                 .withValues(alpha: .35),
                                             base: cs.onSurfaceVariant,
                                             type: context.skin.type,
+                                            textScale:
+                                                MediaQuery.textScalerOf(context)
+                                                    .scale(1),
                                             rippleAt: _rippleAt,
                                             rippleDuration: _rippleDuration,
                                             scaleKm: scaleKm,
@@ -1125,8 +1145,12 @@ class _NotConnectedStrip extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      // Solid, not 85 % of the surface: this strip sits over the radar's own
+      // ring labels, and at 0.85 the "3.3 km" under it showed through the
+      // banner on the device. A state banner has to be readable before the
+      // canvas behind it is.
       decoration: BoxDecoration(
-        color: cs.surface.withValues(alpha: .85),
+        color: cs.surface,
         borderRadius: mmRadius(context, 8),
         border: Border.all(color: cs.error.withValues(alpha: .6)),
       ),
@@ -1153,6 +1177,7 @@ class _NotConnectedStrip extends StatelessWidget {
 
 class _GridPainter extends CustomPainter {
   _GridPainter({
+    required this.textScale,
     required this.nodes,
     required this.favorites,
     required this.known,
@@ -1191,6 +1216,11 @@ class _GridPainter extends CustomPainter {
   /// The active skin's type system: the ring labels are painted, not built,
   /// so the ladder reaches them through this.
   final MmType type;
+
+  /// The user's text scale, multiplied into every label this painter draws.
+  /// `MmType` carries the skin's scale only, so a painted label otherwise
+  /// ignores the font setting while the widgets around it honour it.
+  final double textScale;
   final DateTime? rippleAt;
   final Duration rippleDuration;
   final double scaleKm;
@@ -1299,7 +1329,7 @@ class _GridPainter extends CustomPainter {
           text: label,
           style: TextStyle(
               color: base,
-              fontSize: type.sizeMicro,
+              fontSize: type.sizeMicro * textScale,
               fontFamily: type.monoFamily),
         ),
         textDirection: TextDirection.ltr,
@@ -1324,7 +1354,7 @@ class _GridPainter extends CustomPainter {
         text: 'N',
         style: TextStyle(
             color: northMarker,
-            fontSize: type.sizeMicro,
+            fontSize: type.sizeMicro * textScale,
             fontWeight: FontWeight.w700,
             letterSpacing: 1,
             fontFamily: type.monoFamily),
@@ -1392,6 +1422,11 @@ class _GridPainter extends CustomPainter {
         selfLat: selfLat,
         selfLon: selfLon,
         scaleKm: scaleKm,
+        // The dial turns with the phone, and the *markers* have to turn with
+        // it. Omitting this drew every peer at its true bearing while the red
+        // north marker rotated — so the marker said where north was and the dots
+        // did not follow it, which is exactly what the owner reported.
+        headingDegrees: headingDegrees,
       );
 
       final bool isFav = favorites.contains(n.pubKeyHex);

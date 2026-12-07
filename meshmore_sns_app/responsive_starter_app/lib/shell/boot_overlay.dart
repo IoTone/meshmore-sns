@@ -1,5 +1,6 @@
 // Copyright (c) 2026 IoTone, Inc.
 // SPDX-License-Identifier: MIT
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import '../gen/app_localizations.dart';
 import '../meshcore/meshcore_controller.dart';
 import '../theme/mm_skin.dart';
 import '../theme/mm_tokens.dart';
+import '../ui/mm_components.dart';
 import 'package:meshcore/meshcore.dart';
 
 /// Boot-time busy overlay (R8 polish). On a cold launch the
@@ -66,8 +68,30 @@ class _BootOverlayState extends State<BootOverlay>
   /// signal "they actively asked me to leave").
   bool _skipped = false;
 
+  /// How long the overlay may sit on a launch that has not settled.
+  ///
+  /// The overlay exists to cover the app while the radio link comes up, and the
+  /// reconnect ladder is allowed to run for about two and a half minutes. That
+  /// is a fine rule for a background retry and a bad one for a launch screen:
+  /// measured on the handset with a paired radio that was out of range, the
+  /// whole app sat behind a spinner and the only way through was a SKIP button.
+  /// The app is offline-first, so after this the dashboard takes over and its
+  /// own slab says what the link is doing.
+  static const Duration _patience = Duration(seconds: 8);
+
+  Timer? _patienceTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _patienceTimer = Timer(_patience, () {
+      if (mounted) _beginFadeOut();
+    });
+  }
+
   @override
   void dispose() {
+    _patienceTimer?.cancel();
     _spin.dispose();
     _fade.dispose();
     super.dispose();
@@ -108,7 +132,18 @@ class _BootOverlayState extends State<BootOverlay>
             !mc.isConnecting &&
             !mc.hasPairedDevice;
 
-    if ((ready || quiescent) &&
+    // **A radio that is paired and unreachable is not boot work.** Measured on
+    // the handset: the overlay sat on top of a perfectly usable app for the
+    // whole reconnect ladder (about two and a half minutes) because the state
+    // it waits for never arrives, and once the ladder gave up it sat there
+    // still, with only SKIP as the way through. The dashboard already has a slab
+    // that says LINK LOST and offers Retry, and the stored chats, places and
+    // maps do not need a radio, so the moment an attempt has failed the overlay
+    // gets out of the way.
+    final bool linkSettled = mc.state == MeshcoreConnectionState.failed ||
+        mc.gaveUp;
+
+    if ((ready || quiescent || linkSettled) &&
         !_skipped &&
         _fade.value > 0 &&
         !_fade.isAnimating) {
@@ -208,44 +243,59 @@ class _BootSurface extends StatelessWidget {
                   painter: _CornerBracketsPainter(accent),
                 ),
               ),
-              // Top header strip. Both labels are letter-spaced
-              // monospace; on narrow screens (or with JA copy where
-              // `MESHMORE / 同期中` and `待機 / WAIT` are dense)
-              // they can overflow the available width. Wrap each in
-              // Flexible + ellipsis so the row clips gracefully
-              // instead of throwing a RenderFlex overflow.
+              // Top header strip. Both labels are letter-spaced monospace, and
+              // between them they are wider than a phone at 1.3 text: measured
+              // on the handset at 432 dp, two `Flexible`s sharing the row split
+              // it evenly and the boot screen's own name read
+              // "MESHMORE / SY…" — the first thing a launch shows, cut.
+              //
+              // So the pair is measured with the real painter: on one line at
+              // the two edges while both fit, and one above the other (header
+              // at the start, subtitle under it at the end) when they do not.
+              // Nothing is ellipsised, because a clipped name is not a name.
               Positioned(
                 top: 24,
                 left: 24,
                 right: 24,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: <Widget>[
-                    Flexible(
-                      child: Text(
-                        header,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: accent,
-                            fontFamily: context.skin.type.wordsMono,
-                            fontSize: 11,
-                            letterSpacing: 4),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Flexible(
-                      child: Text(
-                        subtitle,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                            color: alt,
-                            fontFamily: context.skin.type.wordsMono,
-                            fontSize: 11,
-                            letterSpacing: 4),
-                      ),
-                    ),
-                  ],
+                child: LayoutBuilder(
+                  builder: (BuildContext context, BoxConstraints c) {
+                    final TextStyle headStyle = TextStyle(
+                        color: accent,
+                        fontFamily: context.skin.type.wordsMono,
+                        fontSize: 11,
+                        letterSpacing: 4);
+                    final TextStyle subStyle = TextStyle(
+                        color: alt,
+                        fontFamily: context.skin.type.wordsMono,
+                        fontSize: 11,
+                        letterSpacing: 4);
+                    final bool oneLine = mmPairFitsOneLine(
+                      context,
+                      a: header,
+                      aStyle: headStyle,
+                      b: subtitle,
+                      bStyle: subStyle,
+                      gap: 12,
+                      width: c.maxWidth,
+                    );
+                    final Widget head = Text(header, style: headStyle);
+                    final Widget sub = Text(subtitle,
+                        textAlign: TextAlign.end, style: subStyle);
+                    if (oneLine) {
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: <Widget>[head, sub],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        head,
+                        const SizedBox(height: 6),
+                        Align(alignment: Alignment.centerRight, child: sub),
+                      ],
+                    );
+                  },
                 ),
               ),
               // Centre spinner.

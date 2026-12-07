@@ -86,11 +86,36 @@ Future<void> _pump(WidgetTester t, MmThemePreset preset) async {
   await t.pump();
 }
 
-List<PopupMenuEntry<String>> _items(WidgetTester t) {
-  final PopupMenuButton<String> picker = t.widget<PopupMenuButton<String>>(
+/// Open the picker sheet through the control the map actually offers.
+///
+/// The control was a `PopupMenuButton` and this file used to read its
+/// `itemBuilder`. It is the app's one pick-one-of-N sheet now, so a test drives
+/// the sheet: the same path a thumb takes, and the same rows a reader sees.
+Future<void> _open(WidgetTester t) async {
+  final IconButton button = t.widget<IconButton>(
       find.byKey(const ValueKey<String>('map-basemap-picker')));
-  return picker.itemBuilder(t.element(
-      find.byKey(const ValueKey<String>('map-basemap-picker'))));
+  button.onPressed!();
+  await t.pump();
+  await t.pump(const Duration(milliseconds: 400));
+}
+
+/// The names the picker offers, in order, read off the open sheet.
+Future<List<String>> _names(WidgetTester t) async {
+  await _open(t);
+  final List<String> out = <String>[];
+  for (final Text w in t.widgetList<Text>(find.byType(Text))) {
+    final String? data = w.data;
+    if (data == null) continue;
+    if (kBuiltInSources.any((MapSource s) => s.name == data)) out.add(data);
+  }
+  await _close(t);
+  return out;
+}
+
+/// Dismiss the sheet, or the next `_open` would stack a second one on it.
+Future<void> _close(WidgetTester t) async {
+  Navigator.of(t.element(find.byType(Scaffold).first)).pop();
+  await t.pumpAndSettle();
 }
 
 /// Let the map's debounced warm-up timer fire and the tree go away, or the
@@ -100,10 +125,14 @@ Future<void> _settle(WidgetTester t) async {
   await t.pump(const Duration(seconds: 30));
 }
 
-void _select(WidgetTester t, String id) {
-  final PopupMenuButton<String> picker = t.widget<PopupMenuButton<String>>(
-      find.byKey(const ValueKey<String>('map-basemap-picker')));
-  picker.onSelected!(id);
+/// Choose a source by its name, through the sheet's own row.
+Future<void> _select(WidgetTester t, MapSource source) async {
+  await _open(t);
+  // Two USGS entries can share a display name, so the tap targets the row the
+  // picker built for this source id.
+  await t.tap(find.byKey(ValueKey<String>('mm-picker-${source.id}')));
+  await t.pump();
+  await t.pump(const Duration(milliseconds: 500));
 }
 
 void main() {
@@ -116,16 +145,16 @@ void main() {
     expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
 
     // The vector basemap must be an offered choice, not an implicit one.
-    final List<PopupMenuEntry<String>> items = _items(t);
-    expect(items.map((PopupMenuEntry<String> e) => (e as PopupMenuItem<String>).value),
-        contains(kOsmVector.id));
-    expect(items.length, kBuiltInSources.length,
+    final List<String> names = await _names(t);
+    expect(names, contains(kOsmVector.name));
+    // Each source names itself and its credit under it: the sheet carries the
+    // attribution as its own muted line, which is two of them on screen while
+    // the map is drawing the same credit.
+    expect(find.text(kOsmVector.attribution), findsOneWidget);
+    expect(names.length, kBuiltInSources.length,
         reason: 'every built-in source, vector included');
 
-    // Drive the picker's own callback: the menu's pop animation and hit
-    // testing are Flutter's, the choice is ours.
-    _select(t, kUsgsImagery.id);
-    await t.pump(const Duration(milliseconds: 500));
+    await _select(t, kUsgsImagery);
     expect(find.byType(VectorBasemapLayer), findsNothing,
         reason: 'a raster pick must actually draw raster');
     expect(find.text(kUsgsImagery.attribution), findsOneWidget,
@@ -136,12 +165,10 @@ void main() {
   testWidgets('picking the vector entry returns to the vector basemap',
       (WidgetTester t) async {
     await _pump(t, MmThemePreset.studio);
-    _select(t, kUsgsTopo.id);
-    await t.pump(const Duration(milliseconds: 500));
+    await _select(t, kUsgsTopo);
     expect(find.byType(VectorBasemapLayer), findsNothing);
 
-    _select(t, kOsmVector.id);
-    await t.pump(const Duration(milliseconds: 500));
+    await _select(t, kOsmVector);
     expect(find.byType(VectorBasemapLayer), findsOneWidget);
     expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
     await _settle(t);
@@ -154,9 +181,7 @@ void main() {
     // picker's first entry a dead control on six presets.
     await _pump(t, MmThemePreset.seele);
     expect(find.byType(VectorBasemapLayer), findsOneWidget);
-    expect(
-        _items(t).map((PopupMenuEntry<String> e) => (e as PopupMenuItem<String>).value),
-        contains(kOsmVector.id));
+    expect(await _names(t), contains(kOsmVector.name));
     await _settle(t);
   });
 

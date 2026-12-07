@@ -6,7 +6,6 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_compass/flutter_compass.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart' hide Path;
@@ -23,6 +22,7 @@ import '../maps/coverage_quilt.dart';
 import '../maps/density_overlay.dart';
 import '../theme/viz_palette.dart';
 import '../maps/basemap_prefs.dart';
+import '../maps/compass.dart';
 import '../maps/map_centre.dart';
 import '../perms/location_service.dart';
 import '../perms/permissions_service.dart';
@@ -212,6 +212,14 @@ class _StreetMapViewState extends State<StreetMapView> {
   /// something to dismiss on every visit.
   bool _showDensity = false;
 
+  /// Whether the density cells are large enough on screen to carry their
+  /// counts. The fills and the numbers are one piece of information, so they
+  /// appear and disappear together: a filled square with no number in it reads
+  /// as a large node pin, which is what the owner reported being confused by.
+  /// The band between the two thresholds is hysteresis, so a pinch that sits on
+  /// the boundary does not make the overlay flicker.
+  bool _densityCellsDrawn = true;
+
   /// The squares last drawn, so a tap on the map can name the one it landed in.
   /// Rebuilt with the layer, because the set depends on where the nodes are.
   List<DensityCell> _densityCells = const <DensityCell>[];
@@ -302,7 +310,7 @@ class _StreetMapViewState extends State<StreetMapView> {
   }
 
   /// The self marker's bearing comes from the **phone's magnetometer**
-  /// (flutter_compass), never from the radio: a MeshCore GPS reports a
+  /// (`CompassHeading`), never from the radio: a MeshCore GPS reports a
   /// position, not a heading. A peer marker is therefore never rotated, and
   /// this stays null on a phone with no compass, which drops the wedge.
   void _noteCoverage(MapsController maps, GeoBox box, int z) {
@@ -313,7 +321,11 @@ class _StreetMapViewState extends State<StreetMapView> {
   }
 
   double? _headingDeg;
-  StreamSubscription<CompassEvent>? _compassSub;
+
+  /// The app's one compass when there is one above us, so the arrow and both
+  /// radars answer from the same filter; its own only when shown alone.
+  late final CompassHeading _compass;
+  late final bool _ownsCompass;
 
   /// A peer's reach estimate in metres, from its signal and role.
   double _reachMeters(DiscoveredNode n, MeshcoreController mc, SelfInfo? si) =>
@@ -359,19 +371,35 @@ class _StreetMapViewState extends State<StreetMapView> {
         if (!_centered) _zoom = view.zoom;
       });
     });
-    _compassSub = FlutterCompass.events?.listen((CompassEvent e) {
-      final double? h = e.heading;
-      if (h == null || !mounted) return;
-      if (_headingDeg != null && (h - _headingDeg!).abs() < 1.0) return;
-      setState(() => _headingDeg = h);
-    });
+    // The same compass the radars use, rather than a second one from another
+    // plugin: two sensors answering "which way am I facing" gave two answers,
+    // and the map arrow and the dial disagreed at exactly the moment a user
+    // would look at both.
+    final CompassHeading? shared = context.sharedCompass;
+    _ownsCompass = shared == null;
+    _compass = shared ?? CompassHeading();
+    _compass.addListener(_onCompass);
+    _compass.start();
+  }
+
+  void _onCompass() {
+    final double? h = _compass.heading;
+    if (!mounted) return;
+    if (h == null) {
+      if (_headingDeg == null) return;
+      setState(() => _headingDeg = null);
+      return;
+    }
+    if (_headingDeg != null && (h - _headingDeg!).abs() < 1.0) return;
+    setState(() => _headingDeg = h);
   }
 
   @override
   void dispose() {
     _warm?.cancel();
     _saveView?.cancel();
-    _compassSub?.cancel();
+    _compass.removeListener(_onCompass);
+    if (_ownsCompass) _compass.dispose();
     super.dispose();
   }
 
@@ -502,6 +530,122 @@ class _StreetMapViewState extends State<StreetMapView> {
       _askingForFix = false;
       _locationFailure = outcome.failure;
     });
+  }
+
+  /// The basemap picker: the app's one pick-one-of-N sheet, with each source's
+  /// own attribution under it so the choice and the credit are read together.
+  Future<void> _pickBasemap(
+    BuildContext context,
+    AppLocalizations l,
+    List<MapSource> sources, {
+    required String current,
+  }) async {
+    final String? id = await showMmPicker<String>(
+      context: context,
+      title: l.mapsSourcePick,
+      current: current,
+      items: <MmPickerItem<String>>[
+        for (final MapSource s in sources)
+          MmPickerItem<String>.option(
+            s.id,
+            s.name,
+            detail: s.attribution.isEmpty ? null : s.attribution,
+          ),
+      ],
+    );
+    if (id == null || !mounted) return;
+    setState(() {
+      if (id == kOsmVector.id) {
+        _rasterOverride = null;
+      } else {
+        _sourceId = id;
+        // Vector is the default, so any raster pick is an override of it.
+        _rasterOverride = id;
+      }
+    });
+    BasemapPrefs.save(_rasterOverride);
+  }
+
+  /// The event-layer switches. A sheet rather than a menu because there is one
+  /// switch per layer and turning three on is three taps, not three openings;
+  /// and because a `Switch` here is the same control the layers are managed
+  /// with in Settings, in the skin's own colours.
+  Future<void> _showLayers(
+    BuildContext context,
+    AppLocalizations l,
+    MapsController? maps,
+    List<EventLayer> layers,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (BuildContext c) {
+        final MmSkin skin = c.skin;
+        return SafeArea(
+          top: false,
+          child: ListView(
+            key: const ValueKey<String>('map-layers-sheet'),
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 12),
+            children: <Widget>[
+              Padding(
+                padding: EdgeInsets.fromLTRB(skin.space.step(7),
+                    skin.space.step(2), skin.space.step(7), skin.space.step(3)),
+                child: Text(l.mapsLayers,
+                    style: TextStyle(
+                        color: skin.color.fgMuted,
+                        fontSize: skin.type.sizeSm,
+                        letterSpacing: 1.4,
+                        fontWeight: FontWeight.w600)),
+              ),
+              if (layers.isEmpty)
+                Padding(
+                  padding:
+                      EdgeInsets.symmetric(horizontal: skin.space.step(7)),
+                  child: Text(l.mapsNoLayersShort,
+                      style: TextStyle(
+                          color: skin.color.fgMuted,
+                          fontSize: skin.type.sizeBody)),
+                )
+              else
+                for (final EventLayer e in layers)
+                  SwitchListTile(
+                    key: ValueKey<String>('map-layer-${e.id}'),
+                    value: e.visible,
+                    onChanged: (bool v) => maps?.setLayerVisible(e, v),
+                    secondary: Icon(
+                      // A layer that is on but has nothing to draw says so,
+                      // instead of looking like an empty map.
+                      e.visible && !(maps?.isLayerLoaded(e) ?? false)
+                          ? Icons.error_outline
+                          : Icons.layers_outlined,
+                      color: e.visible && !(maps?.isLayerLoaded(e) ?? false)
+                          ? skin.color.alert
+                          : skin.color.fgMuted,
+                    ),
+                    title: Text(e.name,
+                        style: TextStyle(
+                            color: skin.color.fg,
+                            fontSize: skin.type.sizeBodyLg)),
+                    subtitle: Text(
+                        e.visible && !(maps?.isLayerLoaded(e) ?? false)
+                            ? l.mapsLayerNotLoaded
+                            : Uri.parse(e.url).host,
+                        style: TextStyle(
+                            color: skin.color.fgMuted,
+                            fontSize: skin.type.sizeSm)),
+                  ),
+              // No "manage" row: the column has its own offline-maps control
+              // now, so this sheet is about which layers are on, and nothing
+              // else. Two routes to the same screen, one of them labelled with
+              // the wrong name, was the confusion.
+
+            ],
+          ),
+        );
+      },
+    );
   }
 
   /// Drops a pin where the long-press landed and reports it on the active
@@ -648,6 +792,21 @@ class _StreetMapViewState extends State<StreetMapView> {
           _zoom, hasFix ? start.centre.latitude : 39),
     );
     _densityCellMetresShown = densityCellMetres;
+    // Fill and number appear and disappear together, or a filled square with no
+    // number reads as a large node pin. Hysteresis: appear at the readable size,
+    // leave only once comfortably below it, so a pinch on the boundary does not
+    // make the whole overlay blink.
+    final double cellPx = densityCellMetres /
+        StreetMapView.metersPerPixel(
+            _zoom, hasFix ? start.centre.latitude : 39);
+    final bool wantCells = _densityCellsDrawn
+        ? cellPx >= kDensityLabelMinPx - 6
+        : cellPx >= kDensityLabelMinPx;
+    if (wantCells != _densityCellsDrawn) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _densityCellsDrawn = wantCells);
+      });
+    }
     final List<DensityPoint> densityPoints = _showDensity
         ? <DensityPoint>[
             for (final DiscoveredNode n in mc.nodes)
@@ -823,7 +982,7 @@ class _StreetMapViewState extends State<StreetMapView> {
               // way the radar cannot. Under the pins and the reach circles,
               // over the quilt, because a cell is about where nodes are and a
               // ring is about how far they reach.
-              if (density.isNotEmpty)
+              if (density.isNotEmpty && _densityCellsDrawn)
                 PolygonLayer<DensityCell>(
                   // The skin's viz accent, not the theme's primary: a cell
                   // drawn in primary over this skin's own basemap was
@@ -956,8 +1115,8 @@ class _StreetMapViewState extends State<StreetMapView> {
                           child: _PeerGlyph(
                             node: n,
                             ring: context.skin.color.fg,
-                            companion: cs.tertiary,
-                            repeater: cs.primary,
+                            companion: VizPalette.companion,
+                            repeater: VizPalette.repeater,
                             known: mc.known.contains(n.pubKeyHex),
                             favourite: mc.favorites.contains(n.pubKeyHex),
                           ),
@@ -989,10 +1148,7 @@ class _StreetMapViewState extends State<StreetMapView> {
               // pin's own box covers its cell's centre, which is where a badge
               // there would sit — and a tap meant for the square opened the
               // node instead.
-              if (density.isNotEmpty &&
-                  densityLabelsFit(densityCellMetres /
-                      StreetMapView.metersPerPixel(
-                          _zoom, hasFix ? start.centre.latitude : 39)))
+              if (density.isNotEmpty && _densityCellsDrawn)
                 MarkerLayer(
                   markers: <Marker>[
                     for (final DensityCell c in density)
@@ -1015,10 +1171,12 @@ class _StreetMapViewState extends State<StreetMapView> {
                                     vertical: context.skin.space.insideText /
                                         2),
                                 decoration: BoxDecoration(
-                                  color: cs.surface.withValues(alpha: .82),
+                                  // Solid: a count sits over pins and route
+                                  // strokes, and a wash let them show through
+                                  // the digit.
+                                  color: cs.surface,
                                   borderRadius: BorderRadius.circular(kRadiusXs),
-                                  border: Border.all(
-                                      color: cs.outline.withValues(alpha: .5)),
+                                  border: Border.all(color: cs.outline),
                                 ),
                                 child: Text(
                                   '${c.count}',
@@ -1061,11 +1219,14 @@ class _StreetMapViewState extends State<StreetMapView> {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Material(
-                    color: cs.surface.withValues(alpha: .92),
+                    // Solid, and the edge is the control-border tier: the
+                    // label sits on a map, and at 92 % the streets ran through
+                    // the word "place".
+                    color: cs.surface,
                     elevation: 1,
                     shape: RoundedRectangleBorder(
                       borderRadius: mmRadius(context, 6),
-                      side: BorderSide(color: cs.outline.withValues(alpha: .4)),
+                      side: BorderSide(color: cs.outline),
                     ),
                     child: InkWell(
                       key: const ValueKey<String>('map-report-place'),
@@ -1202,9 +1363,9 @@ class _StreetMapViewState extends State<StreetMapView> {
                 key: const ValueKey<String>('map-density-size'),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: cs.surface.withValues(alpha: .85),
+                  color: cs.surface,
                   borderRadius: BorderRadius.circular(kRadiusSm),
-                  border: Border.all(color: cs.outline.withValues(alpha: .4)),
+                  border: Border.all(color: cs.outline),
                 ),
                 child: Text(
                   l.mapDensityCellSize(densityCellLabel(densityCellMetres)),
@@ -1221,11 +1382,14 @@ class _StreetMapViewState extends State<StreetMapView> {
           top: StreetMapView.controlsInset,
           child: Material(
             key: const ValueKey<String>('map-controls'),
-            color: cs.surface.withValues(alpha: .9),
+            // The control column carries icon-only buttons over the tiles:
+            // 90 % of the surface let a bright label cross a glyph, so it is
+            // the surface itself and the control-border tier, not a wash.
+            color: cs.surface,
             elevation: 1,
             shape: RoundedRectangleBorder(
               borderRadius: mmRadius(context, 6),
-              side: BorderSide(color: cs.outline.withValues(alpha: .4)),
+              side: BorderSide(color: cs.outline),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1293,7 +1457,16 @@ class _StreetMapViewState extends State<StreetMapView> {
                   },
                 ),
                 // R25+3 / R61 — basemap picker.
-                PopupMenuButton<String>(
+                //
+                // A `PopupMenuButton`, until the owner read it on the device:
+                // a bare list floating over the map with no title, no tick and
+                // the skin's type and shape nowhere in it, which is the one
+                // shape R104 removed from the grid's pickers. It is the app's
+                // own picker now — a sheet with the source named, the current
+                // one ticked and an attribution line, because a picker that
+                // names a source without its credit is a licensing gap as well
+                // as a plain-looking menu.
+                IconButton(
                   key: const ValueKey<String>('map-basemap-picker'),
                   tooltip: l.mapsSourcePick,
                   iconSize: 18,
@@ -1301,27 +1474,8 @@ class _StreetMapViewState extends State<StreetMapView> {
                       minWidth: StreetMapView.controlCell,
                       minHeight: StreetMapView.controlCell),
                   icon: const Icon(Icons.map),
-                  initialValue: vectorDrawn ? kOsmVector.id : shownSource.id,
-                  onSelected: (String id) {
-                    setState(() {
-                      if (id == kOsmVector.id) {
-                        _rasterOverride = null;
-                      } else {
-                        _sourceId = id;
-                        // Vector is the default, so any raster pick is an
-                        // override of it.
-                        _rasterOverride = id;
-                      }
-                    });
-                    BasemapPrefs.save(_rasterOverride);
-                  },
-                  itemBuilder: (BuildContext _) => <PopupMenuEntry<String>>[
-                    for (final MapSource s in sources)
-                      PopupMenuItem<String>(
-                        value: s.id,
-                        child: Text(s.name),
-                      ),
-                  ],
+                  onPressed: () => _pickBasemap(context, l, sources,
+                      current: vectorDrawn ? kOsmVector.id : shownSource.id),
                 ),
                 // R90 — event maps belong on the map. They used to be a
                 // switch buried in Settings > Offline maps, which is where
@@ -1335,7 +1489,13 @@ class _StreetMapViewState extends State<StreetMapView> {
                         maps?.layers ?? const <EventLayer>[];
                     final bool anyShown =
                         layers.any((EventLayer e) => e.visible);
-                    return PopupMenuButton<String>(
+                    // Visibility is a set of switches, not a menu of
+                    // commands: the same reason the basemap picker above is a
+                    // sheet. `CheckedPopupMenuItem` drew a framework checkbox
+                    // in the framework's ink, closed on every tap so two layers
+                    // were two openings, and its tick was the only place the
+                    // skin's colour did not reach.
+                    return IconButton(
                       key: const ValueKey<String>('map-layers-menu'),
                       tooltip: l.mapsLayers,
                       iconSize: 18,
@@ -1344,63 +1504,26 @@ class _StreetMapViewState extends State<StreetMapView> {
                           minHeight: StreetMapView.controlCell),
                       icon:
                           Icon(anyShown ? Icons.layers : Icons.layers_outlined),
-                      itemBuilder: (BuildContext _) {
-                        if (layers.isEmpty) {
-                          return <PopupMenuEntry<String>>[
-                            PopupMenuItem<String>(
-                              enabled: false,
-                              child: Text(l.mapsNoLayersShort),
-                            ),
-                            const PopupMenuDivider(),
-                            PopupMenuItem<String>(
-                              value: '__manage',
-                              child: Text(l.mapsManageLayers),
-                            ),
-                          ];
-                        }
-                        return <PopupMenuEntry<String>>[
-                          for (final EventLayer e in layers)
-                            CheckedPopupMenuItem<String>(
-                              value: e.id,
-                              checked: e.visible,
-                              child: Row(
-                                children: <Widget>[
-                                  Flexible(
-                                    child: Text(e.name,
-                                        overflow: TextOverflow.ellipsis),
-                                  ),
-                                  // A layer that is on but has nothing to
-                                  // draw says so, instead of looking like an
-                                  // empty map.
-                                  if (e.visible &&
-                                      !(maps?.isLayerLoaded(e) ?? false))
-                                    const Padding(
-                                      padding: EdgeInsets.only(left: 6),
-                                      child:
-                                          Icon(Icons.error_outline, size: 14),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          const PopupMenuDivider(),
-                          PopupMenuItem<String>(
-                            value: '__manage',
-                            child: Text(l.mapsManageLayers),
-                          ),
-                        ];
-                      },
-                      onSelected: (String id) {
-                        if (id == '__manage') {
-                          ctx.push('/settings/maps');
-                          return;
-                        }
-                        for (final EventLayer e in layers) {
-                          if (e.id == id) {
-                            maps?.setLayerVisible(e, !e.visible);
-                            break;
-                          }
-                        }
-                      },
+                      onPressed: () => _showLayers(ctx, l, maps, layers),
+                    );
+                  },
+                ),
+                // Offline maps, one tap. It used to be two: the layers sheet
+                // ended in "Manage event maps…", which named event maps and
+                // landed on the offline map settings — the owner's report was
+                // that the label did not say where it went. The control says
+                // what it is and goes there.
+                Builder(
+                  builder: (BuildContext ctx) {
+                    return IconButton(
+                      key: const ValueKey<String>('map-offline-maps-button'),
+                      tooltip: l.mapsTitle,
+                      iconSize: 18,
+                      constraints: const BoxConstraints(
+                          minWidth: StreetMapView.controlCell,
+                          minHeight: StreetMapView.controlCell),
+                      icon: const Icon(Icons.download_for_offline_outlined),
+                      onPressed: () => ctx.push('/settings/maps'),
                     );
                   },
                 ),
@@ -1424,7 +1547,7 @@ class _StreetMapViewState extends State<StreetMapView> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: cs.surface.withValues(alpha: .85),
+                  color: cs.surface,
                   borderRadius: mmRadius(context, 4),
                 ),
                 child: Text(
