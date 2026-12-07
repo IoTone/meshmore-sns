@@ -63,7 +63,7 @@ import 'app_localizations_ja.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -86,16 +86,16 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('ja')
+    Locale('ja'),
   ];
 
   /// No description provided for @appName.
@@ -686,6 +686,162 @@ abstract class AppLocalizations {
   /// **'{n} d ago'**
   String deviceMgrAgoDays(int n);
 
+  /// No description provided for @deviceMgrPairNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair a new radio'**
+  String get deviceMgrPairNew;
+
+  /// No description provided for @pairTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair a radio'**
+  String get pairTitle;
+
+  /// No description provided for @pairStepOf.
+  ///
+  /// In en, this message translates to:
+  /// **'STEP {step} OF {total}'**
+  String pairStepOf(int step, int total);
+
+  /// No description provided for @pairPermissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth permission'**
+  String get pairPermissionTitle;
+
+  /// No description provided for @pairPermissionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The app needs Nearby devices to find your radio and talk to it. Nothing is paired yet.'**
+  String get pairPermissionBody;
+
+  /// No description provided for @pairPermissionAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Bluetooth'**
+  String get pairPermissionAllow;
+
+  /// No description provided for @pairPermissionOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open OS settings'**
+  String get pairPermissionOpenSettings;
+
+  /// No description provided for @pairAdapterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth is off'**
+  String get pairAdapterTitle;
+
+  /// No description provided for @pairAdapterBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch Bluetooth on to find your radio. This screen continues by itself once it is on.'**
+  String get pairAdapterBody;
+
+  /// No description provided for @pairAdapterUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone reports no usable Bluetooth adapter, so a radio cannot be paired here.'**
+  String get pairAdapterUnsupported;
+
+  /// No description provided for @pairRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get pairRetry;
+
+  /// No description provided for @pairScanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for radios'**
+  String get pairScanTitle;
+
+  /// No description provided for @pairScanBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A radio advertises as MeshCore-<name>. Keep it switched on and within a metre or two of the phone.'**
+  String get pairScanBody;
+
+  /// No description provided for @pairScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning…'**
+  String get pairScanning;
+
+  /// No description provided for @pairStopScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get pairStopScan;
+
+  /// No description provided for @pairScanAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan again'**
+  String get pairScanAgain;
+
+  /// No description provided for @pairNothingFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No radio answered. Check that it is switched on, in range, and not already connected to another phone, then scan again.'**
+  String get pairNothingFound;
+
+  /// No description provided for @pairRssi.
+  ///
+  /// In en, this message translates to:
+  /// **'RSSI {rssi}'**
+  String pairRssi(int rssi);
+
+  /// No description provided for @pairConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to {name}…'**
+  String pairConnecting(String name);
+
+  /// No description provided for @pairConnectingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If the radio shows a PIN, enter it on the phone when asked. Screenless radios use 123456.'**
+  String get pairConnectingBody;
+
+  /// No description provided for @pairConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio connected'**
+  String get pairConfirmTitle;
+
+  /// No description provided for @pairConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} answered, so the link and the protocol both work. This radio is now the one the app uses.'**
+  String pairConfirmBody(String name);
+
+  /// No description provided for @pairConfirmNode.
+  ///
+  /// In en, this message translates to:
+  /// **'Node'**
+  String get pairConfirmNode;
+
+  /// No description provided for @pairConfirmFirmware.
+  ///
+  /// In en, this message translates to:
+  /// **'Firmware'**
+  String get pairConfirmFirmware;
+
+  /// No description provided for @pairConfirmUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this radio'**
+  String get pairConfirmUse;
+
+  /// No description provided for @pairChooseAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another radio'**
+  String get pairChooseAnother;
+
   /// No description provided for @settingsHeading.
   ///
   /// In en, this message translates to:
@@ -827,7 +983,7 @@ abstract class AppLocalizations {
   /// No description provided for @termsLocalBody.
   ///
   /// In en, this message translates to:
-  /// **'Messages, contacts, channels and settings are stored on this device. Cloud backup and device transfer are switched off for the app\'s own data, so a new phone does not silently inherit it. Deleting the app deletes that data.'**
+  /// **'Messages, contacts, channels, settings and the trail you record are stored on this device. Cloud backup and device transfer are switched off for the app\'s own data, so a new phone does not silently inherit it. Deleting the app deletes that data.'**
   String get termsLocalBody;
 
   /// No description provided for @termsSectionLeaves.
@@ -926,12 +1082,6 @@ abstract class AppLocalizations {
   /// **'What is stored, what leaves the device, and why each permission is asked for'**
   String get termsSettingsSubtitle;
 
-  /// No description provided for @termsReadOnlySubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'The text you agreed to. Reached from Settings, it is read-only.'**
-  String get termsReadOnlySubtitle;
-
   /// No description provided for @aboutCopyright.
   ///
   /// In en, this message translates to:
@@ -973,6 +1123,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'v{version}'**
   String aboutVersion(String version);
+
+  /// No description provided for @aboutReportProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'Report a problem'**
+  String get aboutReportProblem;
+
+  /// No description provided for @aboutReportProblemSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens the issue tracker with the app and radio details filled in. Nothing is sent unless you send it there.'**
+  String get aboutReportProblemSub;
 
   /// No description provided for @aboutLicensesButton.
   ///
@@ -1334,24 +1496,6 @@ abstract class AppLocalizations {
   /// **'Tags'**
   String get nodesTagFilter;
 
-  /// No description provided for @nodesTagFilterN.
-  ///
-  /// In en, this message translates to:
-  /// **'Tags ({count})'**
-  String nodesTagFilterN(int count);
-
-  /// No description provided for @nodesFilterLastSeen.
-  ///
-  /// In en, this message translates to:
-  /// **'Last seen · {label}'**
-  String nodesFilterLastSeen(String label);
-
-  /// No description provided for @nodesFilterWithin.
-  ///
-  /// In en, this message translates to:
-  /// **'Within · {label}'**
-  String nodesFilterWithin(String label);
-
   /// No description provided for @nodesAgeAny.
   ///
   /// In en, this message translates to:
@@ -1417,12 +1561,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not connected — Settings → Diagnostics & connect'**
   String get nodesStatusOffline;
-
-  /// No description provided for @nodesInRangeBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'IN RANGE'**
-  String get nodesInRangeBadge;
 
   /// No description provided for @nodesFarBadge.
   ///
@@ -1640,53 +1778,17 @@ abstract class AppLocalizations {
   /// **'Switch map view'**
   String get gridViewPicker;
 
-  /// No description provided for @gridViewRadialShort.
-  ///
-  /// In en, this message translates to:
-  /// **'RADAR'**
-  String get gridViewRadialShort;
-
-  /// No description provided for @gridViewGlobeShort.
-  ///
-  /// In en, this message translates to:
-  /// **'GLOBE'**
-  String get gridViewGlobeShort;
-
-  /// No description provided for @gridViewEqualGridShort.
-  ///
-  /// In en, this message translates to:
-  /// **'CELLS'**
-  String get gridViewEqualGridShort;
-
-  /// No description provided for @gridViewStreetMapShort.
-  ///
-  /// In en, this message translates to:
-  /// **'ROADS'**
-  String get gridViewStreetMapShort;
-
   /// No description provided for @gridViewFabric.
   ///
   /// In en, this message translates to:
   /// **'Fabric survey'**
   String get gridViewFabric;
 
-  /// No description provided for @gridViewFabricShort.
-  ///
-  /// In en, this message translates to:
-  /// **'MESH'**
-  String get gridViewFabricShort;
-
   /// No description provided for @gridViewElevation.
   ///
   /// In en, this message translates to:
   /// **'Fujiさん'**
   String get gridViewElevation;
-
-  /// No description provided for @gridViewElevationShort.
-  ///
-  /// In en, this message translates to:
-  /// **'FUJI'**
-  String get gridViewElevationShort;
 
   /// No description provided for @fujiLegendTitle.
   ///
@@ -3242,23 +3344,11 @@ abstract class AppLocalizations {
   /// **'Mesh tree'**
   String get gridViewTree;
 
-  /// No description provided for @gridViewTreeShort.
-  ///
-  /// In en, this message translates to:
-  /// **'TREE'**
-  String get gridViewTreeShort;
-
   /// No description provided for @gridViewSnsCells.
   ///
   /// In en, this message translates to:
   /// **'SNS cells (heat)'**
   String get gridViewSnsCells;
-
-  /// No description provided for @gridViewSnsCellsShort.
-  ///
-  /// In en, this message translates to:
-  /// **'SNS'**
-  String get gridViewSnsCellsShort;
 
   /// No description provided for @gridViewWeather.
   ///
@@ -3266,23 +3356,11 @@ abstract class AppLocalizations {
   /// **'Weather (environment)'**
   String get gridViewWeather;
 
-  /// No description provided for @gridViewWeatherShort.
-  ///
-  /// In en, this message translates to:
-  /// **'WX'**
-  String get gridViewWeatherShort;
-
   /// No description provided for @gridViewMeshbook.
   ///
   /// In en, this message translates to:
   /// **'Meshbook (channel activity)'**
   String get gridViewMeshbook;
-
-  /// No description provided for @gridViewMeshbookShort.
-  ///
-  /// In en, this message translates to:
-  /// **'MBk'**
-  String get gridViewMeshbookShort;
 
   /// No description provided for @meshbookTitle.
   ///
@@ -3475,12 +3553,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} reporting'**
   String weatherReporting(int count);
-
-  /// No description provided for @docsHubTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Docs'**
-  String get docsHubTitle;
 
   /// No description provided for @docsHubSubtitle.
   ///
@@ -5047,12 +5119,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter valid numbers for freq/BW/SF/CR'**
   String get deviceToastInvalidRadio;
-
-  /// No description provided for @deviceToastRadioSent.
-  ///
-  /// In en, this message translates to:
-  /// **'Radio params sent — restart/observe the device to confirm'**
-  String get deviceToastRadioSent;
 
   /// No description provided for @deviceLocPermDenied.
   ///
@@ -6757,7 +6823,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'device now: {freq}MHz {bw}kHz SF{sf} CR{cr} {tx}dBm'**
   String deviceNowParams(
-      String freq, String bw, String sf, String cr, String tx);
+    String freq,
+    String bw,
+    String sf,
+    String cr,
+    String tx,
+  );
 
   /// No description provided for @locationSourceDevice.
   ///
@@ -7076,7 +7147,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{freq} MHz · {bw} kHz · SF{sf} · CR{cr} · path hash {ph}'**
   String networksSummary(
-      String freq, String bw, String sf, String cr, String ph);
+    String freq,
+    String bw,
+    String sf,
+    String cr,
+    String ph,
+  );
 
   /// No description provided for @networksMembers.
   ///
@@ -7426,6 +7502,24 @@ abstract class AppLocalizations {
   /// **'Search label or reporter'**
   String get placeSearchHint;
 
+  /// No description provided for @placeWithinAny.
+  ///
+  /// In en, this message translates to:
+  /// **'Any time left'**
+  String get placeWithinAny;
+
+  /// No description provided for @placeWithinHour.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires within 1 h'**
+  String get placeWithinHour;
+
+  /// No description provided for @placeWithinDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires within 24 h'**
+  String get placeWithinDay;
+
   /// No description provided for @placeKeyedOnly.
   ///
   /// In en, this message translates to:
@@ -7768,12 +7862,6 @@ abstract class AppLocalizations {
   /// **'Released too early — nothing was sent.'**
   String get sosHoldReleased;
 
-  /// No description provided for @sosNoRadio.
-  ///
-  /// In en, this message translates to:
-  /// **'No radio is connected, so nothing can be sent.'**
-  String get sosNoRadio;
-
   /// No description provided for @sosNoIdentity.
   ///
   /// In en, this message translates to:
@@ -7881,12 +7969,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} has seen this, by direct message.'**
   String sosSeenBy(String name);
-
-  /// No description provided for @sosAckCounted.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} answered, but this alarm was not addressed to them.'**
-  String sosAckCounted(String name);
 
   /// No description provided for @sosExpired.
   ///
@@ -8019,6 +8101,402 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A check-in needs a connected radio and the radio\'s name.'**
   String get checkinNeedsRadio;
+
+  /// No description provided for @mediaComposerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a photo'**
+  String get mediaComposerTitle;
+
+  /// No description provided for @mediaSourceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This build cannot read a photo from the device, so nothing can be sent from here.'**
+  String get mediaSourceUnavailable;
+
+  /// No description provided for @mediaSourceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That photo could not be read. Try another one.'**
+  String get mediaSourceFailed;
+
+  /// No description provided for @mediaEncoding.
+  ///
+  /// In en, this message translates to:
+  /// **'Fitting the photo to the mesh…'**
+  String get mediaEncoding;
+
+  /// No description provided for @mediaCostLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{chunks} packets · about {airtime} on air'**
+  String mediaCostLine(int chunks, String airtime);
+
+  /// No description provided for @mediaOverBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'This photo will not fit the mesh budget even at the lowest quality. It can still be sent, but it will be cut off.'**
+  String get mediaOverBudget;
+
+  /// No description provided for @mediaSendingProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{sent} of {total} packets sent'**
+  String mediaSendingProgress(int sent, int total);
+
+  /// No description provided for @mediaReceiptLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{chunks} packets sent, {resends} of them resent'**
+  String mediaReceiptLine(int chunks, int resends);
+
+  /// No description provided for @mediaAcceptedNotDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio accepted these packets. A broadcast carries no delivery promise.'**
+  String get mediaAcceptedNotDelivered;
+
+  /// No description provided for @mediaSendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio refused {count} packet(s), so this photo did not finish.'**
+  String mediaSendFailed(int count);
+
+  /// No description provided for @mediaSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get mediaSend;
+
+  /// No description provided for @mediaRetrySend.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get mediaRetrySend;
+
+  /// No description provided for @mediaClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get mediaClose;
+
+  /// No description provided for @mediaOffOnPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Media is off on the Public channel. Turn it on for that channel in its settings first.'**
+  String get mediaOffOnPublic;
+
+  /// No description provided for @mediaPayloadUnusable.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing to send.'**
+  String get mediaPayloadUnusable;
+
+  /// No description provided for @mediaChannelUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'No channel is selected, so there is nobody to send to.'**
+  String get mediaChannelUnknown;
+
+  /// No description provided for @mediaReceiveWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{received} of {total} packets · waiting for {missing}'**
+  String mediaReceiveWaiting(int received, int total, int missing);
+
+  /// No description provided for @mediaReceiveAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for the missing packets'**
+  String get mediaReceiveAsk;
+
+  /// No description provided for @mediaReceiveRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked the sender for {count} packet(s).'**
+  String mediaReceiveRequested(int count);
+
+  /// No description provided for @mediaReceiveComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo received.'**
+  String get mediaReceiveComplete;
+
+  /// No description provided for @mediaDecodeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This photo arrived but cannot be read.'**
+  String get mediaDecodeFailed;
+
+  /// No description provided for @mediaPhotoSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo received over the mesh'**
+  String get mediaPhotoSemantics;
+
+  /// No description provided for @placePhotoNotFetched.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo not fetched. The report itself is complete; the picture is optional and may never arrive.'**
+  String get placePhotoNotFetched;
+
+  /// No description provided for @placePhotoMayNotArrive.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo may not arrive. The text will.'**
+  String get placePhotoMayNotArrive;
+
+  /// No description provided for @placePhotoFetch.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch photo'**
+  String get placePhotoFetch;
+
+  /// No description provided for @placePhotoFetching.
+  ///
+  /// In en, this message translates to:
+  /// **'Asking the mesh for the photo…'**
+  String get placePhotoFetching;
+
+  /// No description provided for @geofenceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Geofences'**
+  String get geofenceTitle;
+
+  /// No description provided for @geofenceExplainer.
+  ///
+  /// In en, this message translates to:
+  /// **'A fence is a circle you watch. It tells you once when you enter it and once when you leave, so walking along its edge does not produce a stream of alerts.'**
+  String get geofenceExplainer;
+
+  /// No description provided for @geofenceAddSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a fence'**
+  String get geofenceAddSection;
+
+  /// No description provided for @geofenceRadius.
+  ///
+  /// In en, this message translates to:
+  /// **'{meters} m'**
+  String geofenceRadius(int meters);
+
+  /// No description provided for @geofenceNeedsFix.
+  ///
+  /// In en, this message translates to:
+  /// **'A fence needs your position. Connect the radio or allow location first.'**
+  String get geofenceNeedsFix;
+
+  /// No description provided for @geofenceAddHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a fence here'**
+  String get geofenceAddHere;
+
+  /// No description provided for @geofenceListSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Your fences'**
+  String get geofenceListSection;
+
+  /// No description provided for @geofenceEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No fences yet.'**
+  String get geofenceEmpty;
+
+  /// No description provided for @geofenceInsideNow.
+  ///
+  /// In en, this message translates to:
+  /// **'You are inside'**
+  String get geofenceInsideNow;
+
+  /// No description provided for @geofenceOutsideNow.
+  ///
+  /// In en, this message translates to:
+  /// **'You are outside'**
+  String get geofenceOutsideNow;
+
+  /// No description provided for @geofenceDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete fence'**
+  String get geofenceDelete;
+
+  /// No description provided for @geofenceEventsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent crossings'**
+  String get geofenceEventsSection;
+
+  /// No description provided for @geofenceEntered.
+  ///
+  /// In en, this message translates to:
+  /// **'Entered {label}'**
+  String geofenceEntered(String label);
+
+  /// No description provided for @geofenceLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left {label}'**
+  String geofenceLeft(String label);
+
+  /// No description provided for @geofenceDefaultName.
+  ///
+  /// In en, this message translates to:
+  /// **'Fence {number}'**
+  String geofenceDefaultName(int number);
+
+  /// No description provided for @nodeClosing.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is {distance} away and closing'**
+  String nodeClosing(String name, String distance);
+
+  /// No description provided for @nodeOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is {distance} away and moving away'**
+  String nodeOpening(String name, String distance);
+
+  /// No description provided for @geofenceExplainerShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Circles that tell you when you arrive or leave'**
+  String get geofenceExplainerShort;
+
+  /// No description provided for @coverageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Coverage'**
+  String get coverageTitle;
+
+  /// No description provided for @coverageBeforeStart.
+  ///
+  /// In en, this message translates to:
+  /// **'This records where you are and who answered. It stays on this device, and closing the app ends the record.'**
+  String get coverageBeforeStart;
+
+  /// No description provided for @coverageStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start recording'**
+  String get coverageStart;
+
+  /// No description provided for @coverageStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop recording'**
+  String get coverageStop;
+
+  /// No description provided for @coverageCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{answered} of {tried} pings answered'**
+  String coverageCounts(int answered, int tried);
+
+  /// No description provided for @coverageUnmatched.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{One reply could not be identified.} other{{count} replies could not be identified.}}'**
+  String coverageUnmatched(int count);
+
+  /// No description provided for @coverageRefusedTooSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'The app paces itself: one ping every thirty seconds, so this one waits.'**
+  String get coverageRefusedTooSoon;
+
+  /// No description provided for @coverageRefusedCellFresh.
+  ///
+  /// In en, this message translates to:
+  /// **'This area was pinged within the hour. Standing still costs one ping an hour.'**
+  String get coverageRefusedCellFresh;
+
+  /// No description provided for @coverageRefusedManualUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'This hour\'s manual ping is already spent.'**
+  String get coverageRefusedManualUsed;
+
+  /// No description provided for @coveragePacingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This app paces its own pings; it cannot promise other devices do.'**
+  String get coveragePacingNote;
+
+  /// No description provided for @coveragePingNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Ping now (once an hour)'**
+  String get coveragePingNow;
+
+  /// No description provided for @coverageCellsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Where you pinged'**
+  String get coverageCellsSection;
+
+  /// No description provided for @coverageNoSamples.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing recorded yet.'**
+  String get coverageNoSamples;
+
+  /// No description provided for @coverageCellLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{cell} · {percent}% · {samples} samples'**
+  String coverageCellLine(String cell, int percent, int samples);
+
+  /// No description provided for @coverageHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} hidden'**
+  String coverageHidden(int count);
+
+  /// No description provided for @coverageEdges.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} answers drawn — answers only, never an inferred link'**
+  String coverageEdges(int count);
+
+  /// No description provided for @coverageNotAMap.
+  ///
+  /// In en, this message translates to:
+  /// **'This is where your pings were answered, not where the mesh reaches.'**
+  String get coverageNotAMap;
+
+  /// No description provided for @coverageExplainerShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Which pings were answered, here'**
+  String get coverageExplainerShort;
+
+  /// No description provided for @fieldExportSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Field record'**
+  String get fieldExportSection;
+
+  /// No description provided for @fieldExportExplainer.
+  ///
+  /// In en, this message translates to:
+  /// **'One file with the trail, the places, the answered pings and the check-in. It is plain JSON, not encrypted, so it can be handed on.'**
+  String get fieldExportExplainer;
+
+  /// No description provided for @fieldExportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export this session'**
+  String get fieldExportAction;
+
+  /// No description provided for @fieldExportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Field record written. The path is on the clipboard: {path}'**
+  String fieldExportDone(String path);
 }
 
 class _AppLocalizationsDelegate
@@ -8048,8 +8526,9 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-      'an issue with the localizations generation tool. Please file an issue '
-      'on GitHub with a reproducible sample app and the gen-l10n configuration '
-      'that was used.');
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
 }

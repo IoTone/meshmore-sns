@@ -8,6 +8,8 @@ import 'screens/docs_hub_screen.dart';
 import 'screens/battery_screen.dart';
 import 'screens/channels_screen.dart';
 import 'docs/doc_section.dart';
+import 'screens/coverage_screen.dart';
+import 'screens/geofences_screen.dart';
 import 'screens/device_config_screen.dart';
 import 'screens/networks_screen.dart';
 import 'screens/doc_reader_screen.dart';
@@ -16,6 +18,7 @@ import 'screens/diagnostics_screen.dart';
 import 'screens/terms_screen.dart';
 import 'screens/location_settings_screen.dart';
 import 'screens/checkin_screen.dart';
+import 'screens/pair_radio_screen.dart';
 import 'screens/personalization_screen.dart';
 import 'screens/sos_screen.dart';
 import 'screens/maps/maps_screen.dart';
@@ -74,6 +77,12 @@ final GoRouter appRouter = GoRouter(
       path: '/settings/diagnostics',
       builder: (_, __) => const DiagnosticsScreen(),
     ),
+    // The in-app pairing flow. A route rather than a sheet so the store's
+    // declaration video can show one screen going scan → connect → done.
+    GoRoute(
+      path: '/pair',
+      builder: (_, __) => const PairRadioScreen(),
+    ),
     GoRoute(
       path: '/settings/voice',
       builder: (_, __) => const VoiceSettingsScreen(),
@@ -81,6 +90,14 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/settings/location',
       builder: (_, __) => const LocationSettingsScreen(),
+    ),
+    GoRoute(
+      path: '/settings/geofences',
+      builder: (_, __) => const GeofencesScreen(),
+    ),
+    GoRoute(
+      path: '/settings/coverage',
+      builder: (_, __) => const CoverageScreen(),
     ),
     // R60 — Settings → Tools (issue #7). Unknown tool names fall back
     // to the hub.

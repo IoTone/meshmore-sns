@@ -19,6 +19,11 @@ import 'package:meshmore_sns_app/l10n/locale_controller.dart';
 import 'package:meshmore_sns_app/legal/terms_controller.dart';
 import 'package:meshmore_sns_app/licenses/asset_licenses.dart';
 import 'package:meshmore_sns_app/maps/maps_controller.dart';
+import 'package:meshmore_sns_app/field/position_history.dart';
+import 'package:meshmore_sns_app/field/relationship.dart';
+import 'package:meshmore_sns_app/geofence/geofence_controller.dart';
+import 'package:meshmore_sns_app/telemetry/coverage_session.dart';
+import 'package:meshmore_sns_app/tools/discover_tool.dart';
 import 'package:meshmore_sns_app/meshcore/auto_publish_controller.dart';
 import 'package:meshmore_sns_app/meshcore/block_filter.dart';
 import 'package:meshmore_sns_app/meshcore/block_store.dart';
@@ -41,6 +46,7 @@ import 'package:meshmore_sns_app/perms/location_service.dart';
 import 'package:meshmore_sns_app/perms/permissions_service.dart';
 import 'package:meshmore_sns_app/places/place_report_budget.dart';
 import 'package:meshmore_sns_app/places/place_store.dart';
+import 'package:meshmore_sns_app/places/place_wiring.dart';
 import 'package:meshmore_sns_app/screens/first_run_intro_screen.dart';
 import 'package:meshmore_sns_app/screens/terms_screen.dart';
 import 'package:meshmore_sns_app/splash/branded_splash_screen.dart';
@@ -90,6 +96,12 @@ void main() {
     // ask the same object (block-spec §5).
     final BlockStore blockStore = BlockStore();
     unawaited(blockStore.load());
+    // Places share the block list: a blocked reporter's stored rows leave with
+    // the block rather than sitting on disk behind a read-time filter (places
+    // spec §10). Attached here, before the tree reads the store.
+    final PlaceStore placeStore =
+        PlaceStore(isBlocked: blockStore.isBlocked)..load();
+    attachPlaceBlockDeletion(blockStore, placeStore);
     final BlockFilter blockFilter = BlockFilter(blockStore);
     final LocalNotifier notifier = LocalNotifier();
     final NotificationPrefs notificationPrefs = NotificationPrefs();
@@ -184,6 +196,50 @@ void main() {
             create: (BuildContext ctx) =>
                 SosController(mc: ctx.read<MeshcoreController>())..start(),
           ),
+          // Fences watch our own position against circles the user drew. The
+          // tick is app-scoped for the same reason the alarm's is: a fence
+          // crossed while the screen is off still happened.
+          ChangeNotifierProvider<GeofenceController>(
+            create: (BuildContext ctx) => GeofenceController(
+                mc: ctx.read<MeshcoreController>())
+              ..load()
+              ..start(),
+          ),
+          // The recorded trail: our own fixes only, bounded (see
+          // `field/position_history.dart`). App-scoped so the map, the export
+          // and the coverage session read the same list.
+          // Which way each node's distance is going: two measurements, so it
+          // belongs to the session, not to a node.
+          Provider<RelationshipTracker>(create: (_) => RelationshipTracker()),
+          // Coverage: pings from where we are, session-only. The pinger is the
+          // app's own discover tool, because that is the one code path that
+          // knows how to ask the radio.
+          ChangeNotifierProvider<CoverageSession>(
+            create: (BuildContext ctx) {
+              final ToolsController tools = ctx.read<ToolsController>();
+              return CoverageSession(
+                mc: ctx.read<MeshcoreController>(),
+                pinger: () async {
+                  await tools.discover.start();
+                  return <CoverageResponder>[
+                    for (final DiscoveredRepeater r in tools.discover.found)
+                      CoverageResponder(
+                        key: r.response.publicKey,
+                        snr: r.weakerSnrDb.round(),
+                      ),
+                  ];
+                },
+              );
+            },
+          ),
+
+          ChangeNotifierProvider<PositionRecorder>(
+            create: (BuildContext ctx) =>
+                PositionRecorder(mc: ctx.read<MeshcoreController>())
+                  ..load()
+                  ..start(),
+          ),
+
           // R61 — offline maps (issue #5): tile cache, region packs,
           // event layers. App-scoped so downloads run in the background.
           ChangeNotifierProvider<MapsController>(
@@ -219,8 +275,7 @@ void main() {
           // send-side rate limit and is app-scoped for the same reason: it
           // must survive leaving the sheet that charged it.
           ChangeNotifierProvider<BlockStore>.value(value: blockStore),
-          ChangeNotifierProvider<PlaceStore>(
-              create: (_) => PlaceStore(isBlocked: blockStore.isBlocked)..load()),
+          ChangeNotifierProvider<PlaceStore>.value(value: placeStore),
           Provider<PlaceReportBudget>(
             create: (_) => PlaceReportBudget(clock: DateTime.now),
           ),

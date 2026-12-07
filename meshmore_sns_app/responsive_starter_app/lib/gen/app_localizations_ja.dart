@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -329,6 +330,98 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get deviceMgrPairNew => '新しいラジオをペアリング';
+
+  @override
+  String get pairTitle => 'ラジオをペアリング';
+
+  @override
+  String pairStepOf(int step, int total) {
+    return 'ステップ $step / $total';
+  }
+
+  @override
+  String get pairPermissionTitle => 'Bluetooth の権限';
+
+  @override
+  String get pairPermissionBody =>
+      'ラジオを見つけて通信するために「付近のデバイス」の権限が必要です。まだ何もペアリングされていません。';
+
+  @override
+  String get pairPermissionAllow => 'Bluetooth を許可';
+
+  @override
+  String get pairPermissionOpenSettings => 'OS 設定を開く';
+
+  @override
+  String get pairAdapterTitle => 'Bluetooth がオフです';
+
+  @override
+  String get pairAdapterBody =>
+      'ラジオを探すには Bluetooth をオンにしてください。オンにするとこの画面は自動で次に進みます。';
+
+  @override
+  String get pairAdapterUnsupported =>
+      'この端末には利用できる Bluetooth アダプターがないため、ここではペアリングできません。';
+
+  @override
+  String get pairRetry => '再試行';
+
+  @override
+  String get pairScanTitle => 'ラジオを検索中';
+
+  @override
+  String get pairScanBody =>
+      'ラジオは MeshCore-<名前> としてアドバタイズします。電源を入れたまま、1〜2 m 以内に置いてください。';
+
+  @override
+  String get pairScanning => 'スキャン中…';
+
+  @override
+  String get pairStopScan => '停止';
+
+  @override
+  String get pairScanAgain => '再スキャン';
+
+  @override
+  String get pairNothingFound =>
+      '応答したラジオがありません。電源・距離・他のスマートフォンへの接続を確認して、もう一度スキャンしてください。';
+
+  @override
+  String pairRssi(int rssi) {
+    return 'RSSI $rssi';
+  }
+
+  @override
+  String pairConnecting(String name) {
+    return '$name に接続中…';
+  }
+
+  @override
+  String get pairConnectingBody =>
+      'ラジオに PIN が表示されたら、求められたときにスマートフォンへ入力してください。画面のないラジオは 123456 です。';
+
+  @override
+  String get pairConfirmTitle => 'ラジオに接続しました';
+
+  @override
+  String pairConfirmBody(String name) {
+    return '$name が応答しました。リンクとプロトコルの両方が動作しています。このラジオがアプリの接続先になります。';
+  }
+
+  @override
+  String get pairConfirmNode => 'ノード';
+
+  @override
+  String get pairConfirmFirmware => 'ファームウェア';
+
+  @override
+  String get pairConfirmUse => 'このラジオを使う';
+
+  @override
+  String get pairChooseAnother => '別のラジオを選ぶ';
+
+  @override
   String get settingsHeading => 'アプリ設定';
 
   @override
@@ -402,7 +495,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get termsLocalBody =>
-      'メッセージ、連絡先、チャンネル、設定はこの端末に保存されます。アプリ自身のデータはクラウドバックアップと端末間転送の対象外なので、新しい端末が黙って引き継ぐことはありません。アプリを削除すると、そのデータも削除されます。';
+      'メッセージ、連絡先、チャンネル、設定、記録した軌跡はこの端末に保存されます。アプリ自身のデータはクラウドバックアップと端末間転送の対象外なので、新しい端末が黙って引き継ぐことはありません。アプリを削除すると、そのデータも削除されます。';
 
   @override
   String get termsSectionLeaves => '端末の外に出るもの';
@@ -462,9 +555,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get termsSettingsSubtitle => '保存されるもの、端末外に出るもの、各権限が必要な理由';
 
   @override
-  String get termsReadOnlySubtitle => '同意した文章です。設定から開いた場合は閲覧のみです。';
-
-  @override
   String get aboutCopyright => 'Copyright (c) 2026 IoTone, Inc.';
 
   @override
@@ -486,6 +576,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String aboutVersion(String version) {
     return 'v$version';
   }
+
+  @override
+  String get aboutReportProblem => '問題を報告';
+
+  @override
+  String get aboutReportProblemSub =>
+      'アプリとラジオの情報を入れた状態で課題トラッカーを開きます。そこで送信するまで何も送られません。';
 
   @override
   String get aboutLicensesButton => 'オープンソースライセンスと権利表示';
@@ -683,21 +780,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nodesTagFilter => 'タグ';
 
   @override
-  String nodesTagFilterN(int count) {
-    return 'タグ ($count)';
-  }
-
-  @override
-  String nodesFilterLastSeen(String label) {
-    return '最終受信 · $label';
-  }
-
-  @override
-  String nodesFilterWithin(String label) {
-    return '距離 · $label';
-  }
-
-  @override
   String get nodesAgeAny => '指定なし';
 
   @override
@@ -731,9 +813,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nodesStatusOffline => '未接続 — 設定 → 診断で接続';
-
-  @override
-  String get nodesInRangeBadge => '範囲内';
 
   @override
   String get nodesFarBadge => '遠距離';
@@ -850,28 +929,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gridViewPicker => 'マップ表示を切替';
 
   @override
-  String get gridViewRadialShort => 'レーダー';
-
-  @override
-  String get gridViewGlobeShort => 'グローブ';
-
-  @override
-  String get gridViewEqualGridShort => 'セル';
-
-  @override
-  String get gridViewStreetMapShort => 'ロード';
-
-  @override
   String get gridViewFabric => 'ファブリック調査';
 
   @override
-  String get gridViewFabricShort => 'メッシュ';
-
-  @override
   String get gridViewElevation => 'Fujiさん';
-
-  @override
-  String get gridViewElevationShort => '富士';
 
   @override
   String get fujiLegendTitle => 'Fujiさん';
@@ -1800,25 +1861,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gridViewTree => 'メッシュツリー';
 
   @override
-  String get gridViewTreeShort => 'ツリー';
-
-  @override
   String get gridViewSnsCells => 'SNS セル（ヒート）';
-
-  @override
-  String get gridViewSnsCellsShort => 'SNS';
 
   @override
   String get gridViewWeather => '気象（環境）';
 
   @override
-  String get gridViewWeatherShort => 'WX';
-
-  @override
   String get gridViewMeshbook => 'メッシュブック（チャンネル活動）';
-
-  @override
-  String get gridViewMeshbookShort => 'MBk';
 
   @override
   String get meshbookTitle => 'メッシュブック';
@@ -1927,9 +1976,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String weatherReporting(int count) {
     return '$count 件が報告中';
   }
-
-  @override
-  String get docsHubTitle => 'ドキュメント';
 
   @override
   String get docsHubSubtitle => 'プロトコル・ファームウェア・アプリ・実地メモをオフラインで。';
@@ -2826,9 +2872,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get deviceToastInvalidRadio => 'freq/BW/SF/CR に有効な数値を入力';
-
-  @override
-  String get deviceToastRadioSent => 'ラジオパラメータを送信 — デバイスを再起動 / 観測して確認';
 
   @override
   String get deviceLocPermDenied => 'スマートフォン GPS 取得には位置情報の許可が必要です。';
@@ -3776,7 +3819,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String deviceNowParams(
-      String freq, String bw, String sf, String cr, String tx) {
+    String freq,
+    String bw,
+    String sf,
+    String cr,
+    String tx,
+  ) {
     return 'デバイスの現在値: ${freq}MHz ${bw}kHz SF$sf CR$cr ${tx}dBm';
   }
 
@@ -3967,7 +4015,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String networksSummary(
-      String freq, String bw, String sf, String cr, String ph) {
+    String freq,
+    String bw,
+    String sf,
+    String cr,
+    String ph,
+  ) {
     return '$freq MHz · $bw kHz · SF$sf · CR$cr · パスハッシュ $ph';
   }
 
@@ -4170,6 +4223,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get placeSearchHint => 'ラベルまたは報告者で検索';
+
+  @override
+  String get placeWithinAny => '残り時間の指定なし';
+
+  @override
+  String get placeWithinHour => '1時間以内に期限';
+
+  @override
+  String get placeWithinDay => '24時間以内に期限';
 
   @override
   String get placeKeyedOnly => '鍵のある場所のみ';
@@ -4394,9 +4456,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sosHoldReleased => '早く離したため、何も送信していません。';
 
   @override
-  String get sosNoRadio => '無線が接続されていないため、送信できません。';
-
-  @override
   String get sosNoIdentity => '無線が名前を返していないため、警報にコールサインを載せられません。';
 
   @override
@@ -4460,11 +4519,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String sosSeenBy(String name) {
     return '$name が受信しました（直接メッセージ）。';
-  }
-
-  @override
-  String sosAckCounted(String name) {
-    return '$name が応答しましたが、この警報の宛先ではありません。';
   }
 
   @override
@@ -4536,4 +4590,244 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get checkinNeedsRadio => 'チェックインには無線の接続と無線の名前が必要です。';
+
+  @override
+  String get mediaComposerTitle => '写真を送る';
+
+  @override
+  String get mediaSourceUnavailable => 'このビルドは端末から写真を読み取れないため、ここからは送信できません。';
+
+  @override
+  String get mediaSourceFailed => '写真を読み取れませんでした。別の写真をお試しください。';
+
+  @override
+  String get mediaEncoding => '写真をメッシュ用に調整しています…';
+
+  @override
+  String mediaCostLine(int chunks, String airtime) {
+    return '$chunks パケット · 送信時間は約 $airtime';
+  }
+
+  @override
+  String get mediaOverBudget => 'この写真は最低品質でもメッシュの上限に収まりません。送信はできますが途中で切れます。';
+
+  @override
+  String mediaSendingProgress(int sent, int total) {
+    return '$total 中 $sent パケット送信済み';
+  }
+
+  @override
+  String mediaReceiptLine(int chunks, int resends) {
+    return '$chunks パケット送信、うち $resends は再送';
+  }
+
+  @override
+  String get mediaAcceptedNotDelivered =>
+      'ラジオはこれらのパケットを受け取りました。同報に配達の保証はありません。';
+
+  @override
+  String mediaSendFailed(int count) {
+    return 'ラジオが $count パケットを拒否したため、この写真は完了しませんでした。';
+  }
+
+  @override
+  String get mediaSend => '送信';
+
+  @override
+  String get mediaRetrySend => '再試行';
+
+  @override
+  String get mediaClose => '閉じる';
+
+  @override
+  String get mediaOffOnPublic =>
+      'パブリックチャンネルではメディアは無効です。先にそのチャンネルの設定で有効にしてください。';
+
+  @override
+  String get mediaPayloadUnusable => '送信する内容がありません。';
+
+  @override
+  String get mediaChannelUnknown => 'チャンネルが選択されていないため、送信先がありません。';
+
+  @override
+  String mediaReceiveWaiting(int received, int total, int missing) {
+    return '$total 中 $received パケット · 残り $missing を待機中';
+  }
+
+  @override
+  String get mediaReceiveAsk => '不足パケットを要求する';
+
+  @override
+  String mediaReceiveRequested(int count) {
+    return '送信者に $count パケットを要求しました。';
+  }
+
+  @override
+  String get mediaReceiveComplete => '写真を受信しました。';
+
+  @override
+  String get mediaDecodeFailed => '写真は届きましたが読み取れません。';
+
+  @override
+  String get mediaPhotoSemantics => 'メッシュで受信した写真';
+
+  @override
+  String get placePhotoNotFetched => '写真は未取得です。報告自体は完全で、写真は任意であり届かないこともあります。';
+
+  @override
+  String get placePhotoMayNotArrive => '写真は届かないことがあります。テキストは届きます。';
+
+  @override
+  String get placePhotoFetch => '写真を取得';
+
+  @override
+  String get placePhotoFetching => 'メッシュに写真を問い合わせています…';
+
+  @override
+  String get geofenceTitle => 'ジオフェンス';
+
+  @override
+  String get geofenceExplainer =>
+      'フェンスは見張る円です。入ったときと出たときに一度ずつ知らせるので、境界を歩いても通知が連続しません。';
+
+  @override
+  String get geofenceAddSection => 'フェンスを追加';
+
+  @override
+  String geofenceRadius(int meters) {
+    return '$meters m';
+  }
+
+  @override
+  String get geofenceNeedsFix => 'フェンスには現在地が必要です。先に無線を接続するか位置情報を許可してください。';
+
+  @override
+  String get geofenceAddHere => 'ここにフェンスを追加';
+
+  @override
+  String get geofenceListSection => 'フェンス';
+
+  @override
+  String get geofenceEmpty => 'フェンスはまだありません。';
+
+  @override
+  String get geofenceInsideNow => '内側にいます';
+
+  @override
+  String get geofenceOutsideNow => '外側にいます';
+
+  @override
+  String get geofenceDelete => 'フェンスを削除';
+
+  @override
+  String get geofenceEventsSection => '最近の出入り';
+
+  @override
+  String geofenceEntered(String label) {
+    return '$label に入りました';
+  }
+
+  @override
+  String geofenceLeft(String label) {
+    return '$label を出ました';
+  }
+
+  @override
+  String geofenceDefaultName(int number) {
+    return 'フェンス $number';
+  }
+
+  @override
+  String nodeClosing(String name, String distance) {
+    return '$name は $distance 先で近づいています';
+  }
+
+  @override
+  String nodeOpening(String name, String distance) {
+    return '$name は $distance 先で遠ざかっています';
+  }
+
+  @override
+  String get geofenceExplainerShort => '到着・出発を知らせる円';
+
+  @override
+  String get coverageTitle => 'カバレッジ';
+
+  @override
+  String get coverageBeforeStart =>
+      '現在地と、応答した相手を記録します。端末内にのみ保存され、アプリを閉じると記録は終わります。';
+
+  @override
+  String get coverageStart => '記録を開始';
+
+  @override
+  String get coverageStop => '記録を停止';
+
+  @override
+  String coverageCounts(int answered, int tried) {
+    return '$tried 回中 $answered 回応答あり';
+  }
+
+  @override
+  String coverageUnmatched(int count) {
+    return '識別できなかった応答が $count 件あります';
+  }
+
+  @override
+  String get coverageRefusedTooSoon => 'このアプリは自ら間隔を守ります。30秒に1回までなので、今回は待ちます。';
+
+  @override
+  String get coverageRefusedCellFresh =>
+      'この場所は1時間以内に ping 済みです。同じ場所に留まれば1時間に1回です。';
+
+  @override
+  String get coverageRefusedManualUsed => 'この1時間の手動 ping は使用済みです。';
+
+  @override
+  String get coveragePacingNote => 'このアプリは自ら間隔を守りますが、他の端末が守ることは保証できません。';
+
+  @override
+  String get coveragePingNow => '今すぐ ping（1時間に1回）';
+
+  @override
+  String get coverageCellsSection => 'ping した場所';
+
+  @override
+  String get coverageNoSamples => 'まだ記録はありません。';
+
+  @override
+  String coverageCellLine(String cell, int percent, int samples) {
+    return '$cell · $percent% · $samples 件';
+  }
+
+  @override
+  String coverageHidden(int count) {
+    return '$count 件非表示';
+  }
+
+  @override
+  String coverageEdges(int count) {
+    return '描画された応答 $count 件 — 応答のみで、推定したリンクはありません';
+  }
+
+  @override
+  String get coverageNotAMap => 'これは ping が応答された場所であり、メッシュが届く範囲ではありません。';
+
+  @override
+  String get coverageExplainerShort => 'ここで応答があった ping';
+
+  @override
+  String get fieldExportSection => '現地記録';
+
+  @override
+  String get fieldExportExplainer =>
+      '軌跡・プレイス・応答のあった ping・チェックインを1つのファイルにまとめます。暗号化されない JSON なので、そのまま渡せます。';
+
+  @override
+  String get fieldExportAction => 'このセッションを書き出す';
+
+  @override
+  String fieldExportDone(String path) {
+    return '現地記録を書き出しました。パスはクリップボードにあります: $path';
+  }
 }

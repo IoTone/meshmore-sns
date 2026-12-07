@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -344,6 +345,98 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get deviceMgrPairNew => 'Pair a new radio';
+
+  @override
+  String get pairTitle => 'Pair a radio';
+
+  @override
+  String pairStepOf(int step, int total) {
+    return 'STEP $step OF $total';
+  }
+
+  @override
+  String get pairPermissionTitle => 'Bluetooth permission';
+
+  @override
+  String get pairPermissionBody =>
+      'The app needs Nearby devices to find your radio and talk to it. Nothing is paired yet.';
+
+  @override
+  String get pairPermissionAllow => 'Allow Bluetooth';
+
+  @override
+  String get pairPermissionOpenSettings => 'Open OS settings';
+
+  @override
+  String get pairAdapterTitle => 'Bluetooth is off';
+
+  @override
+  String get pairAdapterBody =>
+      'Switch Bluetooth on to find your radio. This screen continues by itself once it is on.';
+
+  @override
+  String get pairAdapterUnsupported =>
+      'This phone reports no usable Bluetooth adapter, so a radio cannot be paired here.';
+
+  @override
+  String get pairRetry => 'Try again';
+
+  @override
+  String get pairScanTitle => 'Looking for radios';
+
+  @override
+  String get pairScanBody =>
+      'A radio advertises as MeshCore-<name>. Keep it switched on and within a metre or two of the phone.';
+
+  @override
+  String get pairScanning => 'Scanning…';
+
+  @override
+  String get pairStopScan => 'Stop';
+
+  @override
+  String get pairScanAgain => 'Scan again';
+
+  @override
+  String get pairNothingFound =>
+      'No radio answered. Check that it is switched on, in range, and not already connected to another phone, then scan again.';
+
+  @override
+  String pairRssi(int rssi) {
+    return 'RSSI $rssi';
+  }
+
+  @override
+  String pairConnecting(String name) {
+    return 'Connecting to $name…';
+  }
+
+  @override
+  String get pairConnectingBody =>
+      'If the radio shows a PIN, enter it on the phone when asked. Screenless radios use 123456.';
+
+  @override
+  String get pairConfirmTitle => 'Radio connected';
+
+  @override
+  String pairConfirmBody(String name) {
+    return '$name answered, so the link and the protocol both work. This radio is now the one the app uses.';
+  }
+
+  @override
+  String get pairConfirmNode => 'Node';
+
+  @override
+  String get pairConfirmFirmware => 'Firmware';
+
+  @override
+  String get pairConfirmUse => 'Use this radio';
+
+  @override
+  String get pairChooseAnother => 'Choose another radio';
+
+  @override
   String get settingsHeading => 'App settings';
 
   @override
@@ -425,7 +518,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get termsLocalBody =>
-      'Messages, contacts, channels and settings are stored on this device. Cloud backup and device transfer are switched off for the app\'s own data, so a new phone does not silently inherit it. Deleting the app deletes that data.';
+      'Messages, contacts, channels, settings and the trail you record are stored on this device. Cloud backup and device transfer are switched off for the app\'s own data, so a new phone does not silently inherit it. Deleting the app deletes that data.';
 
   @override
   String get termsSectionLeaves => 'WHAT LEAVES THE DEVICE';
@@ -486,10 +579,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'What is stored, what leaves the device, and why each permission is asked for';
 
   @override
-  String get termsReadOnlySubtitle =>
-      'The text you agreed to. Reached from Settings, it is read-only.';
-
-  @override
   String get aboutCopyright => 'Copyright (c) 2026 IoTone, Inc.';
 
   @override
@@ -511,6 +600,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String aboutVersion(String version) {
     return 'v$version';
   }
+
+  @override
+  String get aboutReportProblem => 'Report a problem';
+
+  @override
+  String get aboutReportProblemSub =>
+      'Opens the issue tracker with the app and radio details filled in. Nothing is sent unless you send it there.';
 
   @override
   String get aboutLicensesButton => 'Open-source licenses & attributions';
@@ -716,21 +812,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nodesTagFilter => 'Tags';
 
   @override
-  String nodesTagFilterN(int count) {
-    return 'Tags ($count)';
-  }
-
-  @override
-  String nodesFilterLastSeen(String label) {
-    return 'Last seen · $label';
-  }
-
-  @override
-  String nodesFilterWithin(String label) {
-    return 'Within · $label';
-  }
-
-  @override
   String get nodesAgeAny => 'Any';
 
   @override
@@ -772,9 +853,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get nodesStatusOffline =>
       'Not connected — Settings → Diagnostics & connect';
-
-  @override
-  String get nodesInRangeBadge => 'IN RANGE';
 
   @override
   String get nodesFarBadge => 'FAR';
@@ -897,28 +975,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gridViewPicker => 'Switch map view';
 
   @override
-  String get gridViewRadialShort => 'RADAR';
-
-  @override
-  String get gridViewGlobeShort => 'GLOBE';
-
-  @override
-  String get gridViewEqualGridShort => 'CELLS';
-
-  @override
-  String get gridViewStreetMapShort => 'ROADS';
-
-  @override
   String get gridViewFabric => 'Fabric survey';
 
   @override
-  String get gridViewFabricShort => 'MESH';
-
-  @override
   String get gridViewElevation => 'Fujiさん';
-
-  @override
-  String get gridViewElevationShort => 'FUJI';
 
   @override
   String get fujiLegendTitle => 'FUJIさん';
@@ -1880,25 +1940,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gridViewTree => 'Mesh tree';
 
   @override
-  String get gridViewTreeShort => 'TREE';
-
-  @override
   String get gridViewSnsCells => 'SNS cells (heat)';
-
-  @override
-  String get gridViewSnsCellsShort => 'SNS';
 
   @override
   String get gridViewWeather => 'Weather (environment)';
 
   @override
-  String get gridViewWeatherShort => 'WX';
-
-  @override
   String get gridViewMeshbook => 'Meshbook (channel activity)';
-
-  @override
-  String get gridViewMeshbookShort => 'MBk';
 
   @override
   String get meshbookTitle => 'MESHBOOK';
@@ -2007,9 +2055,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String weatherReporting(int count) {
     return '$count reporting';
   }
-
-  @override
-  String get docsHubTitle => 'Docs';
 
   @override
   String get docsHubSubtitle =>
@@ -2940,10 +2985,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceToastInvalidRadio => 'Enter valid numbers for freq/BW/SF/CR';
-
-  @override
-  String get deviceToastRadioSent =>
-      'Radio params sent — restart/observe the device to confirm';
 
   @override
   String get deviceLocPermDenied =>
@@ -3915,7 +3956,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deviceNowParams(
-      String freq, String bw, String sf, String cr, String tx) {
+    String freq,
+    String bw,
+    String sf,
+    String cr,
+    String tx,
+  ) {
     return 'device now: ${freq}MHz ${bw}kHz SF$sf CR$cr ${tx}dBm';
   }
 
@@ -4110,7 +4156,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String networksSummary(
-      String freq, String bw, String sf, String cr, String ph) {
+    String freq,
+    String bw,
+    String sf,
+    String cr,
+    String ph,
+  ) {
     return '$freq MHz · $bw kHz · SF$sf · CR$cr · path hash $ph';
   }
 
@@ -4318,6 +4369,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get placeSearchHint => 'Search label or reporter';
+
+  @override
+  String get placeWithinAny => 'Any time left';
+
+  @override
+  String get placeWithinHour => 'Expires within 1 h';
+
+  @override
+  String get placeWithinDay => 'Expires within 24 h';
 
   @override
   String get placeKeyedOnly => 'Keyed places only';
@@ -4544,9 +4604,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sosHoldReleased => 'Released too early — nothing was sent.';
 
   @override
-  String get sosNoRadio => 'No radio is connected, so nothing can be sent.';
-
-  @override
   String get sosNoIdentity =>
       'The radio has not reported its name, so an alarm has no callsign to carry.';
 
@@ -4613,11 +4670,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String sosSeenBy(String name) {
     return '$name has seen this, by direct message.';
-  }
-
-  @override
-  String sosAckCounted(String name) {
-    return '$name answered, but this alarm was not addressed to them.';
   }
 
   @override
@@ -4696,4 +4748,262 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get checkinNeedsRadio =>
       'A check-in needs a connected radio and the radio\'s name.';
+
+  @override
+  String get mediaComposerTitle => 'Send a photo';
+
+  @override
+  String get mediaSourceUnavailable =>
+      'This build cannot read a photo from the device, so nothing can be sent from here.';
+
+  @override
+  String get mediaSourceFailed =>
+      'That photo could not be read. Try another one.';
+
+  @override
+  String get mediaEncoding => 'Fitting the photo to the mesh…';
+
+  @override
+  String mediaCostLine(int chunks, String airtime) {
+    return '$chunks packets · about $airtime on air';
+  }
+
+  @override
+  String get mediaOverBudget =>
+      'This photo will not fit the mesh budget even at the lowest quality. It can still be sent, but it will be cut off.';
+
+  @override
+  String mediaSendingProgress(int sent, int total) {
+    return '$sent of $total packets sent';
+  }
+
+  @override
+  String mediaReceiptLine(int chunks, int resends) {
+    return '$chunks packets sent, $resends of them resent';
+  }
+
+  @override
+  String get mediaAcceptedNotDelivered =>
+      'The radio accepted these packets. A broadcast carries no delivery promise.';
+
+  @override
+  String mediaSendFailed(int count) {
+    return 'The radio refused $count packet(s), so this photo did not finish.';
+  }
+
+  @override
+  String get mediaSend => 'Send';
+
+  @override
+  String get mediaRetrySend => 'Try again';
+
+  @override
+  String get mediaClose => 'Close';
+
+  @override
+  String get mediaOffOnPublic =>
+      'Media is off on the Public channel. Turn it on for that channel in its settings first.';
+
+  @override
+  String get mediaPayloadUnusable => 'There is nothing to send.';
+
+  @override
+  String get mediaChannelUnknown =>
+      'No channel is selected, so there is nobody to send to.';
+
+  @override
+  String mediaReceiveWaiting(int received, int total, int missing) {
+    return '$received of $total packets · waiting for $missing';
+  }
+
+  @override
+  String get mediaReceiveAsk => 'Ask for the missing packets';
+
+  @override
+  String mediaReceiveRequested(int count) {
+    return 'Asked the sender for $count packet(s).';
+  }
+
+  @override
+  String get mediaReceiveComplete => 'Photo received.';
+
+  @override
+  String get mediaDecodeFailed => 'This photo arrived but cannot be read.';
+
+  @override
+  String get mediaPhotoSemantics => 'Photo received over the mesh';
+
+  @override
+  String get placePhotoNotFetched =>
+      'Photo not fetched. The report itself is complete; the picture is optional and may never arrive.';
+
+  @override
+  String get placePhotoMayNotArrive =>
+      'The photo may not arrive. The text will.';
+
+  @override
+  String get placePhotoFetch => 'Fetch photo';
+
+  @override
+  String get placePhotoFetching => 'Asking the mesh for the photo…';
+
+  @override
+  String get geofenceTitle => 'Geofences';
+
+  @override
+  String get geofenceExplainer =>
+      'A fence is a circle you watch. It tells you once when you enter it and once when you leave, so walking along its edge does not produce a stream of alerts.';
+
+  @override
+  String get geofenceAddSection => 'Add a fence';
+
+  @override
+  String geofenceRadius(int meters) {
+    return '$meters m';
+  }
+
+  @override
+  String get geofenceNeedsFix =>
+      'A fence needs your position. Connect the radio or allow location first.';
+
+  @override
+  String get geofenceAddHere => 'Add a fence here';
+
+  @override
+  String get geofenceListSection => 'Your fences';
+
+  @override
+  String get geofenceEmpty => 'No fences yet.';
+
+  @override
+  String get geofenceInsideNow => 'You are inside';
+
+  @override
+  String get geofenceOutsideNow => 'You are outside';
+
+  @override
+  String get geofenceDelete => 'Delete fence';
+
+  @override
+  String get geofenceEventsSection => 'Recent crossings';
+
+  @override
+  String geofenceEntered(String label) {
+    return 'Entered $label';
+  }
+
+  @override
+  String geofenceLeft(String label) {
+    return 'Left $label';
+  }
+
+  @override
+  String geofenceDefaultName(int number) {
+    return 'Fence $number';
+  }
+
+  @override
+  String nodeClosing(String name, String distance) {
+    return '$name is $distance away and closing';
+  }
+
+  @override
+  String nodeOpening(String name, String distance) {
+    return '$name is $distance away and moving away';
+  }
+
+  @override
+  String get geofenceExplainerShort =>
+      'Circles that tell you when you arrive or leave';
+
+  @override
+  String get coverageTitle => 'Coverage';
+
+  @override
+  String get coverageBeforeStart =>
+      'This records where you are and who answered. It stays on this device, and closing the app ends the record.';
+
+  @override
+  String get coverageStart => 'Start recording';
+
+  @override
+  String get coverageStop => 'Stop recording';
+
+  @override
+  String coverageCounts(int answered, int tried) {
+    return '$answered of $tried pings answered';
+  }
+
+  @override
+  String coverageUnmatched(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count replies could not be identified.',
+      one: 'One reply could not be identified.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get coverageRefusedTooSoon =>
+      'The app paces itself: one ping every thirty seconds, so this one waits.';
+
+  @override
+  String get coverageRefusedCellFresh =>
+      'This area was pinged within the hour. Standing still costs one ping an hour.';
+
+  @override
+  String get coverageRefusedManualUsed =>
+      'This hour\'s manual ping is already spent.';
+
+  @override
+  String get coveragePacingNote =>
+      'This app paces its own pings; it cannot promise other devices do.';
+
+  @override
+  String get coveragePingNow => 'Ping now (once an hour)';
+
+  @override
+  String get coverageCellsSection => 'Where you pinged';
+
+  @override
+  String get coverageNoSamples => 'Nothing recorded yet.';
+
+  @override
+  String coverageCellLine(String cell, int percent, int samples) {
+    return '$cell · $percent% · $samples samples';
+  }
+
+  @override
+  String coverageHidden(int count) {
+    return '$count hidden';
+  }
+
+  @override
+  String coverageEdges(int count) {
+    return '$count answers drawn — answers only, never an inferred link';
+  }
+
+  @override
+  String get coverageNotAMap =>
+      'This is where your pings were answered, not where the mesh reaches.';
+
+  @override
+  String get coverageExplainerShort => 'Which pings were answered, here';
+
+  @override
+  String get fieldExportSection => 'Field record';
+
+  @override
+  String get fieldExportExplainer =>
+      'One file with the trail, the places, the answered pings and the check-in. It is plain JSON, not encrypted, so it can be handed on.';
+
+  @override
+  String get fieldExportAction => 'Export this session';
+
+  @override
+  String fieldExportDone(String path) {
+    return 'Field record written. The path is on the clipboard: $path';
+  }
 }
