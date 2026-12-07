@@ -6932,6 +6932,12 @@ abstract class AppLocalizations {
   /// **'an unreported radio'**
   String get rxViaUnknown;
 
+  /// No description provided for @diagnosticsFramesDroppedLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 frame arrived in part: a step of it failed, so its data may be incomplete} other{{count} frames arrived in part: a step of each failed, so their data may be incomplete}}'**
+  String diagnosticsFramesDroppedLine(int count);
+
   /// No description provided for @diagnosticsFramingLine.
   ///
   /// In en, this message translates to:
@@ -7819,7 +7825,7 @@ abstract class AppLocalizations {
   /// No description provided for @diagnosticsRadioChangedLine.
   ///
   /// In en, this message translates to:
-  /// **'This radio is not the one this app last used ({previous} then, {current} now). Its history is not carried over.'**
+  /// **'This radio is not the one this app last used ({previous} then, {current} now). Your history, tags, favourites and blocks stay, because they belong to the app. The contact table, channels and radio settings come from the radio, so they are this one\'s.'**
   String diagnosticsRadioChangedLine(String previous, String current);
 
   /// No description provided for @diagnosticsRadioChangedAccept.
@@ -10023,6 +10029,342 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This radio has that command switched off, so it refused. Nothing is wrong with the link.'**
   String get failureCommandDisabled;
+
+  /// No description provided for @nodeShareContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this contact'**
+  String get nodeShareContact;
+
+  /// No description provided for @nodeShareContactHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A link the other side can import.'**
+  String get nodeShareContactHint;
+
+  /// No description provided for @nodeShareContactFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio did not hand over the contact.'**
+  String get nodeShareContactFailed;
+
+  /// No description provided for @shareLinkSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact link'**
+  String get shareLinkSheetTitle;
+
+  /// No description provided for @shareLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied.'**
+  String get shareLinkCopied;
+
+  /// No description provided for @deviceContactsImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a link'**
+  String get deviceContactsImport;
+
+  /// No description provided for @deviceContactsImportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a meshcore:// link'**
+  String get deviceContactsImportHint;
+
+  /// No description provided for @deviceContactsImportBad.
+  ///
+  /// In en, this message translates to:
+  /// **'That is not a contact link.'**
+  String get deviceContactsImportBad;
+
+  /// No description provided for @deviceContactsImportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to the radio. It is in the list when the radio confirms.'**
+  String get deviceContactsImportDone;
+
+  /// No description provided for @diagnosticsRestartRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart the radio'**
+  String get diagnosticsRestartRadio;
+
+  /// No description provided for @diagnosticsRestartConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart this radio now? The link drops for a few seconds while it boots, and anything queued on it is lost.'**
+  String get diagnosticsRestartConfirm;
+
+  /// No description provided for @diagnosticsRestartSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart sent. The link will drop and come back on its own.'**
+  String get diagnosticsRestartSent;
+
+  /// No description provided for @diagnosticsRestartNoReply.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio takes no reply to a restart, so this is sent, not confirmed.'**
+  String get diagnosticsRestartNoReply;
+
+  /// No description provided for @settingsSecuritySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio access'**
+  String get settingsSecuritySection;
+
+  /// No description provided for @settingsPinIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'A pairing PIN gates a new Bluetooth pairing to this radio. The radio still keeps its own list of bonded devices.'**
+  String get settingsPinIntro;
+
+  /// No description provided for @settingsPinCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing PIN'**
+  String get settingsPinCurrent;
+
+  /// No description provided for @settingsPinNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No PIN set'**
+  String get settingsPinNone;
+
+  /// No description provided for @settingsPinSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a new PIN'**
+  String get settingsPinSet;
+
+  /// No description provided for @settingsPinRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the PIN'**
+  String get settingsPinRemove;
+
+  /// No description provided for @settingsPinHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Six digits'**
+  String get settingsPinHint;
+
+  /// No description provided for @settingsPinBad.
+  ///
+  /// In en, this message translates to:
+  /// **'A PIN is exactly six digits.'**
+  String get settingsPinBad;
+
+  /// No description provided for @settingsPinDone.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN set. A new pairing needs it now.'**
+  String get settingsPinDone;
+
+  /// No description provided for @settingsPinRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN removed. Pairing no longer asks for one.'**
+  String get settingsPinRemoved;
+
+  /// No description provided for @settingsPinConfirmRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the pairing PIN? Anyone in range could offer to pair, and the radio would still keep its own device list.'**
+  String get settingsPinConfirmRemove;
+
+  /// No description provided for @repeaterSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeater session'**
+  String get repeaterSession;
+
+  /// No description provided for @repeaterSessionIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'A password opens a session on this repeater. It is the repeater\'s own secret, kept between it and you; the app does not store it.'**
+  String get repeaterSessionIntro;
+
+  /// No description provided for @repeaterSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get repeaterSignIn;
+
+  /// No description provided for @repeaterSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get repeaterSignOut;
+
+  /// No description provided for @repeaterPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeater password'**
+  String get repeaterPasswordHint;
+
+  /// No description provided for @repeaterSignedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in (permissions 0x{perm})'**
+  String repeaterSignedIn(Object perm);
+
+  /// No description provided for @repeaterRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The repeater refused that password.'**
+  String get repeaterRefused;
+
+  /// No description provided for @repeaterNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer. The repeater may be out of reach.'**
+  String get repeaterNoAnswer;
+
+  /// No description provided for @repeaterSignOutDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out.'**
+  String get repeaterSignOutDone;
+
+  /// No description provided for @actionForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward'**
+  String get actionForward;
+
+  /// No description provided for @actionForwardSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Into another conversation\'s composer.'**
+  String get actionForwardSub;
+
+  /// No description provided for @forwardNoTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to forward into: no channel and no contact.'**
+  String get forwardNoTarget;
+
+  /// No description provided for @forwardDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarded into that thread\'s composer, where you can edit it before sending.'**
+  String get forwardDone;
+
+  /// No description provided for @forwardFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not write the draft: the sealed store is not open on this device.'**
+  String get forwardFailed;
+
+  /// No description provided for @placeConfirmToSender.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm to the sender'**
+  String get placeConfirmToSender;
+
+  /// No description provided for @placeRefuteToSender.
+  ///
+  /// In en, this message translates to:
+  /// **'Refute to the sender'**
+  String get placeRefuteToSender;
+
+  /// No description provided for @placeSentDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to the sender as a direct message.'**
+  String get placeSentDirect;
+
+  /// No description provided for @placeNoSenderKey.
+  ///
+  /// In en, this message translates to:
+  /// **'This place came without a key, so there is nobody to address directly.'**
+  String get placeNoSenderKey;
+
+  /// No description provided for @dmWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the message above to settle. One message per contact at a time keeps the radio able to say which one was answered.'**
+  String get dmWaiting;
+
+  /// No description provided for @settingsHubFirmware.
+  ///
+  /// In en, this message translates to:
+  /// **'Firmware'**
+  String get settingsHubFirmware;
+
+  /// No description provided for @firmwareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Firmware'**
+  String get firmwareTitle;
+
+  /// No description provided for @firmwareIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'What this radio is running, and what this app will do about it. Nothing on this page installs anything.'**
+  String get firmwareIntro;
+
+  /// No description provided for @firmwareRadioLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio firmware'**
+  String get firmwareRadioLabel;
+
+  /// No description provided for @firmwareAppLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'This app'**
+  String get firmwareAppLabel;
+
+  /// No description provided for @firmwareOtaSupported.
+  ///
+  /// In en, this message translates to:
+  /// **'built with over-the-air update support'**
+  String get firmwareOtaSupported;
+
+  /// No description provided for @firmwareOtaAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'this build has no over-the-air update'**
+  String get firmwareOtaAbsent;
+
+  /// No description provided for @firmwareOtaUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'not known yet: the radio answers on first contact'**
+  String get firmwareOtaUnknown;
+
+  /// No description provided for @firmwareNoInstallWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing is not offered from the app. An install consumes the radio\'s queued messages down to a handful of frames, and nothing in the app can yet re-sync the messages the radio would discard. A restart from Diagnostics is the only radio action offered, and it is not an install.'**
+  String get firmwareNoInstallWhy;
+
+  /// No description provided for @firmwareOtaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Over-the-air update'**
+  String get firmwareOtaLabel;
+
+  /// No description provided for @deviceRadio2Seen.
+  ///
+  /// In en, this message translates to:
+  /// **'second profile: heard {when}'**
+  String deviceRadio2Seen(String when);
+
+  /// No description provided for @deviceRadio2Never.
+  ///
+  /// In en, this message translates to:
+  /// **'second profile: nothing heard this session'**
+  String get deviceRadio2Never;
+
+  /// No description provided for @deviceRadio2Note.
+  ///
+  /// In en, this message translates to:
+  /// **'A second profile takes 96-99 % of the radio\'s transmit time (measured over 100 packets), which is why switching it is set on the radio and not here. Frames from both profiles are read; the second profile\'s own parameters are not shown.'**
+  String get deviceRadio2Note;
 }
 
 class _AppLocalizationsDelegate

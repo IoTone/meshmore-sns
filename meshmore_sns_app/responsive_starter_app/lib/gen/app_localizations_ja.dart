@@ -3893,6 +3893,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get rxViaUnknown => '無線の報告なし';
 
   @override
+  String diagnosticsFramesDroppedLine(int count) {
+    return '$count 件のフレームが一部だけ処理されました。処理の途中で失敗したため、内容が不完全な可能性があります';
+  }
+
+  @override
   String diagnosticsFramingLine(
       String truncated, String trailing, Object empty) {
     return '不完全なフレーム: 途中で切れた $truncated 件、余りのバイトがある $trailing 件、空の $empty 件';
@@ -4405,7 +4410,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String diagnosticsRadioChangedLine(String previous, String current) {
-    return 'この無線機は前回まで使っていたものではありません(前回 $previous、今回 $current)。履歴は引き継がれません。';
+    return 'この無線機は前回まで使っていたものではありません(前回 $previous、今回 $current)。履歴・タグ・お気に入り・ブロックはアプリ側のものなので残ります。連絡先テーブル・チャンネル・無線設定は無線機側のものなので、この無線機の内容になります。';
   }
 
   @override
@@ -5734,4 +5739,184 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get failureCommandDisabled =>
       'この無線機ではそのコマンドが無効になっているため拒否されました。通信自体に問題はありません。';
+
+  @override
+  String get nodeShareContact => 'この連絡先を共有';
+
+  @override
+  String get nodeShareContactHint => '相手が取り込めるリンクです。';
+
+  @override
+  String get nodeShareContactFailed => '無線機が連絡先を返しませんでした。';
+
+  @override
+  String get shareLinkSheetTitle => '連絡先リンク';
+
+  @override
+  String get shareLinkCopied => 'コピーしました。';
+
+  @override
+  String get deviceContactsImport => 'リンクを取り込む';
+
+  @override
+  String get deviceContactsImportHint => 'meshcore:// リンクを貼り付け';
+
+  @override
+  String get deviceContactsImportBad => '連絡先リンクではありません。';
+
+  @override
+  String get deviceContactsImportDone => '無線機に送信しました。無線機が確認すると一覧に表示されます。';
+
+  @override
+  String get diagnosticsRestartRadio => '無線機を再起動';
+
+  @override
+  String get diagnosticsRestartConfirm =>
+      'この無線機を今すぐ再起動しますか？起動の間リンクは数秒切れ、無線機に溜まっていたものは失われます。';
+
+  @override
+  String get diagnosticsRestartSent => '再起動を送信しました。リンクは切れ、自動的に戻ります。';
+
+  @override
+  String get diagnosticsRestartNoReply => '再起動に応答はありません。確認ではなく送信のみです。';
+
+  @override
+  String get settingsSecuritySection => '無線機へのアクセス';
+
+  @override
+  String get settingsPinIntro =>
+      'ペアリングPINは、この無線機への新しいBluetoothペアリングを制限します。接続済み端末の一覧は無線機側が保持します。';
+
+  @override
+  String get settingsPinCurrent => 'ペアリングPIN';
+
+  @override
+  String get settingsPinNone => 'PIN は未設定です';
+
+  @override
+  String get settingsPinSet => '新しいPINを設定';
+
+  @override
+  String get settingsPinRemove => 'PIN を削除';
+
+  @override
+  String get settingsPinHint => '6桁';
+
+  @override
+  String get settingsPinBad => 'PIN は6桁ちょうどです。';
+
+  @override
+  String get settingsPinDone => 'PIN を設定しました。次回のペアリングには必要です。';
+
+  @override
+  String get settingsPinRemoved => 'PIN を削除しました。ペアリング時に要求されません。';
+
+  @override
+  String get settingsPinConfirmRemove =>
+      'ペアリングPINを削除しますか？範囲内の誰でもペアリングを申し出られるようになります（接続済み端末の一覧は無線機側に残ります）。';
+
+  @override
+  String get repeaterSession => 'リピーターセッション';
+
+  @override
+  String get repeaterSessionIntro =>
+      'パスワードでこのリピーターのセッションを開きます。合言葉はリピーターとあなたの間のもので、アプリは保存しません。';
+
+  @override
+  String get repeaterSignIn => 'サインイン';
+
+  @override
+  String get repeaterSignOut => 'サインアウト';
+
+  @override
+  String get repeaterPasswordHint => 'リピーターのパスワード';
+
+  @override
+  String repeaterSignedIn(Object perm) {
+    return 'サインインしました（権限 0x$perm）';
+  }
+
+  @override
+  String get repeaterRefused => 'リピーターがそのパスワードを拒否しました。';
+
+  @override
+  String get repeaterNoAnswer => '応答がありません。リピーターが届かない可能性があります。';
+
+  @override
+  String get repeaterSignOutDone => 'サインアウトしました。';
+
+  @override
+  String get actionForward => '転送';
+
+  @override
+  String get actionForwardSub => '別の会話の入力欄に移します。';
+
+  @override
+  String get forwardNoTarget => '転送先がありません。チャンネルも連絡先もありません。';
+
+  @override
+  String get forwardDone => 'その会話の入力欄に入れました。送信前に編集できます。';
+
+  @override
+  String get forwardFailed => '下書きを書けませんでした。この端末では暗号化ストアを開けません。';
+
+  @override
+  String get placeConfirmToSender => '送信者に確認を送る';
+
+  @override
+  String get placeRefuteToSender => '送信者に否定を送る';
+
+  @override
+  String get placeSentDirect => '送信者にダイレクトメッセージで送りました。';
+
+  @override
+  String get placeNoSenderKey => 'この場所には鍵が付いていないため、直接宛先にできません。';
+
+  @override
+  String get dmWaiting =>
+      '上のメッセージの結果を待っています。連絡先ごとに1通ずつにすることで、無線機がどのメッセージに応答があったかを示せます。';
+
+  @override
+  String get settingsHubFirmware => 'ファームウェア';
+
+  @override
+  String get firmwareTitle => 'ファームウェア';
+
+  @override
+  String get firmwareIntro =>
+      'この無線機が動かしているものと、アプリがそれに対して行うこと。この画面から何かをインストールすることはありません。';
+
+  @override
+  String get firmwareRadioLabel => '無線機のファームウェア';
+
+  @override
+  String get firmwareAppLabel => 'このアプリ';
+
+  @override
+  String get firmwareOtaSupported => '無線更新に対応してビルドされています';
+
+  @override
+  String get firmwareOtaAbsent => 'このビルドには無線更新がありません';
+
+  @override
+  String get firmwareOtaUnknown => '未確認: 無線機が最初の接続時に応答します';
+
+  @override
+  String get firmwareNoInstallWhy =>
+      'アプリからのインストールは提供していません。インストールは無線機の送信待ちメッセージを数フレームまで消費し、無線機が捨てるメッセージを再同期する手段がアプリにまだありません。Diagnostics からの再起動が無線機に対する唯一の操作で、これはインストールではありません。';
+
+  @override
+  String get firmwareOtaLabel => '無線更新';
+
+  @override
+  String deviceRadio2Seen(String when) {
+    return '第2プロファイル: $when受信';
+  }
+
+  @override
+  String get deviceRadio2Never => '第2プロファイル: 今回は受信なし';
+
+  @override
+  String get deviceRadio2Note =>
+      '第2プロファイルは無線機の送信時間の96〜99%を使います（100パケットで計測）。そのため切り替えは無線機側の設定で行い、このアプリでは変更しません。両方のプロファイルのフレームは受信しますが、第2プロファイル自体のパラメータは表示しません。';
 }

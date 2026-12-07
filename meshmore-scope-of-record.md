@@ -5,7 +5,7 @@ today, and what is being built. It supersedes `meshmore-feature-plan.md` whereve
 document remains as the analysis trail, and `meshmore-feature-audit.md` remains the evidence trail.
 
 Every entry is a decision taken on 2026-11-04 by the project owner, with the consequence stated. Entries
-marked **[DAVID]** touch work that David owns — the original project, the seven skins, the XR client and the
+marked **[DAVID]** touch work that David owns — the original project, the skins, the XR client and the
 Play Store release — and need his agreement before they change.
 
 ---
@@ -20,7 +20,7 @@ Play Store release — and need his agreement before they change.
 - **David releases to the Play Store.** That makes store constraints requirements, not options.
 - **David owns the XR client** (`meshmore-xr/`, 116 Kotlin files, 39,386 lines) — frozen in this scope, not
   abandoned.
-- **David owns the seven skins.** All seven stay; every feature must work in all seven; the skins themselves
+- **David owns the skins.** All of them stay; every feature must work in all of them; the skins themselves
   need a correctness audit. **Amendment (2026-11-05):** the app now ships **eight** presets, because Studio Light
   (R115) was added on the owner's direction as the paper-ground counterpart of Studio. Every feature works in all
   eight, and the guards (`test/theme/skin_sweep_test.dart`, the a11y floor sweep's per-preset pass, the ratchets)
@@ -169,7 +169,8 @@ Each item is an amendment to shipped behaviour. Ordered by user impact.
     second is removable, or declare it.
 35. **Add an issues link in Settings** in place of crash reporting.
 36. **Add a radio-free demo mode** for store review and evaluation.
-37. **Audit the seven skins for correctness** and keep all seven; every feature must work in all of them.
+37. **Audit every preset for correctness** and keep all of them; every feature must work in all eight (R115 added
+    Studio Light to the seven originals).
 38. **Repair the documentation set** — the requirement numbering, the "Future" section and the contradictions
     named in the audit.
 39. **Add a block action, an in-app report action and first-use terms acceptance.** Play's UGC policy asks for
@@ -677,6 +678,18 @@ held is refused. There is no priority in the firmware, so order is the app's dec
 polling **yields silently** (does not queue); a user-initiated request **waits with a visible state**; a user-initiated
 login may **abandon a background request** (`abandonRequest()` exists) but must never abandon a user-initiated one.
 No silent pre-emption — a dropped request that the user asked for is a bug the user cannot see.
+
+**D8.27 The second radio profile is reported, never written (2026-11-08).** A two-profile radio splits one
+antenna's transmit time between two channel configurations and tags every received frame with the profile that heard
+it (`0xA0` primary, `0xA1` second, on `0x1B` and `0x84`). The companion protocol has **no command that sets or reads
+a second profile's parameters** — the only mentions of the profile in `packages/meshcore/lib/src/codec/frame_codec.dart`
+are the two receive tags — so a staged switch through `radio_config_transaction.dart`, which the residue row asked
+for, could not be staged or reverted even with a screen in front of it. Decided: the app follows the tag, says when
+a frame was last heard on the second profile, and states the cost beside it (96–99 % of the radio's transmit time,
+measured over 100 packets), and offers no switch. Silence reads "nothing heard this session", never "one profile",
+because a quiet second profile looks exactly like none. What would change the decision: a firmware that publishes a
+command for the second profile's parameters, at which point the switch inherits the primary's single-use revert and
+this row's cost line stays as the warning on it.
 
 **Raised to full spec depth 2026-11-04:** `meshmore-sos-spec.md`, `meshmore-places-spec.md` and
 `meshmore-telemetry-coverage-spec.md`. Each carries its data model, state machine, exact schedule or algorithm,

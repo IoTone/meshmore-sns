@@ -50,6 +50,7 @@ import '../sns/meshbook.dart';
 import '../sns/meshbook_store.dart';
 import '../sns/place_inference.dart';
 import '../sns/weather_inference.dart';
+import '../util/frame_trackers.dart';
 import '../util/geo.dart' as geo;
 
 /// App-facing facade over [MeshcoreConnection], exposed via Provider.
@@ -233,37 +234,7 @@ class MeshcoreController extends ChangeNotifier {
         _maybeScheduleReconnect();
       }
     });
-    _inboundSub = _connection.inbound.listen((MeshcoreInbound f) {
-      _lastFrame = f;
-      // A command that has waited past the ledger's timeout cannot hold the
-      // head of the answer order any more.
-      _expireCommands();
-      _trackDeviceClock(f);
-      _trackBattery(f);
-      _trackDeviceInfo(f);
-      _trackCustomVars(f);
-      _trackFloodScope(f);
-      _trackAllowedRepeatFreq(f);
-      _trackTuningParams(f);
-      _trackTelemetry(f);
-      // R25+1 — own movement trail. Every inbound frame might have
-      // bumped ownLocation (SelfInfoFrame's lat/lon), so sample
-      // here. Deduped internally by movement threshold.
-      _trackOwnLocationForTrail();
-      _ingestKnown(f);
-      _trackContactProbe(f);
-      _trackContactLifecycle(f);
-      _trackAutoAddConfig(f);
-      _ingestDm(f);
-      _maybeDrain(f);
-      _ingestNode(f);
-      _ingestChat(f);
-      _ingestChannelData(f);
-      _trackMessageHeat(f);
-        _trackDelivery(f);
-      _logEvent(f);
-      notifyListeners();
-    });
+    _inboundSub = _connection.inbound.listen(_processInbound);
     _rawSub = _connection.rawInbound.listen((Uint8List bytes) {
       final String hex = bytes
           .map((int b) => b.toRadixString(16).padLeft(2, '0'))
@@ -2658,10 +2629,60 @@ class MeshcoreController extends ChangeNotifier {
   /// for itself, so those sends are always written; they are still charged, so
   /// the meter keeps telling the truth. The same reasoning as link maintenance
   /// in [send], for a stronger reason.
+  /// True while a message to [peerPubKeyHex] has not settled.
+  ///
+  /// The firmware keeps eight pending ACKs in a circular table, and a second
+  /// message to the same contact can overwrite the first one's entry, which
+  /// loses the ability to attribute the ACK rather than the message. The
+  /// published rule is therefore **one in-flight message per contact**; this is
+  /// that rule, checked against the rows the app already tracks. `unknown`
+  /// counts as unsettled because the radio may still be holding the entry; it
+  /// resolves to `failed` on its own grace timer, so the block is bounded.
+  /// How many outgoing messages are waiting for an answer, of any kind.
+  ///
+  /// Half the firmware's eight-entry ACK table: a message the radio cannot keep
+  /// an entry for is a message whose ACK cannot be attributed, and a lost entry
+  /// is worse than a refused send the caller can see.
+  static const int kMaxInFlightMessages = 4;
+
+  int get unsettledOutgoingCount {
+    int n = 0;
+    for (final ChatMessage m in _messages) {
+      if (!m.outgoing) continue;
+      if (m.delivery == MessageDelivery.sending ||
+          m.delivery == MessageDelivery.sent ||
+          m.delivery == MessageDelivery.unknown) {
+        n++;
+      }
+    }
+    return n;
+  }
+
+  bool hasUnsettledDmTo(String peerPubKeyHex) {
+    final String peer = peerPubKeyHex.toLowerCase();
+    for (final ChatMessage m in _messages) {
+      if (!m.outgoing || m.peerPubKeyHex?.toLowerCase() != peer) continue;
+      if (m.delivery == MessageDelivery.sending ||
+          m.delivery == MessageDelivery.sent ||
+          m.delivery == MessageDelivery.unknown) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   Future<ChatMessage?> sendDirectText(
       String peerPubKeyHex, String text, {bool urgent = false}) async {
     final String t = text.trim();
     if (t.isEmpty || !isReady || peerPubKeyHex.length < 12) return null;
+    // The firmware keeps eight pending ACKs in one circular table, so a ninth
+    // in-flight message evicts the oldest entry and that message can no longer
+    // be attributed. The app keeps to half of it, leaving room for anything the
+    // radio is doing itself. The composer additionally refuses a *second*
+    // message to the same contact while one is unsettled ([hasUnsettledDmTo]),
+    // which is the published client rule; this ceiling is the backstop for
+    // callers that are not a composer.
+    if (unsettledOutgoingCount >= kMaxInFlightMessages) return null;
     final List<int> prefix = <int>[
       for (int i = 0; i < 12; i += 2)
         int.parse(peerPubKeyHex.substring(i, i + 2), radix: 16),
@@ -4800,6 +4821,196 @@ class MeshcoreController extends ChangeNotifier {
         .catchError((Object _) => _floodScopeAsked = false));
   }
 
+  // --- Sharing a contact as text ----------------------------------------
+  //
+  // `CMD_EXPORT_CONTACT` (0x11) answers with the contact's advert packet, which
+  // is the same bytes the radio puts on air, so the link that carries it is
+  // `meshcore://<hex>` and the receiving radio imports it as if it had heard the
+  // advert. That is the whole point of the format: it is the radio's own packet,
+  // not an app-specific record, so a contact shared from here can be imported by
+  // any MeshCore client. The reply carries no key, so one export is in flight at
+  // a time.
+
+  static const String contactLinkPrefix = 'meshcore://';
+
+  bool _exportContactInFlight = false;
+
+  /// The contact as a shareable link, or null when the radio did not answer.
+  Future<String?> exportContactLink(String pubKeyHex) async {
+    if (!isReady || _exportContactInFlight) return null;
+    final String hex = pubKeyHex.toLowerCase();
+    if (hex.length != kPubKeySize * 2) return null;
+    final Uint8List key = Uint8List.fromList(<int>[
+      for (int i = 0; i < hex.length; i += 2)
+        int.parse(hex.substring(i, i + 2), radix: 16),
+    ]);
+    _exportContactInFlight = true;
+    try {
+      final Future<MeshcoreInbound> reply = inboundFrames
+          .firstWhere((MeshcoreInbound f) => f is ExportedContactFrame)
+          .timeout(const Duration(seconds: 4));
+      await send(MeshcoreFrameCodec.exportContact(pubKey: key));
+      final MeshcoreInbound f = await reply;
+      if (f is! ExportedContactFrame || f.advertPacket.isEmpty) return null;
+      return '$contactLinkPrefix${_hex(f.advertPacket)}';
+    } catch (_) {
+      return null;
+    } finally {
+      _exportContactInFlight = false;
+    }
+  }
+
+  /// Import a contact from a `meshcore://` link (or the bare hex of an advert
+  /// packet). Returns false when the text is not a link, the packet is outside
+  /// the size the firmware accepts, or the radio refuses it.
+  ///
+  /// The radio validates the packet itself and answers `ERR_CODE_ILLEGAL_ARG`
+  /// for a bad advert, so a well-formed but wrong packet is its refusal to give.
+  Future<bool> importContactLink(String text) async {
+    if (!isReady) return false;
+    final Uint8List? packet = parseContactLink(text);
+    if (packet == null) return false;
+    try {
+      await send(MeshcoreFrameCodec.importContact(packet));
+      // The radio stores it; read the table back so the app can offer it.
+      await requestContacts();
+      return true;
+    } catch (_) {
+      _emitTaskError('importContact');
+      return false;
+    }
+  }
+
+  /// The advert packet inside a contact link, or null. Accepts the `meshcore://`
+  /// form and a bare even-length hex string, because a person may paste either.
+  static Uint8List? parseContactLink(String text) {
+    String t = text.trim();
+    if (t.toLowerCase().startsWith(contactLinkPrefix)) {
+      t = t.substring(contactLinkPrefix.length);
+    }
+    t = t.replaceAll(RegExp(r'[\s:,-]'), '');
+    if (t.length.isOdd || t.length < kImportContactMin * 2) return null;
+    if (t.length > kImportContactMax * 2) return null;
+    if (!RegExp(r'^[0-9a-fA-F]+$').hasMatch(t)) return null;
+    final Uint8List out = Uint8List(t.length ~/ 2);
+    for (int i = 0; i < out.length; i++) {
+      out[i] = int.parse(t.substring(i * 2, i * 2 + 2), radix: 16);
+    }
+    return out;
+  }
+
+  // --- A repeater session --------------------------------------------------
+  //
+  // `CMD_SEND_LOGIN` (0x1A) opens a session on a repeater or room server with a
+  // shared secret, and the verdict arrives as `PUSH_CODE_LOGIN_SUCCESS` (0x85,
+  // carrying the permission byte) or `_FAIL` (0x86). `CMD_LOGOUT` (0x1D) closes
+  // it. Both replies name the node's prefix, so a session cannot be
+  // mis-attributed to another repeater.
+  //
+  // What a session *permits* is the radio's business: this only reports what it
+  // said. It is also the prerequisite for a command console, which is not built:
+  // there is no `CMD_RUN_CLI_COMMAND` builder in the codec yet, so this is the
+  // whole of the session and not a half-built console.
+
+  /// Signs in to a repeater. Null when the radio never answered; a
+  /// [LoginResult] with `success == false` is the repeater refusing.
+  Future<LoginResult?> loginRepeater(String pubKeyHex, String password,
+      {Duration timeout = const Duration(seconds: 10)}) async {
+    if (!isReady) return null;
+    final String hex = pubKeyHex.toLowerCase();
+    if (hex.length != kPubKeySize * 2) return null;
+    final String prefix = hex.substring(0, kPubKeyPrefixSize * 2);
+    final Uint8List key = Uint8List.fromList(<int>[
+      for (int i = 0; i < hex.length; i += 2)
+        int.parse(hex.substring(i, i + 2), radix: 16),
+    ]);
+    try {
+      final Uint8List frame =
+          MeshcoreFrameCodec.sendLogin(key, password); // refuses a bad password
+      final Future<MeshcoreInbound> reply = inboundFrames
+          .firstWhere((MeshcoreInbound f) =>
+              f is LoginResultFrame &&
+              _hex(f.result.pubKeyPrefix) == prefix)
+          .timeout(timeout);
+      await send(frame);
+      final MeshcoreInbound f = await reply;
+      return f is LoginResultFrame ? f.result : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Ends a repeater session. The radio answers OK even for an unknown key, so
+  /// there is nothing to wait for.
+  Future<void> logoutRepeater(String pubKeyHex) async {
+    if (!isReady) return;
+    final String hex = pubKeyHex.toLowerCase();
+    if (hex.length != kPubKeySize * 2) return;
+    try {
+      await send(MeshcoreFrameCodec.logout(<int>[
+        for (int i = 0; i < hex.length; i += 2)
+          int.parse(hex.substring(i, i + 2), radix: 16),
+      ]));
+    } catch (_) {
+      _emitTaskError('logout');
+    }
+  }
+
+  // --- The radio's pairing PIN ------------------------------------------
+  //
+  // `CMD_SET_DEVICE_PIN` (0x25): 0 clears the PIN, otherwise exactly six digits.
+  // It is the radio's own gate on a *new* Bluetooth pairing, separate from its
+  // list of bonded devices; the app already shows the current value out of
+  // `DEVICE_INFO`, so a setter is the missing half.
+
+  Future<bool> setDevicePin(int pin) async {
+    if (!isReady) return false;
+    if (pin != 0 && (pin < 100000 || pin > 999999)) return false;
+    try {
+      await send(MeshcoreFrameCodec.setDevicePin(pin));
+      // The answer is a bare OK; re-query device info so the readout is the
+      // radio's value rather than the one just typed.
+      await send(MeshcoreFrameCodec.deviceQuery());
+      notifyListeners();
+      return true;
+    } catch (_) {
+      _emitTaskError('setDevicePin');
+      return false;
+    }
+  }
+
+  // --- Which radio profile a frame arrived on ---------------------------
+  //
+  // A two-profile radio splits one antenna's transmit time between two channel
+  // configurations, and tags each received frame with the profile that heard it
+  // (`RxVia`). The app decodes that tag and, until this, only used it to label
+  // one diagnostic line. It is the one honest thing the app can say about a
+  // second profile: it cannot read that profile's parameters and will not write
+  // them, because the second profile takes 96-99 % of the primary's airtime and
+  // that is a decision for the radio's own configuration, not for a phone
+  // gesture.
+
+  DateTime? _radio2LastSeen;
+
+  /// When a frame was last heard on the **second** radio profile, or null when
+  /// none has been since this session started.
+  DateTime? get radio2LastSeen => _radio2LastSeen;
+
+  /// True when this radio is running a second profile, evidenced by a frame it
+  /// carried. Absence is not evidence of a single profile: a quiet second
+  /// profile looks the same as none.
+  bool get radio2Seen => _radio2LastSeen != null;
+
+  void _trackRadioProfiles(MeshcoreInbound f) {
+    final RxVia via = switch (f) {
+      RawDataFrame(:final RxVia via) => via,
+      ChannelDataFrame(:final RxVia via) => via,
+      _ => RxVia.unknown,
+    };
+    if (via != RxVia.secondary) return;
+    _radio2LastSeen = DateTime.now();
+  }
+
   // --- The radio's own airtime limit ------------------------------------
   //
   // `RESP_CODE_TUNING_PARAMS` (0x17) carries `rx_delay_base` and `airtime_factor`
@@ -5386,6 +5597,68 @@ class MeshcoreController extends ChangeNotifier {
     _manualDisconnect = false;
     await _refreshHistory();
     await connect();
+  }
+
+  /// Frames where at least one tracker threw, so the frame arrived in part.
+  ///
+  /// The trackers below are functions of the frame plus the app's stores and
+  /// none of them is sandboxed, so one throw used to discard every tracker
+  /// after it *and* the notification at the end: a message could be recorded
+  /// and never heat-mapped, or a delivery state left half-updated, with an
+  /// uncaught async error as the only trace. Each tracker now runs on its own
+  /// ([runFrameTrackers]); this counts the frames that lost one. Per session,
+  /// and Diagnostics says nothing while it is zero, like every other counter
+  /// there.
+  int get framesDropped => _framesDropped;
+  int _framesDropped = 0;
+
+  /// One received frame, through every tracker, then one notification.
+  ///
+  /// `_expireCommands` runs first and inside the same isolation: a command
+  /// whose reply waited past the ledger's timeout cannot hold the head of the
+  /// answer order any more, and that matters more than the rest of the frame
+  /// when a tracker is the thing that broke.
+  void _processInbound(MeshcoreInbound f) {
+    _lastFrame = f;
+    final List<void Function(MeshcoreInbound)> trackers =
+        <void Function(MeshcoreInbound)>[
+      // A command that has waited past the ledger's timeout cannot hold the
+      // head of the answer order any more.
+      (MeshcoreInbound _) => _expireCommands(),
+      _trackDeviceClock,
+      _trackBattery,
+      _trackDeviceInfo,
+      _trackCustomVars,
+      _trackFloodScope,
+      _trackAllowedRepeatFreq,
+      _trackTuningParams,
+      _trackRadioProfiles,
+      _trackTelemetry,
+      // R25+1 — own movement trail. Every inbound frame might have bumped
+      // ownLocation (SelfInfoFrame's lat/lon), so sample here. Deduped
+      // internally by movement threshold.
+      (MeshcoreInbound _) => _trackOwnLocationForTrail(),
+      _ingestKnown,
+      _trackContactProbe,
+      _trackContactLifecycle,
+      _trackAutoAddConfig,
+      _ingestDm,
+      _maybeDrain,
+      _ingestNode,
+      _ingestChat,
+      _ingestChannelData,
+      _trackMessageHeat,
+      _trackDelivery,
+      _logEvent,
+    ];
+    final int lost = runFrameTrackers(
+      trackers,
+      f,
+      onFailure: (Object error, StackTrace stack) =>
+          AppErrors.record(error, stack, where: 'frame'),
+    );
+    if (lost > 0) _framesDropped++;
+    notifyListeners();
   }
 
   /// True once [dispose] has run. Late notifications are dropped rather

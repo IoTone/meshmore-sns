@@ -2650,6 +2650,14 @@
   "rxViaPrimary": "the primary radio",
   "rxViaSecondary": "radio 2",
   "rxViaUnknown": "an unreported radio",
+  "diagnosticsFramesDroppedLine": "{count, plural, =1{1 frame arrived in part: a step of it failed, so its data may be incomplete} other{{count} frames arrived in part: a step of each failed, so their data may be incomplete}}",
+  "@diagnosticsFramesDroppedLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "diagnosticsFramingLine": "incomplete frames: {truncated} cut short, {trailing} with bytes left over, {empty} empty",
   "@diagnosticsFramingLine": {
     "placeholders": {
@@ -3020,7 +3028,7 @@
   "@failureStorageFull": {},
   "failureRadioSilent": "The radio accepted the request but did not answer in time. It may still have carried it out; check the radio before retrying.",
   "@failureRadioSilent": {},
-  "diagnosticsRadioChangedLine": "This radio is not the one this app last used ({previous} then, {current} now). Its history is not carried over.",
+  "diagnosticsRadioChangedLine": "This radio is not the one this app last used ({previous} then, {current} now). Your history, tags, favourites and blocks stay, because they belong to the app. The contact table, channels and radio settings come from the radio, so they are this one's.",
   "@diagnosticsRadioChangedLine": {
     "placeholders": {
       "previous": {
@@ -4059,5 +4067,68 @@
   "nodeFindRouteTwoWay": "Back by {back}",
   "eventOneKeyRejected": "radio refused a message from {key}",
   "eventRadioRefused": "the radio refused that command",
-  "failureCommandDisabled": "This radio has that command switched off, so it refused. Nothing is wrong with the link."
+  "failureCommandDisabled": "This radio has that command switched off, so it refused. Nothing is wrong with the link.",
+  "nodeShareContact": "Share this contact",
+  "nodeShareContactHint": "A link the other side can import.",
+  "nodeShareContactFailed": "The radio did not hand over the contact.",
+  "shareLinkSheetTitle": "Contact link",
+  "shareLinkCopied": "Copied.",
+  "deviceContactsImport": "Import a link",
+  "deviceContactsImportHint": "Paste a meshcore:// link",
+  "deviceContactsImportBad": "That is not a contact link.",
+  "deviceContactsImportDone": "Sent to the radio. It is in the list when the radio confirms.",
+  "diagnosticsRestartRadio": "Restart the radio",
+  "diagnosticsRestartConfirm": "Restart this radio now? The link drops for a few seconds while it boots, and anything queued on it is lost.",
+  "diagnosticsRestartSent": "Restart sent. The link will drop and come back on its own.",
+  "diagnosticsRestartNoReply": "The radio takes no reply to a restart, so this is sent, not confirmed.",
+  "settingsSecuritySection": "Radio access",
+  "settingsPinIntro": "A pairing PIN gates a new Bluetooth pairing to this radio. The radio still keeps its own list of bonded devices.",
+  "settingsPinCurrent": "Pairing PIN",
+  "settingsPinNone": "No PIN set",
+  "settingsPinSet": "Set a new PIN",
+  "settingsPinRemove": "Remove the PIN",
+  "settingsPinHint": "Six digits",
+  "settingsPinBad": "A PIN is exactly six digits.",
+  "settingsPinDone": "PIN set. A new pairing needs it now.",
+  "settingsPinRemoved": "PIN removed. Pairing no longer asks for one.",
+  "settingsPinConfirmRemove": "Remove the pairing PIN? Anyone in range could offer to pair, and the radio would still keep its own device list.",
+  "repeaterSession": "Repeater session",
+  "repeaterSessionIntro": "A password opens a session on this repeater. It is the repeater's own secret, kept between it and you; the app does not store it.",
+  "repeaterSignIn": "Sign in",
+  "repeaterSignOut": "Sign out",
+  "repeaterPasswordHint": "Repeater password",
+  "repeaterSignedIn": "Signed in (permissions 0x{perm})",
+  "repeaterRefused": "The repeater refused that password.",
+  "repeaterNoAnswer": "No answer. The repeater may be out of reach.",
+  "repeaterSignOutDone": "Signed out.",
+  "actionForward": "Forward",
+  "actionForwardSub": "Into another conversation's composer.",
+  "forwardNoTarget": "Nothing to forward into: no channel and no contact.",
+  "forwardDone": "Forwarded into that thread's composer, where you can edit it before sending.",
+  "forwardFailed": "Could not write the draft: the sealed store is not open on this device.",
+  "placeConfirmToSender": "Confirm to the sender",
+  "placeRefuteToSender": "Refute to the sender",
+  "placeSentDirect": "Sent to the sender as a direct message.",
+  "placeNoSenderKey": "This place came without a key, so there is nobody to address directly.",
+  "dmWaiting": "Waiting for the message above to settle. One message per contact at a time keeps the radio able to say which one was answered.",
+  "settingsHubFirmware": "Firmware",
+  "firmwareTitle": "Firmware",
+  "firmwareIntro": "What this radio is running, and what this app will do about it. Nothing on this page installs anything.",
+  "firmwareRadioLabel": "Radio firmware",
+  "firmwareAppLabel": "This app",
+  "firmwareOtaSupported": "built with over-the-air update support",
+  "firmwareOtaAbsent": "this build has no over-the-air update",
+  "firmwareOtaUnknown": "not known yet: the radio answers on first contact",
+  "firmwareNoInstallWhy": "Installing is not offered from the app. An install consumes the radio's queued messages down to a handful of frames, and nothing in the app can yet re-sync the messages the radio would discard. A restart from Diagnostics is the only radio action offered, and it is not an install.",
+  "firmwareOtaLabel": "Over-the-air update",
+  "deviceRadio2Seen": "second profile: heard {when}",
+  "@deviceRadio2Seen": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceRadio2Never": "second profile: nothing heard this session",
+  "deviceRadio2Note": "A second profile takes 96-99 % of the radio's transmit time (measured over 100 packets), which is why switching it is set on the radio and not here. Frames from both profiles are read; the second profile's own parameters are not shown."
 }

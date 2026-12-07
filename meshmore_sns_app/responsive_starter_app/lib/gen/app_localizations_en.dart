@@ -4049,6 +4049,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rxViaUnknown => 'an unreported radio';
 
   @override
+  String diagnosticsFramesDroppedLine(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count frames arrived in part: a step of each failed, so their data may be incomplete',
+      one:
+          '1 frame arrived in part: a step of it failed, so its data may be incomplete',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String diagnosticsFramingLine(
       String truncated, String trailing, Object empty) {
     return 'incomplete frames: $truncated cut short, $trailing with bytes left over, $empty empty';
@@ -4574,7 +4587,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String diagnosticsRadioChangedLine(String previous, String current) {
-    return 'This radio is not the one this app last used ($previous then, $current now). Its history is not carried over.';
+    return 'This radio is not the one this app last used ($previous then, $current now). Your history, tags, favourites and blocks stay, because they belong to the app. The contact table, channels and radio settings come from the radio, so they are this one\'s.';
   }
 
   @override
@@ -5972,4 +5985,194 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get failureCommandDisabled =>
       'This radio has that command switched off, so it refused. Nothing is wrong with the link.';
+
+  @override
+  String get nodeShareContact => 'Share this contact';
+
+  @override
+  String get nodeShareContactHint => 'A link the other side can import.';
+
+  @override
+  String get nodeShareContactFailed =>
+      'The radio did not hand over the contact.';
+
+  @override
+  String get shareLinkSheetTitle => 'Contact link';
+
+  @override
+  String get shareLinkCopied => 'Copied.';
+
+  @override
+  String get deviceContactsImport => 'Import a link';
+
+  @override
+  String get deviceContactsImportHint => 'Paste a meshcore:// link';
+
+  @override
+  String get deviceContactsImportBad => 'That is not a contact link.';
+
+  @override
+  String get deviceContactsImportDone =>
+      'Sent to the radio. It is in the list when the radio confirms.';
+
+  @override
+  String get diagnosticsRestartRadio => 'Restart the radio';
+
+  @override
+  String get diagnosticsRestartConfirm =>
+      'Restart this radio now? The link drops for a few seconds while it boots, and anything queued on it is lost.';
+
+  @override
+  String get diagnosticsRestartSent =>
+      'Restart sent. The link will drop and come back on its own.';
+
+  @override
+  String get diagnosticsRestartNoReply =>
+      'The radio takes no reply to a restart, so this is sent, not confirmed.';
+
+  @override
+  String get settingsSecuritySection => 'Radio access';
+
+  @override
+  String get settingsPinIntro =>
+      'A pairing PIN gates a new Bluetooth pairing to this radio. The radio still keeps its own list of bonded devices.';
+
+  @override
+  String get settingsPinCurrent => 'Pairing PIN';
+
+  @override
+  String get settingsPinNone => 'No PIN set';
+
+  @override
+  String get settingsPinSet => 'Set a new PIN';
+
+  @override
+  String get settingsPinRemove => 'Remove the PIN';
+
+  @override
+  String get settingsPinHint => 'Six digits';
+
+  @override
+  String get settingsPinBad => 'A PIN is exactly six digits.';
+
+  @override
+  String get settingsPinDone => 'PIN set. A new pairing needs it now.';
+
+  @override
+  String get settingsPinRemoved =>
+      'PIN removed. Pairing no longer asks for one.';
+
+  @override
+  String get settingsPinConfirmRemove =>
+      'Remove the pairing PIN? Anyone in range could offer to pair, and the radio would still keep its own device list.';
+
+  @override
+  String get repeaterSession => 'Repeater session';
+
+  @override
+  String get repeaterSessionIntro =>
+      'A password opens a session on this repeater. It is the repeater\'s own secret, kept between it and you; the app does not store it.';
+
+  @override
+  String get repeaterSignIn => 'Sign in';
+
+  @override
+  String get repeaterSignOut => 'Sign out';
+
+  @override
+  String get repeaterPasswordHint => 'Repeater password';
+
+  @override
+  String repeaterSignedIn(Object perm) {
+    return 'Signed in (permissions 0x$perm)';
+  }
+
+  @override
+  String get repeaterRefused => 'The repeater refused that password.';
+
+  @override
+  String get repeaterNoAnswer => 'No answer. The repeater may be out of reach.';
+
+  @override
+  String get repeaterSignOutDone => 'Signed out.';
+
+  @override
+  String get actionForward => 'Forward';
+
+  @override
+  String get actionForwardSub => 'Into another conversation\'s composer.';
+
+  @override
+  String get forwardNoTarget =>
+      'Nothing to forward into: no channel and no contact.';
+
+  @override
+  String get forwardDone =>
+      'Forwarded into that thread\'s composer, where you can edit it before sending.';
+
+  @override
+  String get forwardFailed =>
+      'Could not write the draft: the sealed store is not open on this device.';
+
+  @override
+  String get placeConfirmToSender => 'Confirm to the sender';
+
+  @override
+  String get placeRefuteToSender => 'Refute to the sender';
+
+  @override
+  String get placeSentDirect => 'Sent to the sender as a direct message.';
+
+  @override
+  String get placeNoSenderKey =>
+      'This place came without a key, so there is nobody to address directly.';
+
+  @override
+  String get dmWaiting =>
+      'Waiting for the message above to settle. One message per contact at a time keeps the radio able to say which one was answered.';
+
+  @override
+  String get settingsHubFirmware => 'Firmware';
+
+  @override
+  String get firmwareTitle => 'Firmware';
+
+  @override
+  String get firmwareIntro =>
+      'What this radio is running, and what this app will do about it. Nothing on this page installs anything.';
+
+  @override
+  String get firmwareRadioLabel => 'Radio firmware';
+
+  @override
+  String get firmwareAppLabel => 'This app';
+
+  @override
+  String get firmwareOtaSupported => 'built with over-the-air update support';
+
+  @override
+  String get firmwareOtaAbsent => 'this build has no over-the-air update';
+
+  @override
+  String get firmwareOtaUnknown =>
+      'not known yet: the radio answers on first contact';
+
+  @override
+  String get firmwareNoInstallWhy =>
+      'Installing is not offered from the app. An install consumes the radio\'s queued messages down to a handful of frames, and nothing in the app can yet re-sync the messages the radio would discard. A restart from Diagnostics is the only radio action offered, and it is not an install.';
+
+  @override
+  String get firmwareOtaLabel => 'Over-the-air update';
+
+  @override
+  String deviceRadio2Seen(String when) {
+    return 'second profile: heard $when';
+  }
+
+  @override
+  String get deviceRadio2Never => 'second profile: nothing heard this session';
+
+  @override
+  String get deviceRadio2Note =>
+      'A second profile takes 96-99 % of the radio\'s transmit time (measured over 100 packets), which is why switching it is set on the radio and not here. Frames from both profiles are read; the second profile\'s own parameters are not shown.';
 }

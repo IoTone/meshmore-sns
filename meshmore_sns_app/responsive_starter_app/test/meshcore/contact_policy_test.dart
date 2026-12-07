@@ -380,4 +380,173 @@ void main() {
       mc.dispose();
     });
   });
+
+  group('sharing a contact as a link', () {
+    /// `RESP_CODE_EXPORT_CONTACT` (0x0B): opcode + the advert packet.
+    Uint8List exportedFrame(int len) => Uint8List.fromList(<int>[
+          0x0B,
+          for (int i = 0; i < len; i++) (0x40 + i) & 0xFF,
+        ]);
+
+    test('the link carries the radio\'s own advert packet', () async {
+      final FakeMeshcoreTransport fake = FakeMeshcoreTransport(connected: true);
+      final MeshcoreController mc = await connected(fake);
+      const String key =
+          'aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899';
+      final Future<String?> pending = mc.exportContactLink(key);
+      await settle();
+      expect(
+          fake.sent.any((Uint8List f) =>
+              f.isNotEmpty && f[0] == MeshcoreCommand.exportContact.code),
+          isTrue);
+      // A real advert packet is at least kImportContactMin bytes.
+      fake.emit(exportedFrame(kImportContactMin));
+      final String? link = await pending;
+      expect(link, isNotNull);
+      expect(link!.startsWith(MeshcoreController.contactLinkPrefix), isTrue);
+      expect((link.length - MeshcoreController.contactLinkPrefix.length),
+          kImportContactMin * 2,
+          reason: 'the link is the packet, not a record this app invented');
+      // And it reads back: the same bytes, in the size the radio accepts.
+      expect(MeshcoreController.parseContactLink(link),
+          hasLength(kImportContactMin));
+      mc.dispose();
+    });
+
+    test('a link or a bare hex packet both read, a bad one does not', () {
+      final String hex = 'ab' * 100;
+      expect(MeshcoreController.parseContactLink('meshcore://${hex.toUpperCase()}'),
+          hasLength(100));
+      expect(MeshcoreController.parseContactLink(hex), hasLength(100));
+      // Too short for the firmware, odd length, a non-hex character.
+      expect(MeshcoreController.parseContactLink('meshcore://abcd'), isNull);
+      expect(MeshcoreController.parseContactLink('abc'), isNull);
+      expect(MeshcoreController.parseContactLink('zz' * 100), isNull);
+    });
+
+    test('an import asks the radio and reads the table back', () async {
+      final FakeMeshcoreTransport fake = FakeMeshcoreTransport(connected: true);
+      final MeshcoreController mc = await connected(fake);
+      fake.sent.clear();
+      expect(await mc.importContactLink('meshcore://${'ab' * 100}'), isTrue);
+      expect(
+          fake.sent.any((Uint8List f) =>
+              f.isNotEmpty && f[0] == MeshcoreCommand.importContact.code),
+          isTrue);
+      expect(
+          fake.sent.any((Uint8List f) =>
+              f.isNotEmpty && f[0] == MeshcoreCommand.getContacts.code),
+          isTrue,
+          reason: 'the radio stores it, so the app asks for the table');
+      expect(await mc.importContactLink('nonsense'), isFalse);
+      mc.dispose();
+    });
+  });
+
+  test('the pairing PIN is written, and the readout is re-read', () async {
+    final FakeMeshcoreTransport fake = FakeMeshcoreTransport(connected: true);
+    final MeshcoreController mc = await connected(fake);
+    fake.sent.clear();
+    expect(await mc.setDevicePin(123456), isTrue);
+    final Uint8List set = fake.sent.firstWhere((Uint8List f) =>
+        f.isNotEmpty && f[0] == MeshcoreCommand.setDevicePin.code);
+    expect(set.length, 5, reason: 'opcode plus a four-byte PIN');
+    expect(set[1] | (set[2] << 8) | (set[3] << 16) | (set[4] << 24), 123456);
+    expect(
+        fake.sent.any((Uint8List f) =>
+            f.isNotEmpty && f[0] == MeshcoreCommand.deviceQuery.code),
+        isTrue,
+        reason: 'the radio clamps and may refuse, so its value is the truth');
+    // The codec refuses anything that is neither 0 nor six digits.
+    expect(await mc.setDevicePin(12345), isFalse);
+    mc.dispose();
+  });
+
+  group('a repeater session', () {
+    /// `PUSH_CODE_LOGIN_SUCCESS` (0x85) legacy form:
+    /// `[85][permissions][prefix 6]`.
+    Uint8List loginFrame(List<int> prefix, {bool success = true, int perm = 1}) =>
+        Uint8List.fromList(<int>[
+          success ? 0x85 : 0x86,
+          if (success) perm else 0,
+          ...prefix,
+        ]);
+
+    test('a sign-in reports what the repeater granted', () async {
+      final FakeMeshcoreTransport fake = FakeMeshcoreTransport(connected: true);
+      final MeshcoreController mc = await connected(fake);
+      const String key =
+          'a1b2c3d4e5f600112233445566778899aabbccddeeff00112233445566778899';
+      final Future<LoginResult?> pending = mc.loginRepeater(key, 'hunter2');
+      await settle();
+      expect(
+          fake.sent.any((Uint8List f) =>
+              f.isNotEmpty && f[0] == MeshcoreCommand.sendLogin.code),
+          isTrue);
+      fake.emit(loginFrame(<int>[0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6], perm: 3));
+      final LoginResult? r = await pending;
+      expect(r, isNotNull);
+      expect(r!.success, isTrue);
+      expect(r.permissions, 3);
+      mc.dispose();
+    });
+
+    test('a refusal is the answer, not a lost request', () async {
+      final FakeMeshcoreTransport fake = FakeMeshcoreTransport(connected: true);
+      final MeshcoreController mc = await connected(fake);
+      const String key =
+          'a1b2c3d4e5f600112233445566778899aabbccddeeff00112233445566778899';
+      final Future<LoginResult?> pending = mc.loginRepeater(key, 'wrong');
+      await settle();
+      fake.emit(loginFrame(<int>[0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6],
+          success: false));
+      final LoginResult? r = await pending;
+      expect(r, isNotNull);
+      expect(r!.success, isFalse);
+      mc.dispose();
+    });
+
+    test('a password the firmware would truncate is never sent', () async {
+      final FakeMeshcoreTransport fake = FakeMeshcoreTransport(connected: true);
+      final MeshcoreController mc = await connected(fake);
+      const String key =
+          'a1b2c3d4e5f600112233445566778899aabbccddeeff00112233445566778899';
+      fake.sent.clear();
+      expect(await mc.loginRepeater(key, 'x' * (kLoginPasswordMax + 1)), isNull,
+          reason: 'the firmware cuts at 15 bytes, which would be a different '
+              'password');
+      expect(
+          fake.sent.any((Uint8List f) =>
+              f.isNotEmpty && f[0] == MeshcoreCommand.sendLogin.code),
+          isFalse);
+      mc.dispose();
+    });
+  });
+
+  test('one message in flight per contact, so the ACK table keeps its slots',
+      () async {
+    final FakeMeshcoreTransport fake = FakeMeshcoreTransport(connected: true);
+    final MeshcoreController mc = await connected(fake);
+    const String peer =
+        '7778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f90919293949596';
+    expect(mc.hasUnsettledDmTo(peer), isFalse);
+    final ChatMessage? first = await mc.sendDirectText(peer, 'one');
+    expect(first, isNotNull);
+    expect(mc.hasUnsettledDmTo(peer), isTrue,
+        reason: 'the row is sending, so the contact has an unanswered entry');
+    // The composer refuses a second message to the same contact while one is
+    // unsettled; the controller allows it, because a diagnostic that measures
+    // several messages to one node is a legitimate caller.
+    expect(await mc.sendDirectText(peer, 'two'), isNotNull);
+    // The backstop is the radio's ACK table: eight entries, four kept for the
+    // app. A fifth unsettled message is refused rather than evicting an entry
+    // the radio needs to attribute an answer.
+    for (int i = 0; i < 8 && mc.unsettledOutgoingCount < 4; i++) {
+      await mc.sendDirectText(peer, 'filler $i');
+    }
+    expect(mc.unsettledOutgoingCount, 4);
+    expect(await mc.sendDirectText(peer, 'over the ceiling'), isNull);
+    expect(mc.unsettledOutgoingCount, 4, reason: 'a refusal sends nothing');
+    mc.dispose();
+  });
 }
