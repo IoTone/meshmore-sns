@@ -35,6 +35,7 @@ class MmType {
     this.upperHeadings = false,
     this.headingTracking = 1.0,
     this.slashedZero = false,
+    this.sansLabels = false,
   });
 
   final String? displayFamily;
@@ -52,6 +53,18 @@ class MmType {
   /// Evangelion "SOUND ONLY" motif). Applied by components via
   /// `FontFeature.slashedZero()` when the face supports it.
   final bool slashedZero;
+
+  /// R68 — draw section labels in the platform UI face instead of the
+  /// mono/heading face. Off for the six older presets (their labels are
+  /// mono or Saira by design); Studio turns it on so **words are always
+  /// sans and only machine data is mono** (the Studio type-role rule).
+  final bool sansLabels;
+
+  /// R74 -- the face for *words* that older skins deliberately set in
+  /// mono (docs titles, HUD headings, readout labels, boot lines): null
+  /// (the theme's UI face) when [sansLabels] is on, [monoFamily] otherwise.
+  /// Use it for prose; keep `monoFamily` for machine data.
+  String? get wordsMono => sansLabels ? null : monoFamily;
 }
 
 /// Panel/edge treatment.
@@ -63,6 +76,10 @@ class MmShape {
     required this.borderWidth,
     this.hairlineWidth = 1.0,
     this.squareControls = false,
+    this.dimmedBasemap = false,
+    this.vectorBasemap = false,
+    this.tintedHeaders = false,
+    this.swipeNavigation = true,
   });
 
   final MmCorner corner;
@@ -82,6 +99,31 @@ class MmShape {
   /// Explicit rather than inferred from `cornerSize == 0`, because
   /// SEELE/DR Pop/Recon are sharp *panels* yet were never square chips.
   final bool squareControls;
+
+  /// R70/R79 — draw map raster tiles through a hue-preserving dim (see
+  /// `mmDimTileFilter`) so a pale basemap sits under a dark chrome. It
+  /// dims, it does not de-colour: map imagery is content, and the theme's
+  /// no-accent rule is about chrome, not about the map. Off for the six
+  /// older presets.
+  final bool dimmedBasemap;
+
+  /// R80 — render the basemap from a vector style instead of drawing raster
+  /// tiles (and instead of [dimmedBasemap], which becomes the fallback if
+  /// the bundled style cannot be loaded). Studio only: it is what makes the
+  /// map sharp at every zoom, keeps content colour without a filter, and
+  /// stores far fewer bytes offline.
+  final bool vectorBasemap;
+
+  /// R77 — a collapsible group's header row sits on `MmTokens.raised`, one
+  /// tonal step above the page, so the header (not a rule) says where a
+  /// group starts. Studio only; the six older presets keep a flat header.
+  final bool tintedHeaders;
+
+  /// R78 — the primary views can be changed by swiping (the shell
+  /// `PageView`, and the Map tab's edge bands). Studio turns it off: its
+  /// only view switcher is the 48dp strip under the app bar. Back and the
+  /// strip are unaffected. True for the six older presets.
+  final bool swipeNavigation;
 }
 
 /// Retro-futuristic chrome. All default to "off" so a calm concept
@@ -248,6 +290,7 @@ MmSkin mmSkinFor(MmThemePreset preset) {
           monoFamily: 'JetBrains Mono',
           upperHeadings: true,
           headingTracking: 1.2,
+          sansLabels: true,
         ),
         shape: const MmShape(
           corner: MmCorner.sharp,
@@ -255,6 +298,10 @@ MmSkin mmSkinFor(MmThemePreset preset) {
           borderWidth: 1,
           hairlineWidth: 1,
           squareControls: true,
+          dimmedBasemap: true,
+          vectorBasemap: true,
+          tintedHeaders: true,
+          swipeNavigation: false,
         ),
         ornament: _calmOrnament,
       );

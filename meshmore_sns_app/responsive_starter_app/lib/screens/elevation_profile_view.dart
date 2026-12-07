@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../gen/app_localizations.dart';
 import '../meshcore/discovered_node.dart';
 import '../meshcore/meshcore_controller.dart';
+import '../ui/mm_shape.dart';
 
 /// R45 — exploratory altitude-profile view. **Not** meant to be
 /// useful (most peers plot in the "?" band until each one's
@@ -172,13 +173,13 @@ class _ElevationProfileViewState extends State<ElevationProfileView>
             color: Colors.transparent,
             child: InkWell(
               onTap: _refreshSelfTelemetry,
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: mmRadius(context, 6),
               child: Container(
                 padding: const EdgeInsets.symmetric(
                     horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: cs.surface.withValues(alpha: .85),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: mmRadius(context, 6),
                   border: Border.all(
                       color: cs.outline.withValues(alpha: .55)),
                 ),
@@ -196,7 +197,7 @@ class _ElevationProfileViewState extends State<ElevationProfileView>
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
-                          const Text('SELF TELEMETRY'),
+                          Text(l.elevationSelfTelemetry),
                           const SizedBox(width: 4),
                           if (_polling)
                             SizedBox(
@@ -212,11 +213,13 @@ class _ElevationProfileViewState extends State<ElevationProfileView>
                       ),
                       const SizedBox(height: 2),
                       Text(selfAlt != null
-                          ? 'alt: ${selfAlt.toStringAsFixed(0)} m'
-                          : 'alt: —'),
+                          ? l.elevationSelfAlt(selfAlt.toStringAsFixed(0))
+                          : l.elevationSelfAltUnknown),
                       if (selfTemp != null)
-                        Text('temp: ${selfTemp.toStringAsFixed(1)} °C'),
-                      Text(_polling ? 'polling…' : 'tap to update'),
+                        Text(l.elevationSelfTemp(selfTemp.toStringAsFixed(1))),
+                      Text(_polling
+                          ? l.elevationPolling
+                          : l.elevationTapToUpdate),
                     ],
                   ),
                 ),

@@ -6,10 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../gen/app_localizations.dart';
+import '../theme/mm_skin.dart';
 import '../ui/mm_scaffold.dart';
 import '../meshcore/battery_model.dart';
 import '../meshcore/device_power_specs.dart';
 import '../meshcore/meshcore_controller.dart';
+import '../ui/mm_shape.dart';
 
 /// Battery-life analysis for the connected device.
 ///
@@ -195,7 +197,7 @@ class _EstimateCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(alpha: .4),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: mmRadius(context, 12),
         border: Border.all(color: cs.outline.withValues(alpha: .35)),
       ),
       child: Column(
@@ -236,13 +238,9 @@ class _EstimateCard extends StatelessWidget {
                 cs),
           if (est.method == BatteryMethod.rated)
             _kv(l.batteryBasis, l.batteryBasisRated, cs),
-          if (est.method == BatteryMethod.none && est.charging != true)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(l.batteryEstimating,
-                  style: TextStyle(
-                      color: cs.onSurfaceVariant, fontSize: 12)),
-            ),
+          // No second "gathering" caption here: with no estimate and no
+          // method the headline branch above already says it (the card
+          // used to print the same sentence twice).
         ],
       ),
     );
@@ -282,7 +280,7 @@ class _ConfidenceBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: v.$2.withValues(alpha: .15),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: mmRadius(context, 20),
         border: Border.all(color: v.$2.withValues(alpha: .5)),
       ),
       child: Text(
@@ -312,7 +310,7 @@ class _SpecCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(alpha: .4),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: mmRadius(context, 12),
         border: Border.all(color: cs.outline.withValues(alpha: .35)),
       ),
       child: Column(
@@ -350,7 +348,7 @@ class _SpecCard extends StatelessWidget {
                     l.batterySpecDraw(rx.round()),
                     style: TextStyle(
                         color: cs.onSurfaceVariant,
-                        fontFamily: 'JetBrains Mono')),
+                        fontFamily: context.skin.type.wordsMono)),
               ),
             if (spec.notes != null)
               Padding(

@@ -38,7 +38,7 @@ pushed via `go_router`.
 | 2 | **Chat** | Full chat for the active channel, with channel-selector chip strip on top. Per-channel TTS toggle in the header. | R6, R5 |
 | 3 | **Nodes** | Discovered peers with signal strength, distance estimate, last-heard, and a hook for the future live map (F1). | R6 |
 | 3a | **Hyperlocal grid** | The radar and the other map views, as the tab after Nodes (issue #4). Offline = empty radar + "Not Connected to Mesh"; the view choice lasts the session, launch resets to radar. | R18, R25, R27 |
-| 3b | **Map** | The street map as its own page after the grid (R61). Pan/zoom owns every horizontal drag, so the shell's swipe is **locked on this tab** (leave via Back or the view strip). A corner button opens Settings → Offline maps. Same in every skin: `HomeShell` does not read the skin to build pages. | R25, R61 |
+| 3b | **Map** | The street map as its own page after the grid (R61). Pan/zoom owns every horizontal drag, so the shell's `PageView` swipe is **locked on this tab** and the map owns the middle of the screen. A 24dp **edge band** on each side (R67) changes view by an inward fling: left edge to the previous view, right edge to the next. Back and the view strip also leave. A corner button opens Settings → Offline maps. Same in every skin: `HomeShell` does not read the skin to build pages. | R25, R61 |
 | 4 | **Settings** (hub) | Entry point to the three sub-screens below. | R3,R4,R5,R7,R12,R13,R14 |
 | 5 | **About / Terms** | App info + legal. | R9, R10 |
 
@@ -54,15 +54,23 @@ swipe pages):
 
 ### Navigation gestures (R11)
 
-- Horizontal swipe between the primary views (locked while a pan/zoom map is showing: the Map tab, and the grid's street-map/globe views).
+- Horizontal swipe between the primary views (locked while a pan/zoom map is showing: the Map tab, and the grid's street-map/globe views). On the Map tab an inward fling from a 24dp screen-edge band still changes view (R67); the grid's panning views have no edge band yet and are left by Back or the view strip.
 - **Swipe is the way.** There is no menu, sheet or drawer that switches
   views (R64; the long-press quick-nav sheet and the hamburger were
   removed). Under the app bar a **view strip** shows one icon per view with
   the current one in the accent. Each icon is a 48x48 button with the
   view's title as its semantic label and tooltip and `selected` on the
   current one, so it is the non-gesture path for screen readers, switch
-  access and the locked Map tab. It scrolls sideways below 8x48dp
-  (320dp phones) and keeps the current view in sight.
+  access and the locked Map tab. The six cells share the full
+  width equally (R86), with no dead space at either edge; it scrolls
+  sideways only below 6x48dp (288dp) and keeps the current view in sight.
+- **Six views (R85).** Dashboard, Chat, Nodes, Grid, Map, Settings. Docs and
+  the information page used to be the seventh and eighth tabs, which put
+  static content on the same footing as the things a person switches
+  between mid-conversation. They are now rows in the Settings hub, as
+  peers (R86): **Docs** (`/settings/docs`) and **Information**
+  (`/settings/about`, the brand/version block and the licences page).
+  Nothing was deleted, it moved.
 - App-bar trailing area shows live status pills: BLE link state, channel,
   TTS on/off.
 
@@ -155,7 +163,9 @@ sound-dependence.
   sound for the audio pack.
 - **Contrast & targets.** AA+ (target ≥7:1 for primary text on the
   dark grounds); interactive targets ≥ 48 dp; one-handed reach;
-  usable with gloves.
+  usable with gloves. (R69: the last 28-36dp icon buttons, in chat/DM message actions,
+  the dashboard refresh, the equal-grid and fabric-survey controls and the
+  dense audio toggle, are 48x48; the glyphs are unchanged.)
 - **Semantics.** All actionable widgets carry `Semantics` labels;
   swipe navigation (R11) has an accessible equivalent (the R64 view strip:
   labelled 48dp buttons) so it is not gesture-only.
@@ -191,9 +201,55 @@ luminance), a `hairline` (1px, `MmShape.hairlineWidth`) and
 `onAccent`/`fgDisabled`; the six older presets *derive* these from their
 nine colours and look exactly as before. `MmShape.squareControls` makes
 Material's own controls square for Studio only. Grouped surfaces use
-`MmCollapsibleSection` (label + chevron + hairline, 48dp row, content not
-built when closed), first applied to Location settings. Studio reuses the
+`MmCollapsibleSection` (label + chevron, 48dp row, content not built when
+closed, then ONE hairline at the END of the group (R77): a divider never
+sits between a header and its own content; Studio also tints the header
+row with `raised`, one tonal step, via `MmShape.tintedHeaders`), applied to Location settings, Device configuration
+and Personalization. Which groups are folded is persisted per stable id
+(R65, `MmCollapseController`, default open). Studio cards and the
+app bar (with its view strip) end in a 1px hairline (R66). Studio reuses the
 Hyperlocal audio pack and the neutral haptic profile.
+From R68 Studio has **no hue at all**: the accent is a light grey (`#D0D0D0`),
+alert and ok are low-saturation tints, and selection is shown by lightness.
+Studio has its own dashboard (R68): a quiet status row, peers in range, then
+collapsible Radio / Location / Recent sections, with the type rule *words are
+sans, only machine data is mono*.
+
+#### Type rule (Studio, R71-R74): words sans, machine data mono
+
+Studio (`MmType.sansLabels`) draws **words in the UI sans face** and
+**machine data in JetBrains Mono**. The older six skins keep their own
+type unchanged (mono is their identity), so the rule is a Studio rule.
+
+| Mono (machine data) | Sans (words) |
+|---|---|
+| pubkeys, short ids, hashes, channel keys and PSK hex, share URIs | message bodies, sender and channel names |
+| frequency, bandwidth, SF, CR, TX power, voltage, battery % | button, tab, section and chip labels |
+| latitude / longitude, altitude, distances | descriptions, help text, empty states, dialogs |
+| SNR / RSSI, hop counts and paths, `flood`, packet or JSON hex | docs hub titles and card text |
+| timestamps | boot overlay lines, readout labels, status pills |
+
+R75 adds two rules the device pass forced:
+
+- **A mono column is self-aligning, so it needs no fixed width.** A
+  fixed-width stamp box (`SizedBox(width: 64/70)`) is narrower than its
+  own 8-character `HH:MM:SS` stamp at 12pt, leaving ~3dp of gap and no
+  headroom for text scaling. Recent rows are now `Text(stamp)` +
+  `SizedBox(width: 10)` + `Expanded(body)`.
+- **Brand copy comes from the arb, never a literal.** The splash
+  subtitle was a hardcoded Japanese string, so an English device showed
+  Japanese while `appSubtitle` already had `Socialrobot Network
+  Service`. The splash is the `home:` of a `MaterialApp` that installs
+  the locale delegates, so `AppLocalizations.of(context)` resolves
+  there.
+
+Mechanism: prose that older skins set in mono uses `skin.type.wordsMono`
+(null under Studio, `monoFamily` otherwise); data keeps `monoFamily` or a
+literal `'JetBrains Mono'`. Chat rows: `StudioMessageRow` (sender above
+body, time and meta mono). Enforced by `test/ui/type_rule_guard_test.dart`
+(which skins turn words sans, a docs-hub probe, and a per-file ratchet on
+literal `'JetBrains Mono'`). Judging whether a literal is data or prose
+is not testable; sites left in mono on purpose are listed in STATUS.
 
 #### Palette — token contract (preset-independent)
 

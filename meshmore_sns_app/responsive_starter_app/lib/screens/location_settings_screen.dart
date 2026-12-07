@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../gen/app_localizations.dart';
+import '../ui/mm_collapse_controller.dart';
 import '../ui/mm_collapsible.dart';
 import '../ui/mm_scaffold.dart';
 import '../meshcore/auto_publish_controller.dart';
 import '../meshcore/meshcore_controller.dart';
 import '../perms/location_service.dart';
 import '../perms/permissions_service.dart';
+import '../ui/mm_shape.dart';
 
 /// R36 — App settings → Auto-publish location.
 ///
@@ -111,6 +113,7 @@ class LocationSettingsScreen extends StatelessWidget {
               ),
             ),
             MmCollapsibleSection(
+              id: MmGroupIds.locAutoPublish,
               title: l.locGroupAutoPublish,
               children: <Widget>[
                 // Master toggle.
@@ -157,6 +160,7 @@ class LocationSettingsScreen extends StatelessWidget {
             // choice from auto-publish: it needs no GPS permission and
             // works with the master toggle off.
             MmCollapsibleSection(
+              id: MmGroupIds.locBeacon,
               title: l.locGroupBeacon,
               children: <Widget>[
                 Consumer<MeshcoreController>(
@@ -176,6 +180,7 @@ class LocationSettingsScreen extends StatelessWidget {
               ],
             ),
             MmCollapsibleSection(
+              id: MmGroupIds.locManual,
               title: l.locGroupManual,
               children: <Widget>[
                 // "Publish now" — manual trigger so the user can verify.
@@ -196,7 +201,7 @@ class LocationSettingsScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: cs.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: mmRadius(context, 6),
                         border: Border.all(
                             color: cs.outline.withValues(alpha: .35)),
                       ),

@@ -5,7 +5,6 @@ import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../app_state_model.dart';
 import '../bot/bot_bridge.dart';
 import '../bot/bot_controller.dart';
 import '../cue/cue_bridge.dart';
@@ -17,7 +16,6 @@ import '../meshcore/meshcore_controller.dart';
 import '../screens/chat_screen.dart';
 import 'boot_overlay.dart';
 import '../screens/dashboards/dashboard_host.dart';
-import '../screens/docs_hub_screen.dart';
 import '../screens/grid_screen.dart';
 import '../screens/map_screen.dart';
 import '../screens/nodes_screen.dart';
@@ -25,11 +23,15 @@ import '../theme/mm_skin.dart';
 import '../theme/theme_controller.dart';
 import '../ui/mm_components.dart';
 import '../ui/mm_scaffold.dart';
+import '../ui/mm_shape.dart';
 
 /// The primary views (R8 dashboard is the home / first page; the
 /// hyperlocal grid follows Nodes — issue #4; R53 adds the Docs tab,
 /// sitting after Settings; R61 adds the Map tab right after the grid).
-enum MmView { dashboard, chat, nodes, grid, map, settings, docs, about }
+/// R85 - six views, the ones a person switches between. Docs and the
+/// information page were top-level views; they are static content, so they
+/// are rows in the Settings hub instead (R86: peers, Docs then Information).
+enum MmView { dashboard, chat, nodes, grid, map, settings }
 
 extension on MmView {
   /// Localised tab label. Pass `AppLocalizations.of(context)` from the
@@ -41,9 +43,7 @@ extension on MmView {
         MmView.nodes => l.tabNodes,
         MmView.grid => l.gridTitle,
         MmView.map => l.tabMap,
-        MmView.docs => l.tabDocs,
         MmView.settings => l.tabSettings,
-        MmView.about => l.tabAbout,
       };
   IconData get icon => switch (this) {
         MmView.dashboard => Icons.dashboard_outlined,
@@ -51,9 +51,7 @@ extension on MmView {
         MmView.nodes => Icons.hub_outlined,
         MmView.grid => Icons.radar,
         MmView.map => Icons.map_outlined,
-        MmView.docs => Icons.menu_book_outlined,
         MmView.settings => Icons.settings_outlined,
-        MmView.about => Icons.info_outline,
       };
 }
 
@@ -132,10 +130,22 @@ class _HomeShellState extends State<HomeShell>
     }
   }
 
+  /// R67 — an edge swipe on a surface that locks the PageView: one view
+  /// back (-1) or forward (+1), clamped to the ends.
+  void _edgeSwipe(int delta) {
+    final int to = (_index + delta).clamp(0, MmView.values.length - 1);
+    if (to != _index) {
+      _goTo(to,
+          reduceMotion: context.read<ThemeController>().reduceMotion);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l = AppLocalizations.of(context);
     final MmView current = MmView.values[_index];
+    // R78: Studio has no swipe navigation, only the view strip.
+    final bool swipe = context.skin.shape.swipeNavigation;
     // Root back handling (R11): from a non-Dashboard tab, Back returns
     // to the Dashboard instead of trying to pop the root route (which
     // is what crashed on Android). On the Dashboard, Back is allowed
@@ -161,14 +171,19 @@ class _HomeShellState extends State<HomeShell>
       ),
       // A grid view that pans (street map, globe, …) owns horizontal
       // drags, so the shell stops swiping while it shows; Back, the
-      // dots and quick-nav still leave the tab. The Map tab is a
-      // pan/zoom map all the time, so it is locked unconditionally.
+      // view strip and Back still leave the tab. The Map tab is a
+      // pan/zoom map all the time, so it is locked unconditionally;
+      // its edge bands (R67, MmEdgeSwipe) change view instead. Under a
+      // skin with `swipeNavigation` off (Studio, R78) the PageView never
+      // scrolls by touch and the edge bands are inert: the view strip is
+      // the only switcher.
       body: ValueListenableBuilder<bool>(
         valueListenable: GridScreen.capturesHorizontalDrag,
         builder: (BuildContext context, bool gridPans, Widget? _) =>
             PageView(
         controller: _pc,
-        physics: (gridPans && current == MmView.grid) ||
+        physics: !swipe ||
+                (gridPans && current == MmView.grid) ||
                 current == MmView.map
             ? const NeverScrollableScrollPhysics()
             : null,
@@ -184,15 +199,13 @@ class _HomeShellState extends State<HomeShell>
           }
           setState(() => _index = i);
         },
-        children: const <Widget>[
-          DashboardHost(),
-          ChatScreen(),
-          NodesScreen(),
-          GridScreen(),
-          MapScreen(),
-          _SettingsView(),
-          DocsHubScreen(),
-          _AboutView(),
+        children: <Widget>[
+          const DashboardHost(),
+          const ChatScreen(),
+          const NodesScreen(),
+          const GridScreen(),
+          MapScreen(onEdgeSwipe: swipe ? _edgeSwipe : null),
+          const _SettingsView(),
         ],
       ),
       ),
@@ -202,15 +215,14 @@ class _HomeShellState extends State<HomeShell>
   }
 }
 
-
 /// R64 — the non-gesture way to reach any view. It replaces the
 /// quick-nav sheet and the old 6 px dots (which were a 4 px-tall tap
 /// target with no semantics, so the sheet was the only accessible path).
 ///
-/// One icon per [MmView], each a 48x48 button with the view's title as
+/// One icon per [MmView], each a button at least 48x48 with the view's title as
 /// its semantic label and tooltip and `selected` on the current one. It
-/// scrolls sideways if the screen is narrower than 8 x 48dp and scrolls
-/// the current view into sight, so it never clips on a small phone.
+/// fills the full width in equal cells, and scrolls sideways (keeping the
+/// current view in sight) only if the screen is narrower than 6 x 48dp.
 class _ViewStrip extends StatefulWidget implements PreferredSizeWidget {
   const _ViewStrip({required this.index, required this.onSelect});
 
@@ -244,61 +256,76 @@ class _ViewStripState extends State<_ViewStrip> {
     }
   }
 
+  /// One view button. [width] null means "fill the Expanded slot the caller
+  /// gave me"; a number pins it (the scrolling fallback).
+  Widget _cell(MmView v, AppLocalizations l, ColorScheme cs, {double? width}) {
+    return Semantics(
+      key: _keys[v.index],
+      button: true,
+      selected: v.index == widget.index,
+      label: v.title(l),
+      excludeSemantics: true,
+      onTap: () => widget.onSelect(v.index),
+      child: Tooltip(
+        message: v.title(l),
+        excludeFromSemantics: true,
+        child: InkWell(
+          onTap: () => widget.onSelect(v.index),
+          child: SizedBox(
+            width: width,
+            height: _ViewStrip.cell,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Icon(v.icon,
+                    size: 20,
+                    color: v.index == widget.index
+                        ? cs.primary
+                        : cs.onSurface.withValues(alpha: .6)),
+                const SizedBox(height: 4),
+                Container(
+                  width: 18,
+                  height: 2,
+                  color: v.index == widget.index
+                      ? cs.primary
+                      : Colors.transparent,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme cs = Theme.of(context).colorScheme;
     final AppLocalizations l = AppLocalizations.of(context);
     return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints box) =>
-          SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minWidth: box.maxWidth),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+      builder: (BuildContext context, BoxConstraints box) {
+        // Wide enough for every cell at its minimum: the cells share the
+        // whole width equally, so no dead space at either edge (an
+        // Expanded needs a bounded main axis, hence no scroll view here).
+        if (box.maxWidth >= _ViewStrip.cell * MmView.values.length) {
+          return Row(
             children: <Widget>[
               for (final MmView v in MmView.values)
-                Semantics(
-                  key: _keys[v.index],
-                  button: true,
-                  selected: v.index == widget.index,
-                  label: v.title(l),
-                  excludeSemantics: true,
-                  onTap: () => widget.onSelect(v.index),
-                  child: Tooltip(
-                    message: v.title(l),
-                    excludeFromSemantics: true,
-                    child: InkWell(
-                      onTap: () => widget.onSelect(v.index),
-                      child: SizedBox(
-                        width: _ViewStrip.cell,
-                        height: _ViewStrip.cell,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: <Widget>[
-                            Icon(v.icon,
-                                size: 20,
-                                color: v.index == widget.index
-                                    ? cs.primary
-                                    : cs.onSurface.withValues(alpha: .6)),
-                            const SizedBox(height: 4),
-                            Container(
-                              width: 18,
-                              height: 2,
-                              color: v.index == widget.index
-                                  ? cs.primary
-                                  : Colors.transparent,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                Expanded(child: _cell(v, l, cs)),
+            ],
+          );
+        }
+        // Narrower than 6 x 48dp: fixed 48dp cells that scroll sideways.
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: <Widget>[
+              for (final MmView v in MmView.values)
+                _cell(v, l, cs, width: _ViewStrip.cell),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -312,21 +339,35 @@ class _SettingsView extends StatelessWidget {
     final MmSkin skin = context.skin;
     final bool cardRows =
         skin.shape.corner != MmCorner.sharp || skin.ornament.any;
-    final List<(IconData, String, String, String)> items =
-        <(IconData, String, String, String)>[
+    // A group label is a row with a null icon; its text sits in the
+    // subtitle slot. The label travels with its group rather than being
+    // derived from the row index: R92 shipped a switch on `i` that only
+    // matched three of the four separators, so APP, CONNECTION and ABOUT
+    // all rendered as "ABOUT" on the device (found on the phone 2026-10-21).
+    final List<(IconData?, String?, String, String)> items =
+        <(IconData?, String?, String, String)>[
+      // R92 — grouped by what the row is for, not one flat list of nine.
+      (null, null, l.settingsGroupRadio, ''),
       (Icons.router_outlined, l.settingsHubDevice, l.settingsHubDeviceSub,
           '/settings/device'),
+      (Icons.tag, l.settingsHubChannels, l.settingsHubChannelsSub,
+          '/settings/channels'),
+      (null, null, l.settingsGroupApp, ''),
       (Icons.tune, l.settingsHubApp, l.settingsHubAppSub, '/settings/app'),
       (Icons.palette_outlined, l.settingsHubProfile, l.settingsHubProfileSub,
           '/settings/profile'),
-      (Icons.tag, l.settingsHubChannels, l.settingsHubChannelsSub,
-          '/settings/channels'),
+      (Icons.map_outlined, l.settingsHubMaps, l.settingsHubMapsSub,
+          '/settings/maps'),
+      (null, null, l.settingsGroupConnect, ''),
       (Icons.bluetooth_searching, l.settingsHubDiagnostics,
           l.settingsHubDiagnosticsSub, '/settings/diagnostics'),
       (Icons.handyman_outlined, l.settingsHubTools, l.settingsHubToolsSub,
           '/settings/tools'),
-      (Icons.map_outlined, l.settingsHubMaps, l.settingsHubMapsSub,
-          '/settings/maps'),
+      (null, null, l.settingsGroupAbout, ''),
+      (Icons.menu_book_outlined, l.tabDocs, l.settingsHubDocsSub,
+          '/settings/docs'),
+      (Icons.info_outline, l.settingsHubInfo, l.settingsHubInfoSub,
+          '/settings/about'),
     ];
     return MmScaffold(
       child: ListView.separated(
@@ -336,10 +377,27 @@ class _SettingsView extends StatelessWidget {
         itemCount: items.length,
         separatorBuilder: (_, __) => SizedBox(height: cardRows ? 8 : 0),
         itemBuilder: (BuildContext context, int i) {
-          final (IconData, String, String, String) it = items[i];
+          final (IconData?, String?, String, String) it = items[i];
+          if (it.$2 == null) {
+            // A group label, not a row. R92 — nine flat rows with subtitles
+            // gave no clue which of them configure the radio, which the app,
+            // which are about the build.
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                  cardRows ? 8 : 16, i == 0 ? 8 : 18, 16, 6),
+              child: Text(
+                it.$3,
+                style: TextStyle(
+                    color: skin.color.fgMuted,
+                    fontSize: 11,
+                    letterSpacing: 1.5,
+                    fontWeight: FontWeight.w600),
+              ),
+            );
+          }
           return MmListRow(
-            leading: Icon(it.$1, color: skin.color.accent),
-            title: Text(it.$2),
+            leading: Icon(it.$1!, color: skin.color.accent),
+            title: Text(it.$2!),
             subtitle: Text(it.$3,
                 style:
                     TextStyle(color: skin.color.fgMuted, fontSize: 12)),
@@ -352,99 +410,6 @@ class _SettingsView extends StatelessWidget {
   }
 }
 
-class _AboutView extends StatelessWidget {
-  const _AboutView();
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
-    final AppState app = context.watch<AppState>();
-    final AppLocalizations l = AppLocalizations.of(context);
-    return MmScaffold(
-      // Centered when it fits; scrolls when the viewport is short (small
-      // screens, or a keyboard left open while swiping over from chat —
-      // otherwise the fixed-height Column overflows into warning stripes).
-      child: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          return SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints:
-                  BoxConstraints(minHeight: constraints.maxHeight),
-              child: IntrinsicHeight(
-                child: Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text('MESHMORE SNS',
-                style: TextStyle(
-                    fontSize: 22, letterSpacing: 4, color: cs.onSurface)),
-            const SizedBox(height: 4),
-            // The EN + JP subtitles are intentionally rendered as a
-            // *pair* regardless of the active locale — the brand name
-            // is bilingual.
-            Text(l.aboutSubtitleEn,
-                style: TextStyle(
-                    fontSize: 13,
-                    color: cs.onSurface.withValues(alpha: .8))),
-            const SizedBox(height: 2),
-            Text(l.aboutSubtitleJa,
-                style: TextStyle(
-                    fontSize: 13,
-                    color: cs.onSurface.withValues(alpha: .65))),
-            const SizedBox(height: 14),
-            Text(l.aboutVersion(app.getAppVersion()),
-                style:
-                    TextStyle(color: cs.onSurface.withValues(alpha: .6))),
-            const SizedBox(height: 16),
-            Text(
-              '${l.aboutDescription}\n'
-              '${l.aboutCopyright}\n'
-              '${l.aboutLicense}',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: cs.onSurface.withValues(alpha: .65)),
-            ),
-            const SizedBox(height: 18),
-            Text(l.aboutMadeWith,
-                style: TextStyle(
-                    color: cs.onSurface.withValues(alpha: .55),
-                    fontStyle: FontStyle.italic)),
-            const SizedBox(height: 14),
-            Text(l.aboutTerms,
-                style: TextStyle(
-                    color: cs.onSurface.withValues(alpha: .4),
-                    fontSize: 11)),
-            const SizedBox(height: 18),
-            OutlinedButton.icon(
-              onPressed: () => showLicensePage(
-                context: context,
-                applicationName: l.appName,
-                applicationVersion: l.aboutVersion(app.getAppVersion()),
-                applicationLegalese: l.aboutCopyright,
-              ),
-              icon: const Icon(Icons.description_outlined, size: 18),
-              label: Text(l.aboutLicensesButton),
-            ),
-            const SizedBox(height: 10),
-            Text(l.aboutAttributions,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    color: cs.onSurface.withValues(alpha: .45),
-                    fontSize: 10.5,
-                    height: 1.4)),
-          ],
-        ),
-      ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
 
 /// Always-visible radio link state (every primary view). Tap → the
 /// Diagnostics & connect screen.
@@ -455,31 +420,32 @@ class RadioLinkIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     final MeshcoreController mc = context.watch<MeshcoreController>();
     final ColorScheme cs = Theme.of(context).colorScheme;
+    final AppLocalizations l = AppLocalizations.of(context);
 
     final ({String label, Color color, IconData icon}) v =
         switch (mc.state) {
       MeshcoreConnectionState.ready => (
-          label: 'LINKED',
+          label: l.linkChipLinked,
           color: cs.tertiary,
           icon: Icons.bluetooth_connected,
         ),
       MeshcoreConnectionState.handshaking => (
-          label: 'SYNC',
+          label: l.linkChipSync,
           color: cs.secondary,
           icon: Icons.bluetooth_searching,
         ),
       MeshcoreConnectionState.reconnecting => (
-          label: 'RETRY',
+          label: l.linkChipRetry,
           color: cs.secondary,
           icon: Icons.bluetooth_searching,
         ),
       MeshcoreConnectionState.failed => (
-          label: 'FAIL',
+          label: l.linkChipFail,
           color: cs.error,
           icon: Icons.bluetooth_disabled,
         ),
       MeshcoreConnectionState.disconnected => (
-          label: mc.isConnecting ? 'SCAN' : 'OFFLINE',
+          label: mc.isConnecting ? l.linkChipScan : l.linkChipOffline,
           color: cs.onSurfaceVariant,
           icon: Icons.bluetooth_disabled,
         ),
@@ -487,10 +453,10 @@ class RadioLinkIndicator extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Radio ${v.label}',
+      label: l.linkChipSemantics(v.label),
       child: InkWell(
         onTap: () => context.push('/settings/diagnostics'),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: mmRadius(context, 20),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(

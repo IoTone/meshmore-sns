@@ -7,6 +7,8 @@ import 'package:meshcore/meshcore.dart';
 import 'package:provider/provider.dart';
 
 import '../gen/app_localizations.dart';
+import '../theme/mm_skin.dart';
+import '../ui/mm_collapse_controller.dart';
 import '../ui/mm_collapsible.dart';
 import '../ui/mm_scaffold.dart';
 import '../meshcore/meshcore_connection.dart';
@@ -15,6 +17,7 @@ import '../meshcore/own_location.dart';
 import '../meshcore/region_presets.dart';
 import '../perms/location_service.dart';
 import '../perms/permissions_service.dart';
+import '../ui/mm_shape.dart';
 
 /// The advert-location policy integers → a UI label.
 ///
@@ -314,9 +317,14 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
     if (ok == true) await _applyPreset(mc, p);
   }
 
-  void _toast(String m) => ScaffoldMessenger.of(context)
-    ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(m)));
+  void _toast(String m) {
+    // Most callers run after a BLE write; the user may have left the
+    // screen by then (same guard as Diagnostics' _toast).
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(m)));
+  }
 
   Future<void> _applyRadio(MeshcoreController mc) async {
     final AppLocalizations l = AppLocalizations.of(context);
@@ -395,31 +403,48 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
           padding: const EdgeInsets.all(16),
           children: <Widget>[
             MmCollapsibleSection(
+              id: MmGroupIds.devRegion,
               title: l.deviceRegionBand,
               children: <Widget>[
                 const SizedBox(height: 8),
                 _CurrentRegionBanner(si: si, cs: cs, l: l),
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: <Widget>[
-                    for (final RegionPreset p in kRegionPresets)
-                      _RegionChip(
-                        label: localizedPresetLabel(l, p.id),
-                        note: p.note,
-                        selected: si != null &&
-                            matchPresetByRadioParams(
-                                  frequencyMhz: si.frequencyMhz,
-                                  bandwidthKhz: si.bandwidthKhz,
-                                  spreadingFactor: si.spreadingFactor,
-                                  codingRate: si.codingRate,
-                                )?.id ==
-                                p.id,
-                        onTap: () => _applyPreset(mc, p),
+                // R68: grouped by family so the list is scannable.
+                for (final RegionFamily fam in RegionFamily.values)
+                  if (kRegionPresets.any((RegionPreset p) =>
+                      regionFamilyOf(p.id) == fam)) ...<Widget>[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10, bottom: 6),
+                      child: Text(
+                        _familyLabel(l, fam),
+                        style: TextStyle(
+                            color: cs.onSurfaceVariant,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600),
                       ),
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: <Widget>[
+                        for (final RegionPreset p in kRegionPresets)
+                          if (regionFamilyOf(p.id) == fam)
+                            _RegionChip(
+                              label: localizedPresetLabel(l, p.id),
+                              note: p.note,
+                              selected: si != null &&
+                                  matchPresetByRadioParams(
+                                        frequencyMhz: si.frequencyMhz,
+                                        bandwidthKhz: si.bandwidthKhz,
+                                        spreadingFactor: si.spreadingFactor,
+                                        codingRate: si.codingRate,
+                                      )?.id ==
+                                      p.id,
+                              onTap: () => _applyPreset(mc, p),
+                            ),
+                      ],
+                    ),
                   ],
-                ),
                 const SizedBox(height: 10),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -429,26 +454,58 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
                     onPressed: () => _suggestFromMyLocation(mc),
                   ),
                 ),
+                // R92 — 620 characters of legal caveat used to sit open
+                // under the preset picker. One line now; the full text is
+                // one tap away.
                 Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    l.deviceRegionDisclaimer,
-                    style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Icon(Icons.info_outline,
+                          size: 14, color: cs.onSurfaceVariant),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(l.deviceRegionDisclaimerShort,
+                            style: TextStyle(
+                                color: cs.onSurfaceVariant, fontSize: 11)),
+                      ),
+                      TextButton(
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          builder: (BuildContext _) => AlertDialog(
+                            content: SingleChildScrollView(
+                                child: Text(l.deviceRegionDisclaimer)),
+                            actions: <Widget>[
+                              TextButton(
+                                onPressed: () => Navigator.pop(context),
+                                child: Text(l.deviceRegionDisclaimerMore),
+                              ),
+                            ],
+                          ),
+                        ),
+                        child: Text(l.deviceRegionDisclaimerMore),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
             const Divider(height: 28),
             MmCollapsibleSection(
+              id: MmGroupIds.devRadio,
               title: l.deviceRadioParams,
               children: <Widget>[
                 if (si != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
-                        'device now: ${si.frequencyMhz}MHz '
-                        '${si.bandwidthKhz}kHz SF${si.spreadingFactor} '
-                        'CR${si.codingRate} ${si.txPowerDbm}dBm',
+                        l.deviceNowParams(
+                            '${si.frequencyMhz}',
+                            '${si.bandwidthKhz}',
+                            '${si.spreadingFactor}',
+                            '${si.codingRate}',
+                            '${si.txPowerDbm}'),
                         style: TextStyle(
                             color: cs.onSurfaceVariant,
                             fontFamily: 'JetBrains Mono',
@@ -460,14 +517,19 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
                 num(l.deviceCodingRate, _cr, 'e.g. 5'),
                 num(l.deviceTxPower, _tx, 'within regional limit'),
                 const SizedBox(height: 12),
-                Row(
+                // Wrap, not Row+Spacer: two buttons on one line while they
+                // fit (same left/right placement), stacking instead of
+                // overflowing by 8.5 px at 320dp with 2.0x text.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  runSpacing: 8,
                   children: <Widget>[
                     if (si != null)
                       TextButton(
                         onPressed: () => _loadFrom(si),
                         child: Text(l.deviceLoadFromDevice),
                       ),
-                    const Spacer(),
                     FilledButton.icon(
                       icon: const Icon(Icons.send),
                       label: Text(l.deviceApplyRadio),
@@ -492,6 +554,7 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
 
             // IDENTITY / ADVERT (R7)
             MmCollapsibleSection(
+              id: MmGroupIds.devIdentity,
               title: l.deviceIdentityAdvert,
               children: <Widget>[
                 const SizedBox(height: 6),
@@ -646,8 +709,7 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
                   ),
                 ),
                 Text(
-                  'Name/location change propagates on the next advert '
-                  '(Nodes → Advertise).',
+                  l.deviceAdvertPropagatesHint,
                   style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
                 ),
               ],
@@ -661,9 +723,8 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.tag),
-              title: const Text('Manage channels'),
-              subtitle: Text('Active: ${mc.activeChannelName} · '
-                  'slots · name + PSK · #hashtag'),
+              title: Text(l.deviceManageChannels),
+              subtitle: Text(l.deviceActiveChannelSub(mc.activeChannelName)),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/settings/channels'),
             ),
@@ -673,6 +734,7 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
             // CMD_SET_OTHER_PARAMS (0x26) and preserves the other
             // three fields by reading them off SelfInfo.
             MmCollapsibleSection(
+              id: MmGroupIds.devOther,
               title: l.deviceOtherParamsSection,
               children: <Widget>[
                 const SizedBox(height: 4),
@@ -680,7 +742,7 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
                   Text(l.otherAwaitingDevice,
                       style: TextStyle(
                           color: cs.onSurface,
-                          fontFamily: 'JetBrains Mono',
+                          fontFamily: context.skin.type.wordsMono,
                           height: 1.5))
                 else
                   _OtherParamsEditor(mc: mc, si: si, enabled: ready),
@@ -690,6 +752,7 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
 
             // DEVICE (read-only)
             MmCollapsibleSection(
+              id: MmGroupIds.devDevice,
               title: l.deviceDeviceSection,
               children: <Widget>[
                 const SizedBox(height: 4),
@@ -733,6 +796,31 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
   }
 }
 
+/// Width of the "Base / Location / Environment" label column: 88dp at
+/// normal text size, growing with the system text scale up to 120dp.
+/// Fixed at 88 it broke "Environment" as "Environme / nt" on a phone set
+/// to 1.3x. The cap keeps room for the three segments on a small screen.
+@visibleForTesting
+double telemLabelWidth(TextScaler scaler) =>
+    (88 * scaler.scale(1)).clamp(88.0, 120.0);
+
+/// Narrowest the three-segment control gets at 1.0x text (Off / Contacts /
+/// Anyone, compact density, measured on the device). It scales with the text
+/// like the labels do, so it is the other half of the fit question below.
+const double _telemetrySegmentsAt1x = 208;
+
+/// True when a label column and the segmented control can share one line.
+/// Below this the row stacks: a stretched label column plus a squeezed
+/// SegmentedButton overflowed by 37 px on a 387dp phone at 1.3x, and by
+/// more at 2.0x.
+@visibleForTesting
+bool telemetryRowFits({
+  required double available,
+  required TextScaler scaler,
+}) =>
+    telemLabelWidth(scaler) + 8 + _telemetrySegmentsAt1x * scaler.scale(1) <=
+    available;
+
 /// Editable OTHER PARAMS block. The three settings (manual-add,
 /// telemetry mode, multi-acks) all share the same `CMD_SET_OTHER_PARAMS`
 /// (0x26) wire surface; each setter on `MeshcoreController` preserves
@@ -767,6 +855,7 @@ class _OtherParamsEditorState extends State<_OtherParamsEditor> {
   static const int telemDeny = 0;
   static const int telemFlags = 1;
   static const int telemAll = 2;
+
 
   /// Mask to the 2-bit field and clamp the undefined value 3 down to the
   /// highest defined level (ALLOW_ALL).
@@ -898,33 +987,50 @@ class _OtherParamsEditorState extends State<_OtherParamsEditor> {
         ])
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Row(
-              children: <Widget>[
-                SizedBox(
-                    width: 88,
-                    child: Text(row.$1,
-                        style: TextStyle(color: cs.onSurface, fontSize: 13))),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: SegmentedButton<int>(
-                    segments: <ButtonSegment<int>>[
-                      ButtonSegment<int>(
-                          value: telemDeny, label: Text(l.otherTelemetryDeny)),
-                      ButtonSegment<int>(
-                          value: telemFlags,
-                          label: Text(l.otherTelemetryFlags)),
-                      ButtonSegment<int>(
-                          value: telemAll, label: Text(l.otherTelemetryAll)),
+            child: LayoutBuilder(
+              builder: (BuildContext c, BoxConstraints box) {
+                final TextScaler scaler = MediaQuery.textScalerOf(context);
+                final Widget label = Text(row.$1,
+                    style: TextStyle(color: cs.onSurface, fontSize: 13));
+                final Widget segments = SegmentedButton<int>(
+                  segments: <ButtonSegment<int>>[
+                    ButtonSegment<int>(
+                        value: telemDeny, label: Text(l.otherTelemetryDeny)),
+                    ButtonSegment<int>(
+                        value: telemFlags, label: Text(l.otherTelemetryFlags)),
+                    ButtonSegment<int>(
+                        value: telemAll, label: Text(l.otherTelemetryAll)),
+                  ],
+                  selected: <int>{row.$2},
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(
+                      visualDensity: VisualDensity.compact),
+                  onSelectionChanged:
+                      widget.enabled ? (Set<int> s) => row.$3(s.first) : null,
+                );
+                // Label and control side by side while both fit (the 1.0x
+                // layout, unchanged); stacked once the text scale leaves no
+                // room, so neither side is squeezed into a break or an
+                // overflow.
+                if (telemetryRowFits(
+                    available: box.maxWidth, scaler: scaler)) {
+                  return Row(
+                    children: <Widget>[
+                      SizedBox(width: telemLabelWidth(scaler), child: label),
+                      const SizedBox(width: 8),
+                      Expanded(child: segments),
                     ],
-                    selected: <int>{row.$2},
-                    showSelectedIcon: false,
-                    style:
-                        const ButtonStyle(visualDensity: VisualDensity.compact),
-                    onSelectionChanged:
-                        widget.enabled ? (Set<int> s) => row.$3(s.first) : null,
-                  ),
-                ),
-              ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    label,
+                    const SizedBox(height: 4),
+                    segments,
+                  ],
+                );
+              },
             ),
           ),
         const SizedBox(height: 4),
@@ -1065,7 +1171,7 @@ class _CurrentRegionBanner extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: mmRadius(context, 8),
         border: Border.all(color: border.withValues(alpha: .5)),
       ),
       child: Row(
@@ -1103,6 +1209,13 @@ class _CurrentRegionBanner extends StatelessWidget {
     );
   }
 }
+
+String _familyLabel(AppLocalizations l, RegionFamily f) => switch (f) {
+      RegionFamily.americas => l.deviceRegionFamilyAmericas,
+      RegionFamily.europe => l.deviceRegionFamilyEurope,
+      RegionFamily.asiaPacific => l.deviceRegionFamilyAsiaPacific,
+      RegionFamily.other => l.deviceRegionFamilyOther,
+    };
 
 /// R39 — selectable region preset chip. Highlights when the
 /// preset's tuple matches the device's live radio params.

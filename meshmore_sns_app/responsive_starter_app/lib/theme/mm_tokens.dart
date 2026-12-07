@@ -82,7 +82,9 @@ class MmTokens {
     Color? hairline,
     Color? onAccent,
     Color? fgDisabled,
-  })  : _raised = raised,
+    Color? onAlert,
+  })  : _onAlert = onAlert,
+        _raised = raised,
         _selected = selected,
         _hairline = hairline,
         _onAccent = onAccent,
@@ -103,6 +105,13 @@ class MmTokens {
   final Color? _hairline;
   final Color? _onAccent;
   final Color? _fgDisabled;
+  final Color? _onAlert;
+
+  /// R68 — label drawn on a filled [alert]. Derived as [fg] (what
+  /// `ColorScheme.onError` always was), so the six older presets are
+  /// unchanged. Studio's alert is a pale tint, so light text on it was
+  /// 1.5:1; Studio supplies a dark one.
+  Color get onAlert => _onAlert ?? fg;
 
   /// Controls (buttons, keys, inputs) sitting on a [surface] panel.
   Color get raised => _raised ?? surfaceAlt;
@@ -129,30 +138,33 @@ class MmTokens {
 
 /// Catalogued from `meshmore-sns-UX-brief.md` (per-concept palettes).
 const Map<MmThemePreset, MmTokens> kMmPresets = <MmThemePreset, MmTokens>{
-  // G (R63) — Studio: the professional-tool language of Blender /
-  // GIMP / Photoshop. A real four-step grey stack (each step >= ~1.1:1
-  // luminance over the one below), a hairline one step lighter again,
-  // and ONE desaturated blue accent used for the active/primary state.
-  // Adapted from the ldmux palette (#141414 / #202020 / #2B2B2B /
-  // #363636, hairline #3A3A3A, accent #5B94CC) to this nine-colour
-  // model: `surfaceAlt` is the raised step so Material's own container
-  // roles land on the stack; `alert`/`ok` keep the app's meaning but
-  // are desaturated to sit in a grey UI.
+  // G (R63) — Studio: a clean, professional, readable dark skin: a
+  // real four-step grey stack (each step >= ~1.1:1 luminance over the
+  // one below), a hairline rule visible on every layer, and NO hue at
+  // all. R68 (owner direction): the accent is a light grey (#D0D0D0,
+  // saturation 0) so active/selected/primary is carried by LIGHTNESS,
+  // never by colour; alert and ok are low-saturation tints (HSV
+  // saturation <= 0.30) that still read as warning/success without being
+  // the loudest thing on a grey screen. R65 raised the rule to #4A4A4A.
+  // `onAlert` is dark because a pale alert fill needs dark text.
+  // `surfaceAlt` is the raised step so Material's own container roles
+  // land on the stack.
   MmThemePreset.studio: MmTokens(
     base: Color(0xFF141414),
     surface: Color(0xFF202020),
     surfaceAlt: Color(0xFF2B2B2B),
-    line: Color(0xFF3A3A3A),
+    line: Color(0xFF4A4A4A),
     fg: Color(0xFFE2E2E2),
     fgMuted: Color(0xFFA0A0A0),
-    accent: Color(0xFF5B94CC),
-    alert: Color(0xFFE07A70),
-    ok: Color(0xFF8DB38B),
+    accent: Color(0xFFD0D0D0),
+    alert: Color(0xFFD6A7A1),
+    ok: Color(0xFFA9C4A7),
     raised: Color(0xFF2B2B2B),
     selected: Color(0xFF363636),
-    hairline: Color(0xFF3A3A3A),
+    hairline: Color(0xFF4A4A4A),
     onAccent: Color(0xFF141414),
     fgDisabled: Color(0xFF6A6A6A),
+    onAlert: Color(0xFF141414),
   ),
   // D — default.
   MmThemePreset.seele: MmTokens(
@@ -243,6 +255,19 @@ ThemeData buildMmTheme(MmTokens t, {String? fontFamily, MmShape? shape}) {
   final bool square = shape?.squareControls ?? false;
   final RoundedRectangleBorder? squareBorder =
       square ? const RoundedRectangleBorder() : null;
+  // R71 -- Material 3 gives Filled/Outlined/Text/Elevated buttons, FABs,
+  // popup menus and text fields their own rounded default (a stadium
+  // pill for buttons), independent of the chip/card/dialog shapes set
+  // below. Left alone, a square skin showed two control families side
+  // by side (pill "Scan area" over square "Starred" chips). When
+  // [MmShape.squareControls] is on, every one of them is square too.
+  final ButtonStyle? squareButton = square
+      ? ButtonStyle(
+          shape: WidgetStateProperty.all<OutlinedBorder>(
+              const RoundedRectangleBorder()))
+      : null;
+  OutlineInputBorder squareField(Color c, [double w = 1]) => OutlineInputBorder(
+      borderRadius: BorderRadius.zero, borderSide: BorderSide(color: c, width: w));
   final ColorScheme scheme = ColorScheme(
     brightness: Brightness.dark,
     surface: t.base,
@@ -266,9 +291,9 @@ ThemeData buildMmTheme(MmTokens t, {String? fontFamily, MmShape? shape}) {
     tertiary: t.ok,
     onTertiary: t.base,
     error: t.alert,
-    onError: t.fg,
+    onError: t.onAlert,
     errorContainer: t.alert,
-    onErrorContainer: t.fg,
+    onErrorContainer: t.onAlert,
     outline: t.line,
     outlineVariant: t.line,
     shadow: const Color(0xFF000000),
@@ -281,13 +306,11 @@ ThemeData buildMmTheme(MmTokens t, {String? fontFamily, MmShape? shape}) {
   // R55 — the active skin's display face becomes the app-wide default,
   // so every screen (not just the migrated components) reads in the
   // brand type. Telemetry/mono text sets its own family explicitly.
-  final TextTheme base = ThemeData(brightness: Brightness.dark)
-      .textTheme
-      .apply(
-          bodyColor: t.fg,
-          displayColor: t.fg,
-          decorationColor: t.fg,
-          fontFamily: fontFamily);
+  final TextTheme base = ThemeData(brightness: Brightness.dark).textTheme.apply(
+      bodyColor: t.fg,
+      displayColor: t.fg,
+      decorationColor: t.fg,
+      fontFamily: fontFamily);
   // The bundled display face (Saira) renders *light* at the regular
   // weight, so non-bold body/label text read dim and thin on the dark
   // grounds. Nudge the base weight up to medium for legibility (paired
@@ -317,11 +340,37 @@ ThemeData buildMmTheme(MmTokens t, {String? fontFamily, MmShape? shape}) {
     cardTheme: CardThemeData(
       color: t.surface,
       surfaceTintColor: Colors.transparent,
-      shape: squareBorder,
+      // R66: a square (Studio) card gets a hairline edge, since
+      // surface on base is only ~1.13:1 and has no visible boundary.
+      // Null side / unchanged shape for every other preset.
+      shape: square
+          ? RoundedRectangleBorder(
+              side: BorderSide(color: t.hairline, width: shape!.hairlineWidth))
+          : null,
     ),
+    filledButtonTheme:
+        square ? FilledButtonThemeData(style: squareButton) : null,
+    outlinedButtonTheme:
+        square ? OutlinedButtonThemeData(style: squareButton) : null,
+    textButtonTheme: square ? TextButtonThemeData(style: squareButton) : null,
+    elevatedButtonTheme:
+        square ? ElevatedButtonThemeData(style: squareButton) : null,
+    floatingActionButtonTheme: square
+        ? const FloatingActionButtonThemeData(shape: RoundedRectangleBorder())
+        : null,
+    popupMenuTheme: square ? PopupMenuThemeData(shape: squareBorder) : null,
+    inputDecorationTheme: square
+        ? InputDecorationTheme(
+            border: squareField(t.line),
+            enabledBorder: squareField(t.line),
+            disabledBorder: squareField(t.line),
+            focusedBorder: squareField(t.accent, 2),
+            errorBorder: squareField(t.alert),
+            focusedErrorBorder: squareField(t.alert, 2),
+          )
+        : null,
     dialogTheme: square ? DialogThemeData(shape: squareBorder) : null,
-    bottomSheetTheme:
-        square ? BottomSheetThemeData(shape: squareBorder) : null,
+    bottomSheetTheme: square ? BottomSheetThemeData(shape: squareBorder) : null,
     appBarTheme: AppBarTheme(
       backgroundColor: t.base,
       foregroundColor: t.fg,
@@ -329,6 +378,14 @@ ThemeData buildMmTheme(MmTokens t, {String? fontFamily, MmShape? shape}) {
       iconTheme: IconThemeData(color: t.fg),
       titleTextStyle: text.titleLarge,
       elevation: 0,
+      // R66: a square (Studio) app bar, and the view strip in its
+      // `bottom`, end in a hairline so they do not blend into the body
+      // (both are `base`). Null for every other preset: unchanged.
+      shape: square
+          ? Border(
+              bottom:
+                  BorderSide(color: t.hairline, width: shape!.hairlineWidth))
+          : null,
     ),
     listTileTheme: ListTileThemeData(iconColor: t.fgMuted, textColor: t.fg),
     dividerTheme: DividerThemeData(color: t.line, space: 1),
@@ -336,7 +393,8 @@ ThemeData buildMmTheme(MmTokens t, {String? fontFamily, MmShape? shape}) {
       thumbColor: WidgetStateProperty.resolveWith((Set<WidgetState> s) =>
           s.contains(WidgetState.selected) ? t.accent : t.fgMuted),
       trackColor: WidgetStateProperty.resolveWith((Set<WidgetState> s) =>
-          s.contains(WidgetState.selected) ? t.accent.withValues(alpha: .4)
+          s.contains(WidgetState.selected)
+              ? t.accent.withValues(alpha: .4)
               : t.surfaceAlt),
     ),
     radioTheme: RadioThemeData(

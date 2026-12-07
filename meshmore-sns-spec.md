@@ -1067,8 +1067,8 @@ While Meshcore protocol is open source, the client is not open source.  We want 
     The user brings the URL and the publisher's terms.
 
   - **Map tab**: the street map viewer is a primary swipe page after the
-    Hyperlocal grid, in every skin; swipe locked on it (pan/zoom owns
-    horizontal drags). Pack management stays under Settings.
+    Hyperlocal grid, in every skin; `PageView` swipe locked on it
+    (pan/zoom owns horizontal drags; edge bands change view, R67). Pack management stays under Settings.
 
   Full spec: [`meshmore-sns-maps-spec.md`](./meshmore-sns-maps-spec.md).
 
@@ -1097,8 +1097,8 @@ While Meshcore protocol is open source, the client is not open source.  We want 
   preset, `MmThemePreset.studio`, "Studio Dark — clean · square").
   - Language: professional creative tools (Blender / GIMP / Photoshop):
     a four-step grey layer stack (base `#141414`, panel `#202020`, raised
-    `#2B2B2B`, selected `#363636`), a 1px hairline (`#3A3A3A`), square
-    controls, ONE desaturated blue accent (`#5B94CC`) used only for the
+    `#2B2B2B`, selected `#363636`), a 1px hairline (`#3A3A3A` in R63, `#4A4A4A` from R65), square
+    controls, ONE accent (blue `#5B94CC` in R63, `#70A5DA` from R65, a light grey `#D0D0D0` from R68) used only for the
     active/primary state, no ornament, no new font. Echoes the ldmux
     mobile client's palette without sharing its code.
   - `MmTokens` gains `raised`, `selected`, `hairline`, `onAccent`,
@@ -1112,12 +1112,13 @@ While Meshcore protocol is open source, the client is not open source.  We want 
   - `MmCollapsibleSection` (`lib/ui/mm_collapsible.dart`): a section
     label (same style as `MmSectionHeader`), chevron whose shape is the
     state, hairline rule, 48dp whole-row button with `expanded`
-    semantics, content not built while closed. State is per visit. Used
+    semantics, content not built while closed. State was per visit in R63;
+    R65 persists it. Used
     by Location settings (Auto-publish / Beacon / Manual) under every skin.
   - Audio: Studio **aliases** the Hyperlocal pack (`audioPackKey`), no
     audio was synthesised. Haptics: the neutral profile.
-  - Not expressible yet: density/row-height per skin, persisted
-    collapse state, per-skin control height. Unverified on a device.
+  - Not expressible yet: density/row-height per skin, per-skin control
+    height. Unverified on a device.
 
 - R64: **swipe-only navigation; the view strip replaces the quick-nav
   sheet.** `HomeShell` no longer has a leading app-bar control or a
@@ -1135,6 +1136,528 @@ While Meshcore protocol is open source, the client is not open source.  We want 
     plain. The Settings hub stays a list: its seven rows are pushed
     destinations, not content to fold. Test:
     `test/screens/collapsible_screens_test.dart`.
+
+- R65: **collapsed state is persisted.** `MmCollapseController`
+  (`lib/ui/mm_collapse_controller.dart`) is a `ChangeNotifier` provided at
+  the root like `ThemeController`/`LocaleController`, backed by
+  `shared_preferences` key `mm.collapse.v1` (one JSON object
+  `{"<id>": bool}` holding only explicit user choices). `main()` awaits its
+  `load()` before `runApp`, so a folded group never paints open and snaps
+  shut. Every `MmCollapsibleSection` takes a required, non-localised `id`
+  from the closed set `MmGroupIds` (`location.*`, `device.*`,
+  `personalization.*`): a localised title or a list index would make the
+  state language- or order-dependent. Default is open (nothing hidden on a
+  fresh install, nothing stored). Unknown ids and non-bool or corrupt
+  values are ignored on load, and only registered ids are written back, so
+  the map cannot grow. A duplicate id on screen asserts in debug. Without a
+  provider the widget falls back to per-session state. Tests:
+  `test/ui/mm_collapse_controller_test.dart` (includes a check that
+  screens and `MmGroupIds` agree), `test/screens/collapsible_screens_test.dart`.
+
+  - R65 palette fix: the Studio hairline/`line` is `#4A4A4A`, accent
+    `#70A5DA`, alert `#E8887E`. Measured luminance ratios (base / panel /
+    raised / selected): hairline 2.08 / 1.84 / 1.60 / 1.36 (was 1.62 /
+    1.43 / 1.24 / **1.06**); accent 7.09 / 6.27 / 5.45 / 4.65 (was 5.75 /
+    5.08 / 4.42 / **3.77**); alert 7.24 / 6.40 / 5.57 / 4.75. R63 had
+    checked these only over the panel. `test/theme/mm_layers_test.dart`
+    now asserts them on every layer.
+
+- R66: **Studio edges.** `buildMmTheme` (`lib/theme/mm_tokens.dart`) gives
+  a `squareControls` skin a 1px `hairline` border on `Card`s (surface on
+  base is only ~1.13:1, so cards had no visible boundary; no elevation or
+  shadow) and a bottom-only 1px `hairline` `AppBarTheme.shape`, so the app
+  bar and the R64 view strip in its `bottom` separate from the body. Both
+  are null for the six older presets, so their `ThemeData` is unchanged.
+  Tests: `test/theme/mm_layers_test.dart` (group "R66 Studio edges").
+
+  - R66 missing provider: `MmCollapsibleSection` still falls back to
+    per-session state with no `MmCollapseController` above it (so bare
+    widget tests work), but its first toggle now logs a one-time
+    `debugPrint` naming the group id and that the state is session-only.
+    Once per widget instance (no static state), only on a toggle, never an
+    assert. Test: `test/ui/mm_collapsible_test.dart`.
+
+- R67: **Map edge swipe.** The Map tab (R61) locked the shell swipe
+  unconditionally, so a map user could leave only via Back or the view
+  strip. `lib/ui/mm_edge_swipe.dart` (`MmEdgeSwipe`) puts a 24dp band on
+  each screen edge, stacked above the map as an opaque hit-test target,
+  so touches in a band never reach the map (no gesture-arena race). An
+  inward drag starting in a band commits at >= 56dp travel or >= 500dp/s
+  and calls `HomeShell._edgeSwipe` (previous for the left band, next for
+  the right), clamped to the ends. Outward drags do nothing. The right
+  band starts 208dp down (R69: was 128, which left the basemap picker and
+  tile toggle half under the band) to clear StreetMapView's controls; the
+  Offline-maps button is a later Stack sibling so it stays tappable.
+  LTR only (EN/JA). The grid's panning views are not given bands: six
+  views with their own edge controls would each need auditing.
+  Tests: `test/shell/home_shell_test.dart` (group "Map edge swipe (R67)").
+
+- R84: **the basemap picker works on a vector skin.** In Studio the picker
+  changed the selected raster source and the vector layer ignored it, so
+  choosing USGS Imagery did nothing. The picker now lists the skin's own
+  vector basemap as a real entry, and a raster choice sets
+  `_rasterOverride` so that source is drawn (dimmed) instead; picking the
+  vector entry clears it. Credit and zoom ceiling follow what is drawn
+  (vector caps at z17, raster at 18.5). The skin flag is captured in
+  `build` and used in the menu callback, because `context.skin` watches a
+  provider and throws from a gesture handler. Tests:
+  `test/screens/map_basemap_picker_test.dart` (3).
+- R85: **six views; Docs and About live under Settings.** `MmView` is
+  `{dashboard, chat, nodes, grid, map, settings}`; the shell's PageView
+  drops the two static pages. The Settings hub gains an **Information** row
+  (`/settings/about`) and `AboutScreen` (`lib/screens/about_screen.dart`,
+  the old `_AboutView` promoted to a route) holds the brand/version block,
+  the licences page and (R85 only, moved out by R86) a **Docs** row.
+  `DocsHubScreen` becomes a routed sub-page with its own app bar; its
+  duplicate in-body heading is gone (the app bar names the page) and its
+  prose subtitle keeps `MmType.wordsMono`, which is sans under Studio and
+  mono under the older presets, so the R74 type rule still holds. New l10n:
+  `settingsHubInfo`, `settingsHubInfoSub` (EN + JA). Tests:
+  `home_shell_test` (R85: no Docs/About tooltips, Information opens About,
+  Docs pushes from there, Back returns to Information). **Superseded in
+  part by R86:** the Docs row no longer sits inside Information.
+- R86: **Docs is a Settings row beside Information; the view strip fills
+  the width.** `/settings/about/docs` becomes `/settings/docs` and the
+  Settings hub lists **Docs** immediately before **Information** (both are
+  static content, so they sit together at the end). `AboutScreen` loses its
+  Docs row and the private `_Row` it used. The strip (`_ViewStrip`) is a
+  full-width Row of `Expanded` cells when the window is at least 6 x 48dp,
+  so six views leave no dead space at either edge at any width; narrower it
+  is the fixed-cell scrolling row as before (an `Expanded` is invalid in an
+  unbounded scroll view). `settingsHubInfoSub` now reads "About, licences,
+  version" and the Docs row gets its own short `settingsHubDocsSub`
+  ("Protocol, firmware, app, field notes") instead of the ~150-character
+  hub subtitle, which wrapped to four lines in a settings row (EN + JA). Tests: `home_shell_test` (R86 peers, Back returns to
+  the Settings hub; strip rects at 320/360/393/412/600/1024dp).
+- R87: **clean-up and consistency pass after R86.** (1) `MmScaffold` now
+  puts a transparent `Material` under its `ColoredBox`: the ground was
+  painted without an ink surface, so every `ListTile`/`InkWell` on Device
+  configuration, Channels and Personalization had no tap ripple (Flutter's
+  debug assertion, which had failed 11 tests, was right). The `Material`
+  paints nothing and sets the same `bodyMedium` text style `Scaffold`'s own
+  `Material` already sets, so no text changes; the ripple draws under the
+  ornament `CustomPaint`. (2) Deleted dead code: `lib/about.dart` and
+  `lib/boilerplate_main.dart` (no reader on this or any other local branch)
+  and 24 ARB keys nothing reads. `docsHubTitle` stays: every other branch
+  still reads it. (3) `DocsHubScreen` is wrapped in `MmScaffold` like every
+  other routed page. (4) The NERV dashboard's device button and the
+  node-identity search's clear button get tooltips (`dashboardDevice`,
+  `nodesClearSearch`). (5) Three missing strings localised
+  (`settingsNotifDeniedPermanent`, `settingsNotifDeniedTransient`,
+  `deviceAdvertPropagatesHint`; the snackbar action reuses
+  `deviceOpenSettings`). The Diagnostics SEND / M6 / fixture / bot-soak
+  panels stay English by design (R69). (6) Tests: strip re-selection at
+  400dp (no `Scrollable`; `ensureVisible` is a no-op via
+  `Scrollable.maybeOf`) and below 288dp (scrolls into sight). **Found, not
+  changed (needs a layout decision):** at 320dp with 2.0x text the
+  Dashboard status row overflows by ~7 px and `/settings/maps/new`'s
+  `ToolChoice` dropdown by ~57 px.
+- R94: **the Settings hub's group labels were wrong on the device.**
+  R92 chose each label by list index in a `switch` (`0 / 4 / 8`) while the
+  four separator rows sit at `0 / 3 / 7 / 10`, so APP, CONNECTION and
+  ABOUT all fell through to the default and the phone rendered
+  RADIO / ABOUT / ABOUT / ABOUT. The label now travels with its own group
+  row instead of being derived from the index, which removes the whole
+  class of off-by-one. Test: `home_shell_test` renders the hub in a tall
+  viewport so every row is built, asserts each of the four labels appears
+  exactly once, and asserts their vertical order. Found on the phone
+  while recording the radio's identity (Heltec V4.3 OLED, firmware
+  `v1.17.1-d929643`); the suite had no test for the groups at all, which
+  is why R92 shipped it.
+- R92: **Settings says what it is for, and the walls of text come down.**
+  The hub was nine flat rows with subtitles: nothing said which rows
+  configure the radio, which the app, which are about the build. It is now
+  four labelled groups (RADIO, APP, CONNECTION, ABOUT) with the same nine
+  destinations in the same order. Three App settings rows were dead —
+  Connection, Notifications and Data/About, each with a chevron and
+  `onTap: () {}` — and every one of those jobs already lives somewhere that
+  works (Diagnostics, Information), so the rows and their six strings are
+  gone rather than faked. Two subtitles promised things the build does not
+  do: Offline maps said "Region downloads" (behind `kRegionFilesEnabled =
+  false`) and Diagnostics said "M6 capture" (an internal spec id). Text
+  cuts, each measured: the region disclaimer was 620 characters open under
+  the preset picker and is now one line with a Details dialog; the telemetry
+  mode help was 470 characters restating the three row labels and is one
+  sentence; the Nodes empty state was four paragraphs and is one; the Docs
+  hub subtitle was 150 characters in front of four cards that says the same
+  and is one line.
+- R91: **the three crowded headers get one job each.** Chat, Nodes and the
+  grid's transport were the examples the owner named; each had a header
+  doing several unrelated things. Chat: the caption "CHANNEL · PUBLIC"
+  repeated the selected chip two lines below it, the collapse chevron
+  existed only to hide the strip under it, and a "#" icon next to the
+  channel chips meant "manage channels" — 108 dp for one job. It is now a
+  single 48 dp strip: the chips switch channel, a "+ Manage channels" chip
+  opens the editor, and the per-channel speech toggle sits at the end of
+  the strip it applies to. Nodes: seven filter chips lived in a 44 dp
+  horizontal scroller, two of them opening menus positioned by a
+  hard-coded `RelativeRect.fromLTRB(16, 200, 16, 100)` that ignored where
+  the chip was, and the Clear action sat past the right edge. Search stays
+  on its own row with a Filters button that carries a count badge; every
+  filter (starred, in range, last seen, within, tags) lives in one sheet
+  that stays open while several are set, and Clear/Done are inside it.
+  The three radio actions are a Wrap now, so they drop to a second line
+  instead of squeezing. Grid: the transport bar added in R89 was a Row and
+  overflowed by 26 px at 320 dp (65 px more at 2.0x text, because
+  "Range · Wide" was too wide). It is a Wrap, and the range control is an
+  icon plus the stop name with the word "Range" in its tooltip. Dashboard:
+  Connect/Retry moved out of the status slab into its own row, shown only
+  when disconnected or failed — inside the slab it was one of five fixed
+  items and overflowed by 51 px at 256 dp, starving the very label it
+  explained.
+- R90: **the basemap is not optional, and event maps live on the map.**
+  Streets is now OpenStreetMap's vector service on every skin, not only the
+  one whose shape opted in: the bundled style is a neutral dark cartographic
+  palette (greys, one desaturated blue, one muted green), so it reads the
+  same under any preset, and gating it made the picker's first entry a dead
+  control on six presets. The raster OSM entry is gone from the picker (same
+  data, 4-10x the bytes, no seven-day cache floor); it stays in code as the
+  fallback the cell and fabric grid views hardcode. The map's layers button
+  no longer removes the basemap, which could leave pins and range rings on
+  the bare skin; that cell is now the event-maps control. Event layers had
+  no on-map control at all (visibility lived as a switch in Settings >
+  Offline maps), which is the wrong home for an overlay: the popup now
+  lists every layer with a checkbox, marks a visible layer whose GeoJSON is
+  missing, and points at Settings for add/refresh/delete. Every layer also
+  gets its own colour from the scheme's data colours instead of all being
+  `tertiary`, and the 10 dp point marker gets a 24 dp hit box so its label
+  is reachable. The basemap choice persists (`mm.basemap.v1`). The maps
+  self-test's reach check now treats the vector endpoint as reachable when
+  bytes arrive (it returns MVT, not an image) — it had silently gone to FAIL
+  the moment the vector source joined `kBuiltInSources`. OpenTopoMap remains
+  raster only: no MVT endpoint exists in 2026 (checked), and its style is
+  Mapnik-rendered PNG at z0-17.
+- R89: **the grid's chrome stops lying.** The hyperlocal grid had ten
+  views as flat peers in one menu and five header controls, four of which
+  did nothing in some views: play/interval were inert in the three report
+  views (altitude, weather, activity), the legend button was a no-op in
+  five of ten, and the range scale was editable only inside the radar
+  branch even though the equal grid consumes it. The status line printed
+  "paused" while the view was live (the snapshot followed `mc.nodes` until
+  the first interaction, and `frozen` stayed false). Now: (1) the header is
+  one control, the current view's icon + long name + chevron, and the menu
+  groups the ten views as PEERS / SURVEY / REPORTS, which is what they
+  actually are (node projections, accumulated surveys, reports);
+  (2) transport (play/pause + interval) and the range scale moved to a
+  bottom bar, shown only in the seven views that read a time-ordered
+  snapshot, with the range control present in radar and equal grid;
+  (3) the legend button exists only in the five views that draw a legend;
+  (4) `_live` starts true so the transport says live when it is live;
+  (5) the footer that restated the range slider and described the UI
+  ("info icon for the legend") is gone, as are `gridStatusReady`,
+  `gridPlayStateLive/Paused` and `gridFooter`; the counts line is now
+  `gridStatusCounts` and is shown in every view. Not changed: the
+  ten-view set itself (moving ROADS into the Map tab and the reports into
+  their own homes is a bigger change), the per-view toolbars, and the
+  ephemeral per-view toggles.
+- R88: **first device pass against a live radio, and what it found.**
+  Verified on a motorola edge 2024 (Android 16, 387dp) with the
+  `MeshCore-HELTEC-BASE` companion (`F8:5B:1B:BE:C5:3D`, firmware
+  `v1.17.1-d929643`) attached: connect and handshake reach LINKED, self
+  info/radio params/battery `4.37V`/device-sourced location
+  `38.92005, -104.77283` all populate, nodes arrive (`2 known`), the Docs
+  hub's FIRMWARE card shows the connected firmware version, and logcat
+  stayed free of Flutter assertions (no ink, overflow or dispose
+  complaints) across the tabs, every `/settings/*` route, 320dp, 256dp
+  and 2.0x text. The strip fills edge to edge at 387dp and 320dp and
+  scrolls at 256dp; Settings lists **Docs** (short subtitle, one row
+  tall) immediately above **Information**; Docs → Back returns to the hub;
+  Information → About carries no Docs row and renders its description.
+  **Fixed here:** the About page printed a note to self, "Terms &
+  Conditions — wired in U5." (JA "利用規約 — U5 で配線予定。"), because
+  `aboutTerms` was a placeholder and U5, the terms page, is still
+  unbuilt (UX spec U5 ☐). The line and both ARB keys are gone; a test
+  asserts no "wired in"/"配線予定" on About, so the placeholder cannot
+  return before the terms page exists. **Corrected from R87:** the
+  Dashboard status row is only squeezed in the DISCONNECTED state, where
+  the fixed CONNECT button starves the label; with a radio LINKED the
+  label wraps to two lines at 320dp/2.0x with no overflow. The remaining
+  layout question is therefore the disconnected row's button policy.
+- R83: **region files deferred; the live map made responsive.** The archive
+  machinery (R81) stays but is hidden behind `kRegionFilesEnabled = false`
+  until a region file is published; the UI test asserts the section is
+  absent, the mechanics stay covered. Map work: in-flight dedupe
+  (`MapsController._inflight`, one fetch per tile), a 24-tile prefetch ring
+  after the camera settles 500 ms, run only when the gate is idle and
+  sequentially through `loadTileDetailed`, so it never delays a visible
+  tile; `memoryTileCacheMaxSize` 24 MB; Studio zoom capped at z17 because
+  Shortbread stops at z14. Tests: `maps_test` (dedupe, prefetch),
+  `maps_screens_test` (deferred section), `home_shell_test`.
+- R82: **the basemap is OSM's own vector service, not a third party.** The
+  OSMF has served Shortbread v1 vector tiles at
+  `vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt` since 2025-07-22,
+  and its vector policy permits interactive app use with a unique User-Agent,
+  7-day caching, a corner credit and no bulk download. `tile.openstreetmap.org`
+  is raster-only, which is why a service like OpenFreeMap had a role at all.
+  `kOsmVector` (`lib/maps/map_source.dart`, id `osm-vec`, `.mvt`, maxzoom 14,
+  view-only, `minCacheAge` 7 days because the service advertises only
+  `max-age=300` while its policy requires a week) replaces
+  `kOpenFreeMapVector`. `assets/maps/studio_dark.json` is
+  rewritten against Shortbread: 28 layers, 14.9 KB (was 47 layers, 36 KB),
+  asserted against the schema's published layer names. `kArchiveRequiredLayers`
+  becomes `{water_polygons, streets}`, so a region file must also be
+  Shortbread. Rendering, the tile store, view cache, ETag revalidation,
+  budget, expiry, per-source backoff and the request gate are unchanged.
+  **Also fixed:** Android Auto Backup would have uploaded region archives
+  (`files/maps`, 25 MB quota) - `backup_rules.xml` and
+  `data_extraction_rules.xml` now exclude `maps/` from cloud backup and
+  device transfer, guarded by `test/maps/map_backup_exclusion_test.dart`.
+  iOS `isExcludedFromBackup` is **not** done (needs a platform channel).
+  Tests: `test/maps/vector_basemap_test.dart` (15), plus the new backup guard.
+- R81: **the map subsystem: bounded requests, per-source backoff, region
+  files, a legible style.** Defects found and fixed, each with a test:
+  (1) `kOpenFreeMapVector` was `allowsPacks: true`, but OpenFreeMap caps
+  offline use at 3,000 tiles / 50 MB per download with 4 parallel requests
+  (openfreemap.org/tos, "Offline Downloads"): now view-only; the pack-
+  capable sources are exactly USGS Topo and USGS Imagery. (2) one failed
+  fetch set a single global backoff (30 s doubling to 900 s) that blanked
+  every tile of every source: view backoff is now per source, after three
+  consecutive failures, jittered +-20% (`MapsController._noteView`).
+  (3) `VectorTileLayer.concurrency` is the parse-isolate pool, not network
+  parallelism, and was set below the library default (4); the library keeps
+  a second 30-day uncounted copy of every tile in the temp dir (capped to
+  1 MB / 1 h); `provide` cannot be cancelled. New `TileFetchGate`
+  (`lib/maps/fetch_gate.dart`, `MapsController.viewGate`): 4 at a time,
+  newest first, queue bounded at 32, the oldest dropped unrequested.
+  (4) a server "no such tile" is now a 404 the renderer draws empty,
+  distinct from an outage (`TileLoad.missing`). (5) The grey holes were the
+  FlutterMap background: Studio now uses the style's own background colour
+  (`kVectorBasemapBackground`, guard-tested); zoom-substitution of
+  neighbouring tiles is the library's, set explicitly to 2.
+  **Region files:** `lib/maps/pmtiles.dart` is a PMTiles v3 reader written
+  in-house (the `pmtiles` pub package is BSD-2-Clause; the unused
+  `vector_map_tiles_pmtiles` dependency was removed). `lib/maps/
+  map_archive.dart` downloads one file with `Range`/`If-Range` resume,
+  verifies size + SHA-256 + PMTiles structure + OpenMapTiles layers
+  (`kArchiveRequiredLayers`), keeps it in the byte budget, expires it, and
+  `MapsController._fromArchives` reads tiles from it by seek with no
+  network. Settings > Maps has a "Region files" section. **Style:** same 47
+  layers retuned to the Studio tokens, labels >= 4.5:1, water blue and
+  parks green (hue in content only). **Not done, and why:** the Protomaps
+  schema switch (see maps spec "R81 decisions"), a tile prefetch ring
+  (VectorTileLayer has no hook), HTTP range reads of a remote archive for
+  online use, sprite icons, a hosted catalog of regions (nothing is hosted
+  yet). **Not device-verified.** Tests: `fetch_gate_test`, `pmtiles_test`,
+  `map_archive_test`, `maps_test` (R81), `vector_basemap_test` (R81),
+  `maps_screens_test` (R81).
+
+- R80: **the Studio basemap is vector-rendered.** New
+  `lib/maps/vector_basemap.dart` (style loader, `MmVectorTileProvider`,
+  `VectorBasemapLayer`) draws the bundled style asset through
+  `vector_map_tiles`/`vector_tile_renderer` (**BSD-3-Clause**, not MIT as this entry first said; corrected in R81) under
+  `MmShape.vectorBasemap` (Studio only). Tiles are fetched as `.pbf`
+  through `MapsController.loadTile`, so offline packs, the view cache,
+  ETag revalidation, budget and expiry are unchanged; a vector tile is
+  simply fewer bytes for the same (z, x, y). `kOpenFreeMapVector` is the
+  source and carries the attribution the licence requires. No
+  `flutter_map` upgrade: `vector_map_tiles` 8.0.0 depends on
+  `flutter_map ^7.0.2`, the version this app already pins. Not done:
+  sprite icons (no atlas bundled - icon layers draw nothing), a pack
+  picker entry for the vector source (it is view-cached today), and a
+  per-preset style. Tests: `test/maps/vector_basemap_test.dart`.
+
+- R78: **Studio has no swipe navigation.** The owner's skin changes the
+  primary view only from the strip under the app bar. New
+  `MmShape.swipeNavigation` (true for the six older presets, false for
+  Studio) drives two things in `lib/shell/home_shell.dart`: the `PageView`
+  gets `NeverScrollableScrollPhysics`, and `MapScreen(onEdgeSwipe:)` is
+  given `null`, so R67's edge bands are not wired at all. The 48dp
+  `_ViewStrip` remains the only switcher, including its selected
+  underline, semantics and scroll-into-view. Back, `PopScope`, the nav
+  cues on a strip tap and map pan/zoom are unaffected (pan/zoom live
+  inside `StreetMapView`, not the shell). Tests:
+  `test/shell/home_shell_test.dart` ("only Studio turns swipe navigation
+  off (R78)", and the mapping test now asserts a fling does nothing under
+  Studio while every other preset still lands on Map).
+
+- R69: **The three defects R68 recorded.** (1) **Map with no fix.** The
+  Map tab was a blank "awaiting fix" screen without a position.
+  `StreetMapView(browseWithoutFix: true)` (only `MapScreen` passes it)
+  renders a world view (20N 0E, zoom 2, min zoom lowered to 2 while
+  browsing) with a quiet hairline banner (`mapNoFixBanner`, EN/JA); the
+  grid's street-map mode is unchanged. Tests:
+  `test/screens/map_no_fix_test.dart`. (2) **English in the Japanese
+  locale.** Localised (EN/JA, `lib/l10n/*.arb`): Device configuration
+  "Manage channels" / "Active: ..." / "device now: ..."
+  (`deviceManageChannels`, `deviceActiveChannelSub`, `deviceNowParams`);
+  the location source label (`OwnLocation.localizedSourceLabel`;
+  `sourceLabel` stays English for logs); the battery line's "CHG"
+  (`batteryChargingShort`); the Elevation self-telemetry chip
+  (`elevationSelf*`); the Nodes "Clear search" tooltip; and the
+  Diagnostics connection block (`diagnostics*Line`, `diagnosticsState*`,
+  `diagnosticsScanConnect`). Deliberately **not** localised: the
+  Diagnostics SEND / M6 interop / fixture-export / bot-soak panels
+  (developer tooling, English by design), brand marks ("MESHMORE"),
+  the "BLE" tooltip, URL/coordinate hint text, and the unused
+  boilerplate `about.dart` drawer. Test: `test/l10n/ja_literals_test.dart`
+  (each key's JA differs from EN and has no Latin word apart from
+  MHz/kHz/dBm/PSK/GPS/SF/CR; Diagnostics renders Japanese).
+  (3) **48dp touch targets.** Icon
+  buttons constrained to 28-36dp with `VisualDensity.compact` are now
+  48x48 with the compact density removed (density subtracts from the
+  constraint): message-actions in `chat_screen.dart` / `dm_screen.dart`,
+  the dashboard location refresh, `equal_grid_view.dart` (zoom out/in,
+  stats, tiles), `fabric_survey_view.dart` (zoom, recentre, tiles, reset),
+  and `MmAudioToggle(dense: true)` (glyph unchanged, 48x48 box; its NERV
+  sibling bluetooth button too). Tests: `test/ui/touch_targets_test.dart`.
+
+- R70: **Map tab defects found on the device.** (1) **Edge swipe.** A
+  swipe from the physical screen edge landed on the Dashboard from both
+  edges. `MmEdgeSwipe` was *not* repeating or inverted (tests pin one
+  call and the sign per band); the cause is Android gesture navigation,
+  which owns the outer edge zone as system Back and which the shell
+  turns into "go to Dashboard" (`PopScope`). Bands now start just inside
+  `MediaQuery.systemGestureInsets`; a swipe must begin inside that zone,
+  one from the very edge is the OS's. Not device-verified.
+  (2) **Attribution.** The credit line was hidden under the no-fix
+  banner (R69); it now shares one bottom column with the banner.
+  (3) **Controls.** The Map tab's five-button column is 48dp per control
+  and the right band's inset is derived from it
+  (`StreetMapView.controlsBottom`), not a constant. (4) **Dark basemap.**
+  `MmShape.darkBasemap` (Studio only) draws raster tiles through an
+  invert-luminance + desaturate colour matrix (`mmDarkTileFilter`), which
+  keeps label/road contrast, unlike a scrim; coloured features lose hue.
+  Tests: `test/ui/mm_edge_swipe_test.dart`, `test/maps/dark_basemap_test.dart`,
+  `test/screens/map_no_fix_test.dart`.
+
+- R74: **Words sans, data mono, swept.** The device pass showed prose in
+  mono beyond chat. `MmType.wordsMono` (`lib/theme/mm_skin.dart`) is the
+  face for words the older skins set in mono: null under Studio,
+  `monoFamily` otherwise. Applied to the docs hub (title, subtitle,
+  footer, card titles and text), the grid HUD heading, the readout label
+  and status pill (`lib/ui/mm_components.dart`), the voice-picker count
+  sentence, the battery draw sentence, the device-config "awaiting
+  device" line, and the four boot-overlay lines. The rule and the
+  data/prose table are in `meshmore-sns-UX-spec.md` ("Type rule").
+  `PEERS IN RANGE / 0 known` was investigated, not changed: both numbers
+  come from `MeshcoreController.nodes` (contact sync + heard adverts + DM
+  stubs); channel messages carry a sender *name* only, never a key, so
+  chatter on Public does not create a node (the Nodes empty state says
+  so). The label is accurate; proposed, not done: a separate "heard on
+  channel" line. Test: `test/ui/type_rule_guard_test.dart`.
+
+- R77: **The collapse rule split its own group.** `MmCollapsibleSection`
+  built `header, rule, content`, so an expanded group drew a divider
+  between its header and its own content and the header read as belonging
+  to the block above. It now builds `header, content, rule`: collapsed =
+  header + rule, expanded = header + content + rule
+  (`lib/ui/mm_collapsible.dart`). The grouping cue is a header tint:
+  `MmShape.tintedHeaders` (Studio true, the six older presets false) fills
+  the header with `MmTokens.raised`. Header stays 48dp, `expanded`
+  semantics and chevron shape unchanged. Tests:
+  `test/ui/mm_collapsible_test.dart` (group "R77").
+
+- R73: **Studio's dark basemap was too dark.** The R70 filter inverted
+  luminance outright (pale land to luma ~15-40), so on the phone the
+  continents read but roads and labels did not. `mmDarkTileMatrix`
+  (`lib/maps/basemap.dart`) now computes `gain * inv + lift` with gain
+  0.8 and lift 48 (saturation 0.15 unchanged): OSM land 61, sea 90, road
+  casing 102, white road fill 48, label text 220 (WCAG label-on-land
+  8.0:1, sea-on-land 1.6:1, casing-on-land 1.9:1). Still Studio-only.
+  The white road *fill* is only 1.2:1 against land; roads read by their
+  casing. Needs a device look at real tiles. Test:
+  `test/maps/dark_basemap_test.dart`.
+
+- R72: **Chat reads as words over data under Studio.** The device pass
+  showed every chat part (sender, timestamp, body) in mono, one size and
+  weight. `StudioMessageRow` (`lib/chat/studio_message_row.dart`) now
+  renders channel and DM rows when `MmType.sansLabels` is on: **body**
+  sans 15/1.35 in `fg`; **sender** sans 12 w600 in `fgMuted`, above the
+  body; **timestamp** and the **meta line** (`flood`, `SNR 6.5`) mono 12 /
+  11 (machine data, column-aligned). The `«` / `»` glyph is the log
+  rows' direction mark (incoming / outgoing; `chat_screen.dart` `_log`,
+  `dm_screen.dart` `_DmRow`, `node_detail_sheet.dart`): it was never
+  explained on screen, so Studio drops it and marks outgoing rows with a
+  2dp accent rule plus an accent timestamp. SEELE / NERV / Recon keep
+  the all-mono terminal log and the glyph (mono is their identity).
+  Composer and channel header were already sans. Tests:
+  `test/screens/chat_type_hierarchy_test.dart`.
+
+- R71: **Studio controls are uniformly square.** The device pass showed
+  "Scan area" / "Advertise" / "Apply radio params" as stadium pills
+  beside square chips: M3's Filled/Outlined/Text/Elevated buttons, FAB,
+  popup menus and text fields carry their own rounded default, which the
+  R63 chip/card/dialog/sheet shapes never touched. `buildMmTheme` now
+  squares all of them when `MmShape.squareControls` is on
+  (`lib/theme/mm_tokens.dart`, one theme change covers ~60 button call
+  sites). Screens that draw their own corner (49 `BorderRadius.circular`
+  of 6px or more, plus the chat jump-to-latest `StadiumBorder`) go through
+  `mmRadius(context, r)` (`lib/ui/mm_shape.dart`): zero under Studio, `r`
+  otherwise, so the six older presets are unchanged. Left on purpose:
+  radii under 6px (progress bars, swatches), `BoxShape.circle` dots, and
+  the AG-HUD / Hyperlocal dashboards (Studio never shows them). Enforced
+  by `test/ui/square_controls_guard_test.dart` (theme resolves square,
+  older presets' theme untouched, and a source scan that fails on a new
+  literal radius of 6px+ or pill). Not enforceable by test: a radius
+  below 6px, or a painter that draws its own rounded rect.
+
+- R68: **Studio is monochrome.** Owner direction: "gray accent, light
+  gray, no saturation for any accents". `studio` tokens
+  (`lib/theme/mm_tokens.dart`): accent `#D0D0D0` (HSV saturation 0, so no
+  hue), `onAccent` `#141414`; alert `#D6A7A1` (saturation 0.25) and ok
+  `#A9C4A7` (0.15) are low-saturation tints, bound at <= 0.30 by test.
+  Active/selected/primary is carried by lightness. New optional token
+  `MmTokens.onAlert` (derived as `fg` for the six older presets, so
+  `ColorScheme.onError` is unchanged for them; Studio supplies `#141414`,
+  because light text on a pale alert fill was 1.5:1). Contrast of accent
+  on base/panel/raised/selected is 11.9/10.6/9.2/7.8, alert 8.7/7.7/6.7/5.7,
+  ok 9.8/8.6/7.5/6.4. This supersedes the "one blue accent" wording in R63
+  and R65. Tests: `test/theme/mm_layers_test.dart` (R68 groups).
+  - **Boot overlay no longer remounts the shell.** `BootOverlay`
+    (`lib/shell/boot_overlay.dart`) returned its child bare once
+    dismissed, changing the parent from `Stack` to the child, so Flutter
+    unmounted the whole shell and built a second one: every screen's
+    State was created twice at launch. It now keeps a one-child `Stack`.
+    Test: `test/shell/boot_overlay_test.dart` (init count 1; the old code
+    gave `[init, init, dispose]`).
+  - **Personalization is uniformly collapsible.** R64 left TYPE and Audio
+    alerts as plain headers because each held one row, which put a header
+    with no chevron between two folding groups (seen on the phone: TYPE
+    looked tappable and did nothing). Both are now `MmCollapsibleSection`s
+    (ids `personalization.type`, `personalization.audio`, persisted per
+    R65), so the screen has one idiom. Test:
+    `test/screens/collapsible_screens_test.dart` (4 groups, TYPE and audio
+    fold; fail-before with the old screen).
+  - **Region presets are grouped.** Device configuration showed fifteen
+    outlined chips as one wall (the dominant mass of the screen).
+    `RegionFamily` / `regionFamilyOf` (`lib/meshcore/region_presets.dart`)
+    group them under Americas / Europe / Asia-Pacific headings
+    (`deviceRegionFamily*` strings, EN and JA); an unmapped preset falls
+    under "Other" so it is never hidden. Same chips, same tap-to-apply.
+    Tests: `test/meshcore/region_presets_test.dart` and
+    `test/screens/collapsible_screens_test.dart`.
+  - **Studio boots grey.** `BootOverlay` always used the NERV orange /
+    lime on every preset ("a brand moment"). Studio now uses its own
+    tokens (surface / base / accent / muted / fg), since its owner asked
+    for no hue anywhere; the other presets keep the NERV palette.
+    Tests: `test/shell/boot_overlay_test.dart` (Studio gradient is
+    surface -> base, others stay NERV; fail-before for Studio).
+  - **The app-bar link chip is localised.** `RadioLinkIndicator`
+    (`lib/shell/home_shell.dart`, on every primary view) hard-coded
+    'LINKED' / 'SYNC' / 'RETRY' / 'FAIL' / 'SCAN' / 'OFFLINE' and the
+    semantics label 'Radio ...', so a Japanese user saw English on every
+    screen. Now `linkChip*` strings (EN and JA) and `linkChipSemantics`.
+    Test: `test/shell/radio_link_indicator_test.dart` (JA chip and
+    semantics; fail-before).
+  - **Studio dashboard** (`lib/screens/dashboards/studio_dashboard.dart`,
+    registered in `DashboardHost`): Studio used to inherit the SEELE
+    monolith (an 88sp numeral, a full-bleed colour-inverting status slab,
+    tracked caps). Now: a quiet status row (text plus a dot whose *shape*
+    says the state: filled / ring / spinner; Connect/Retry, device sheet
+    and audio toggle are 48dp), peers in range, then collapsible RADIO,
+    LOCATION and RECENT sections (ids `dashboard.radio`, `dashboard.location`,
+    `dashboard.recent`, persisted per R65, open by default). LOCATION reads
+    `MeshcoreController.ownLocation` only. The raw `dev:`/`pol:`/`phone:`
+    debug readout is not shown.
+  - **Type roles** (Studio): *words are sans, only machine data is mono.*
+    Sans (platform UI face) for labels, names, prose, status, region; mono
+    (`JetBrains Mono`) for counts, coordinates, radio parameters, the
+    public key, battery volts and timestamps. `MmType.sansLabels` (new,
+    default false) makes `mmSectionLabelStyle` use the UI face for Studio,
+    so section and collapsible headers are no longer mono caps beside sans
+    body text. Pinned by `test/screens/studio_dashboard_test.dart` (every
+    mono string on the dashboard contains a digit). Not bundled: a serif
+    (see STATUS). Other screens still hard-code mono in places.
 
 ### Terminology — Fabric vs Contact
 
@@ -1773,6 +2296,33 @@ Pure Phase / Codec. Audible cues default ON with a dashboard quick-mute.
   telemetry ("measured").
 - **Meshbook / MBk:** the channel's day — top voices, hourly histogram,
   reply rate, topics. Per-channel **persisted**, daily-reset, clearable.
+
+### Send confirmation and delivery state (R76)
+- **Channel text is confirmed by `RESP_CODE_OK` (0x00), not
+  `RESP_CODE_SENT` (0x06).** Firmware `examples/companion_radio/MyMesh.cpp`
+  `CMD_SEND_CHANNEL_TXT_MSG` calls `writeOKFrame()` (and
+  `writeErrFrame(ERR_CODE_NOT_FOUND)` for a bad channel slot); it never
+  writes SENT (line 1131 in tag `companion-v1.17.1`). The official
+  `meshcore.js` (`sendChannelTextMessage`) and `meshcore_py`
+  (`send_chan_msg`) wait for OK / ERR too. The upstream
+  `docs/companion_protocol.md` line "Response: `PACKET_MSG_SENT` (0x06)"
+  for *Send Channel Message* is **wrong for the firmware we target**.
+- Reply map (verified in `MyMesh.cpp`): channel text and self-advert →
+  `OK`; DM, status request, telemetry request, trace → `SENT`
+  (expectedAck tag + `estTimeoutMs`).
+- The controller keeps a pending record per send (id + expected reply)
+  and matches **by expected kind, oldest first**. OK and ERR carry no
+  tag, so within a kind this is strictly FIFO; BLE serialises commands.
+  A self-advert and tool requests register markers so their replies are
+  not credited to a message. ERR fails the oldest in-flight send at once
+  with `deviceErrorReason(code)`, stored as `ChatMessage.failReason`.
+- Transitions are monotonic: a watchdog (15 s; DM ack timeout = the
+  device's `estTimeoutMs`) only moves a message still in the state it
+  armed for, and a late reply never revives a failed row or lands on
+  another message.
+- A failed outgoing row offers **Retry** in the message action sheet; it
+  re-sends the same text to the same channel/peer on the same row.
+  Retry can duplicate a message the radio did transmit.
 
 ### Terminology (do not conflate)
 **Favourite** = an app star · **Known** = you've DM'd them · **Radio /

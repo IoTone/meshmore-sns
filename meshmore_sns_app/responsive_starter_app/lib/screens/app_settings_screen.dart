@@ -43,15 +43,14 @@ class AppSettingsScreen extends StatelessWidget {
       return;
     }
     // Denied — keep the toggle off and explain.
+    final AppLocalizations l = AppLocalizations.of(ctx);
     ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(
       SnackBar(
         content: Text(r == PermissionResult.permanentlyDenied
-            ? 'Notifications were permanently denied. '
-                'The background service needs a persistent notification.'
-            : 'Notifications are required for the background service. '
-                'Tap Open settings to grant them.'),
+            ? l.settingsNotifDeniedPermanent
+            : l.settingsNotifDeniedTransient),
         action: SnackBarAction(
-          label: 'Open settings',
+          label: l.deviceOpenSettings,
           onPressed: () =>
               ctx.read<PermissionsService>().openAppSettingsPage(),
         ),
@@ -129,13 +128,6 @@ class AppSettingsScreen extends StatelessWidget {
       body: MmScaffold(
         child: ListView(
         children: <Widget>[
-          ListTile(
-            title: Text(l.settingsConnection),
-            subtitle: Text(l.settingsConnectionSubtitle,
-                style: TextStyle(color: cs.onSurface.withValues(alpha: .6))),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {},
-          ),
           // R17/U8 — Android background keep-alive (foreground service
           // + persistent notification). No-op on iOS.
           SwitchListTile(
@@ -231,13 +223,6 @@ class AppSettingsScreen extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push('/settings/location'),
           ),
-          ListTile(
-            title: Text(l.settingsNotifications),
-            subtitle: Text(l.settingsNotificationsSubtitle,
-                style: TextStyle(color: cs.onSurface.withValues(alpha: .6))),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {},
-          ),
           // R21 / U12 — Permissions row: jumps to the OS app-settings
           // page where the user can flip BLE / Notifications etc.
           // back on after a permanent denial.
@@ -263,13 +248,6 @@ class AppSettingsScreen extends StatelessWidget {
             ),
             enabled: fr.done,
             onTap: () => fr.reset(),
-          ),
-          ListTile(
-            title: Text(l.settingsData),
-            subtitle: Text(l.settingsDataSubtitle,
-                style: TextStyle(color: cs.onSurface.withValues(alpha: .6))),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {},
           ),
         ],
       ),

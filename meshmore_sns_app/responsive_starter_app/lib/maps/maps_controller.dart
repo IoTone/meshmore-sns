@@ -10,11 +10,26 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'event_layer.dart';
+import 'fetch_gate.dart';
+import 'map_archive.dart';
 import 'map_fetch.dart';
 import 'map_pack.dart';
 import 'map_source.dart';
+import 'pmtiles.dart';
 import 'tile_math.dart';
 import 'tile_store.dart';
+
+/// What [MapsController.loadTileDetailed] found.
+class TileLoad {
+  const TileLoad(this.bytes, {this.missing = false});
+
+  /// null when the tile could not be had right now.
+  final Uint8List? bytes;
+
+  /// True when the server answered "no such tile" (404/410/204): a real,
+  /// final answer (ocean, empty area), not an outage.
+  final bool missing;
+}
 
 /// Why a pack was not created — one sentence each in the UI.
 enum PackRefusal {
@@ -47,10 +62,15 @@ class MapsController extends ChangeNotifier {
     String Function()? appVersion,
     this.prefsKey = 'maps.state.v1',
     this.retryFloor = const Duration(seconds: 30),
-  })  : _rootDir = rootDir ?? _defaultRoot,
+    math.Random? random,
+    ArchiveFetcher? archiveFetcher,
+  })  : _random = random ?? math.Random(),
+        _rootDir = rootDir ?? _defaultRoot,
         _clock = clock ?? DateTime.now {
     _fetch = fetcher ??
         httpMapFetcher(() => mapUserAgent(appVersion?.call() ?? ''));
+    _archiveFetch = archiveFetcher ??
+        httpArchiveFetcher(() => mapUserAgent(appVersion?.call() ?? ''));
   }
 
   static Future<Directory> _defaultRoot() async =>
@@ -62,6 +82,22 @@ class MapsController extends ChangeNotifier {
 
   /// Shortest wait before a parked download tries again.
   final Duration retryFloor;
+
+  final math.Random _random;
+
+  /// R81 — viewing fetches go through this: 4 at a time, newest first,
+  /// stale requests dropped. See [TileFetchGate].
+  final TileFetchGate viewGate = TileFetchGate();
+
+  /// Keys the server said do not exist, remembered for this run so a pan
+  /// back over open ocean does not ask again. Bounded; cleared when full.
+  final Set<String> _absent = <String>{};
+  static const int _absentCap = 2048;
+
+  /// R81 — consecutive failed *viewing* fetches on one source before that
+  /// source (only) stops being asked. One lost tile on a cell link is
+  /// normal; three in a row is an outage.
+  static const int viewFailuresBeforeBackoff = 3;
 
   static const List<int> budgetChoicesMb = <int>[100, 250, 500, 1000, 2000, 5000];
   static const List<int> keepChoicesDays = <int>[0, 7, 30, 90, 365];
@@ -80,6 +116,7 @@ class MapsController extends ChangeNotifier {
   final Future<Directory> Function() _rootDir;
   final DateTime Function() _clock;
   late final MapFetcher _fetch;
+  late final ArchiveFetcher _archiveFetch;
   final Duration pace;
 
   TileStore? _store;
@@ -88,6 +125,13 @@ class MapsController extends ChangeNotifier {
 
   final List<MapSource> _custom = <MapSource>[];
   final List<MapPack> packs = <MapPack>[];
+
+  /// R81 — region archives (one PMTiles file each). See [addArchive].
+  final List<MapArchive> archives = <MapArchive>[];
+  final Map<String, int> _archiveSize = <String, int>{};
+  // Futures, so a burst of first reads opens the file once, not once each.
+  final Map<String, Future<PmTilesArchive>> _openArchives =
+      <String, Future<PmTilesArchive>>{};
   final List<EventLayer> layers = <EventLayer>[];
   final Map<String, GeoShapes> _shapes = <String, GeoShapes>{};
 
@@ -101,6 +145,12 @@ class MapsController extends ChangeNotifier {
   Timer? _trim;
   int _backoffS = 0;
   int _offlineUntilMs = 0;
+
+  /// R81 — view-path health, per tile source. Before this, one failed
+  /// fetch set the single global [_offlineUntilMs] and every tile of every
+  /// source returned null for 30 s (doubling to 900 s): a hiccup on one
+  /// tile blanked the whole map.
+  final Map<String, _SourceHealth> _health = <String, _SourceHealth>{};
 
   /// null = no fetch yet this run.
   bool? lastFetchOk;
@@ -129,7 +179,9 @@ class MapsController extends ChangeNotifier {
   int get layerBytes => layers.fold(0, (int a, EventLayer l) => a + l.bytes);
   int get tileBytes => _store?.totalBytes ?? 0;
   int get viewBytes => _store?.viewBytes ?? 0;
-  int get usedBytes => tileBytes + layerBytes;
+  int archiveBytesOf(MapArchive a) => _archiveSize[a.id] ?? 0;
+  int get archiveBytes => _archiveSize.values.fold(0, (int a, int b) => a + b);
+  int get usedBytes => tileBytes + layerBytes + archiveBytes;
 
   /// Bytes nothing will evict on its own: pack tiles and layers.
   int get pinnedBytes => usedBytes - viewBytes;
@@ -154,6 +206,7 @@ class MapsController extends ChangeNotifier {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       final String? raw = prefs.getString(prefsKey);
       if (raw != null) _decode(raw);
+      await _measureArchives();
     } catch (_) {
       _store ??= TileStore(Directory.systemTemp, clock: _clock);
     }
@@ -178,6 +231,9 @@ class MapsController extends ChangeNotifier {
       for (final Object? l in (j['layers'] as List<Object?>?) ?? <Object?>[]) {
         layers.add(EventLayer.fromJson(l! as Map<String, Object?>));
       }
+      for (final Object? a in (j['archives'] as List<Object?>?) ?? <Object?>[]) {
+        archives.add(MapArchive.fromJson(a! as Map<String, Object?>));
+      }
     } catch (_) {}
   }
 
@@ -191,6 +247,7 @@ class MapsController extends ChangeNotifier {
           'sources': <Object>[for (final MapSource s in _custom) s.toJson()],
           'packs': <Object>[for (final MapPack p in packs) p.toJson()],
           'layers': <Object>[for (final EventLayer l in layers) l.toJson()],
+          'archives': <Object>[for (final MapArchive a in archives) a.toJson()],
         }));
   }
 
@@ -206,6 +263,10 @@ class MapsController extends ChangeNotifier {
     _retry?.cancel();
     _sweep?.cancel();
     _trim?.cancel();
+    for (final Future<PmTilesArchive> a in _openArchives.values) {
+      unawaited(a.then((PmTilesArchive x) => x.close(), onError: (Object _) {}));
+    }
+    _openArchives.clear();
     unawaited(_store?.flush());
     _store?.dispose();
     super.dispose();
@@ -229,6 +290,36 @@ class MapsController extends ChangeNotifier {
     if (wasOff) _wakeWaiting();
   }
 
+  bool _gated(String sourceId) {
+    final _SourceHealth? h = _health[sourceId];
+    return h != null && _now < h.untilMs;
+  }
+
+  /// Outcome of a viewing fetch for [src]. Failures only gate that source,
+  /// and only after [viewFailuresBeforeBackoff] in a row; the wait doubles
+  /// to 900 s and is jittered +-20% so many phones (or many sources) do
+  /// not retry in lockstep. Any success clears the source and, through
+  /// [_noteFetch], wakes parked packs exactly as before.
+  void _noteView(MapSource src, FetchStatus s) {
+    final _SourceHealth h = _health.putIfAbsent(src.id, _SourceHealth.new);
+    if (s == FetchStatus.failed) {
+      h.fails++;
+      if (h.fails >= viewFailuresBeforeBackoff) {
+        h.step = h.step == 0
+            ? math.max(1, retryFloor.inSeconds)
+            : math.min(h.step * 2, 900);
+        final double jitter = 0.8 + 0.4 * _random.nextDouble();
+        h.untilMs = _now + (h.step * 1000 * jitter).round();
+        lastFetchOk = false;
+      }
+      return;
+    }
+    h.fails = 0;
+    h.step = 0;
+    h.untilMs = 0;
+    _noteFetch(s);
+  }
+
   /// Back online: every pack that was waiting picks up where it was.
   void _wakeWaiting() {
     bool any = false;
@@ -237,6 +328,12 @@ class MapsController extends ChangeNotifier {
         p.state = p.updateStartedMs != null
             ? PackState.updating
             : PackState.downloading;
+        any = true;
+      }
+    }
+    for (final MapArchive a in archives) {
+      if (a.state == ArchiveState.waitingForNetwork) {
+        a.state = ArchiveState.downloading;
         any = true;
       }
     }
@@ -261,6 +358,11 @@ class MapsController extends ChangeNotifier {
               : PackState.downloading;
         }
       }
+      for (final MapArchive a in archives) {
+        if (a.state == ArchiveState.waitingForNetwork) {
+          a.state = ArchiveState.downloading;
+        }
+      }
       unawaited(_pump());
     });
   }
@@ -270,39 +372,132 @@ class MapsController extends ChangeNotifier {
   /// Bytes for one tile: the store first, the network if we must.
   /// Stale view tiles are revalidated (If-None-Match) when online and
   /// shown as-is when not; pack tiles are never refetched by viewing.
-  Future<Uint8List?> loadTile(MapSource src, int z, int x, int y) async {
+  Future<Uint8List?> loadTile(MapSource src, int z, int x, int y) async =>
+      (await loadTileDetailed(src, z, x, y)).bytes;
+
+  /// [loadTile] plus the one distinction the vector layer needs: "the
+  /// server has nothing here" (draw an empty tile) versus "could not reach
+  /// it" (leave the tile to be asked for again).
+  /// Network fetches in flight, keyed by tile. A pan that returns to a tile
+  /// before its first request lands must not open a second one: the library
+  /// asks for the same coordinate again as soon as it is visible, and the
+  /// gate would happily run both.
+  final Map<String, Future<FetchResult?>> _inflight =
+      <String, Future<FetchResult?>>{};
+
+  /// [_viewFetch], but one request per tile at a time.
+  Future<FetchResult?> _viewFetchOnce(MapSource src, int z, int x, int y,
+      {String? etag, int? ifModifiedSinceMs}) {
+    final String key = TileStore.keyOf(src.id, z, x, y);
+    final Future<FetchResult?>? running = _inflight[key];
+    if (running != null) return running;
+    final Future<FetchResult?> f = _viewFetch(src, z, x, y,
+        etag: etag, ifModifiedSinceMs: ifModifiedSinceMs);
+    _inflight[key] = f;
+    return f.whenComplete(() {
+      if (identical(_inflight[key], f)) _inflight.remove(key);
+    });
+  }
+
+  /// True when nothing is fetching: no request running and none queued.
+  /// Warm-up work only runs here, so it can never delay a visible tile.
+  bool get viewIdle => viewGate.running == 0 && viewGate.queued == 0;
+
+  /// Whether the store already holds this tile (from any pack or view).
+  bool hasTile(MapSource src, int z, int x, int y) =>
+      _store?.has(TileStore.keyOf(src.id, z, x, y)) ?? false;
+
+  /// Fetch tiles the user is about to need, one at a time, and only while
+  /// the map is idle. A pan that settles leaves its surrounding ring on
+  /// disk, so the next pan paints from storage instead of the network.
+  ///
+  /// Deliberately not a priority queue: it runs sequentially through
+  /// [loadTileDetailed], which means it obeys the same gate, backoff,
+  /// budget and expiry rules as a visible tile, and it stops the moment a
+  /// real request arrives.
+  Future<int> prefetch(MapSource src, Iterable<(int, int, int)> coords,
+      {int limit = 24}) async {
+    if (!online || _gated(src.id) || usedBytes >= budgetBytes) return 0;
+    int got = 0;
+    for (final (int z, int x, int y) in coords) {
+      if (got >= limit || _disposed || !viewIdle || !online) break;
+      if (hasTile(src, z, x, y) || _absent.contains(TileStore.keyOf(src.id, z, x, y))) {
+        continue;
+      }
+      final TileLoad t = await loadTileDetailed(src, z, x, y);
+      if (t.bytes != null) got++;
+    }
+    return got;
+  }
+
+  /// A source may require a longer life than the server advertises.
+  @visibleForTesting
+  Duration tileTtl(Duration? server, MapSource src) {
+    final Duration d = server ?? viewMaxAgeDefault;
+    return d < src.minCacheAge ? src.minCacheAge : d;
+  }
+
+  Future<TileLoad> loadTileDetailed(MapSource src, int z, int x, int y) async {
     await ready;
+    if (src.id == kOsmVector.id && archives.isNotEmpty) {
+      final TileLoad? a = await _fromArchives(z, x, y);
+      if (a != null) return a;
+    }
     final TileStore store = _store!;
     final String key = TileStore.keyOf(src.id, z, x, y);
     final TileMeta? meta = store.meta(key);
     if (meta != null) {
       final Uint8List? held = await store.read(key);
       if (held != null) {
-        if (meta.expiresMs > _now || !meta.viewOnly || _inBackoff) {
-          return held;
+        if (meta.expiresMs > _now || !meta.viewOnly || _gated(src.id)) {
+          return TileLoad(held);
         }
-        final FetchResult r = await _fetch(src.tileUri(z, x, y),
+        final FetchResult? r = await _viewFetchOnce(src, z, x, y,
             etag: meta.etag, ifModifiedSinceMs: meta.fetchedMs);
-        _noteFetch(r.status);
+        if (r == null) return TileLoad(held);
         if (r.status == FetchStatus.notModified) {
-          store.revalidated(key, r.maxAge ?? viewMaxAgeDefault);
+          store.revalidated(key, tileTtl(r.maxAge, src));
         } else if (r.status == FetchStatus.ok && r.bytes != null) {
           await store.write(key, r.bytes!,
-              maxAge: r.maxAge ?? viewMaxAgeDefault, etag: r.etag);
+              maxAge: tileTtl(r.maxAge, src), etag: r.etag);
           _scheduleTrim();
-          return r.bytes;
+          return TileLoad(r.bytes);
         }
-        return held;
+        return TileLoad(held);
       }
     }
-    if (_inBackoff) return null;
-    final FetchResult r = await _fetch(src.tileUri(z, x, y));
-    _noteFetch(r.status);
-    if (r.status != FetchStatus.ok || r.bytes == null) return null;
+    if (_absent.contains(key)) return const TileLoad(null, missing: true);
+    if (_gated(src.id)) return const TileLoad(null);
+    final FetchResult? r = await _viewFetchOnce(src, z, x, y);
+    if (r == null) return const TileLoad(null);
+    if (r.status == FetchStatus.missing) {
+      if (_absent.length >= _absentCap) _absent.clear();
+      _absent.add(key);
+      return const TileLoad(null, missing: true);
+    }
+    if (r.status != FetchStatus.ok || r.bytes == null) {
+      return const TileLoad(null);
+    }
     await store.write(key, r.bytes!,
-        maxAge: r.maxAge ?? viewMaxAgeDefault, etag: r.etag);
+        maxAge: tileTtl(r.maxAge, src), etag: r.etag);
     _scheduleTrim();
-    return r.bytes;
+    return TileLoad(r.bytes);
+  }
+
+  /// One viewing fetch through [viewGate]. null = superseded in the queue
+  /// before it started (never asked, never counted as a failure).
+  Future<FetchResult?> _viewFetch(MapSource src, int z, int x, int y,
+      {String? etag, int? ifModifiedSinceMs}) async {
+    try {
+      final FetchResult r = await viewGate.run(() => _fetch(
+          src.tileUri(z, x, y),
+          etag: etag,
+          ifModifiedSinceMs: ifModifiedSinceMs));
+      _noteView(src, r.status);
+      return r;
+    } on TileDropped {
+      return null;
+    }
   }
 
   void _scheduleTrim() {
@@ -480,8 +675,19 @@ class MapsController extends ChangeNotifier {
             break;
           }
         }
-        if (next == null) break;
-        if (!await _runPack(next)) break;
+        if (next != null) {
+          if (!await _runPack(next)) break;
+          continue;
+        }
+        MapArchive? arch;
+        for (final MapArchive a in archives) {
+          if (a.state == ArchiveState.downloading) {
+            arch = a;
+            break;
+          }
+        }
+        if (arch == null) break;
+        if (!await _runArchive(arch)) break;
       }
     } finally {
       _pumping = false;
@@ -626,7 +832,261 @@ class MapsController extends ChangeNotifier {
       final int? at = l.expiresAtMs;
       if (at != null && at <= now) await deleteLayer(l);
     }
+    for (final MapArchive a in List<MapArchive>.of(archives)) {
+      final int? at = a.expiresAtMs;
+      if (a.complete && at != null && at <= now) await deleteArchive(a);
+    }
     await _trimView();
+  }
+
+  // ---- region archives (R81) ---------------------------------------
+
+  /// The root of archives on disk (null until [load]).
+  Directory? get _archiveDir =>
+      _root == null ? null : Directory('${_root!.path}/archives');
+
+  File _partFile(MapArchive a) => File('${_archiveDir!.path}/${a.id}.part');
+  File _archiveFile(MapArchive a) => File('${_archiveDir!.path}/${a.id}.pmtiles');
+
+  /// Sizes on disk, so the budget counts a half-downloaded archive.
+  Future<void> _measureArchives() async {
+    _archiveSize.clear();
+    for (final MapArchive a in archives) {
+      final File f = a.complete ? _archiveFile(a) : _partFile(a);
+      if (await f.exists()) {
+        _archiveSize[a.id] = await f.length();
+      } else if (a.complete) {
+        // The file went away behind our back: do not claim a region.
+        a.state = ArchiveState.failed;
+        a.failure = ArchiveFailure.notPmTiles;
+      }
+    }
+  }
+
+  /// Download one region as a single resumable PMTiles file.
+  ///
+  /// Setup is offline-safe (nothing is fetched here): the pump downloads,
+  /// resuming by byte range after a lost connection or a restart.
+  /// [expectedBytes] and [sha256] are the host's published size and
+  /// SHA-256; with them the file is verified before it is used. Without
+  /// them the server's length is trusted and only the PMTiles structure is
+  /// checked. The budget check uses [expectedBytes] and, whatever it says,
+  /// the download stops if the real bytes would break the budget.
+  Future<ArchiveRefusal?> addArchive({
+    required String name,
+    required String url,
+    int? expectedBytes,
+    String? sha256,
+    int keepDays = 0,
+  }) async {
+    await ready;
+    if (name.trim().isEmpty) return ArchiveRefusal.noName;
+    final Uri? u = Uri.tryParse(url.trim());
+    if (u == null || u.scheme != 'https' || u.host.isEmpty) {
+      return ArchiveRefusal.badUrl;
+    }
+    if (archives.any((MapArchive a) => a.url == u.toString())) {
+      return ArchiveRefusal.duplicate;
+    }
+    if (expectedBytes != null && pinnedBytes + expectedBytes > budgetBytes) {
+      return ArchiveRefusal.overBudget;
+    }
+    final MapArchive a = MapArchive(
+      id: 'a${_now.toRadixString(36)}',
+      name: name.trim(),
+      url: u.toString(),
+      createdMs: _now,
+      expectedBytes: expectedBytes,
+      sha256: sha256?.trim().toLowerCase(),
+      keepDays: keepDays,
+    );
+    archives.add(a);
+    _changed();
+    unawaited(_pump());
+    return null;
+  }
+
+  void pauseArchive(MapArchive a) {
+    if (a.state == ArchiveState.downloading ||
+        a.state == ArchiveState.waitingForNetwork) {
+      a.state = ArchiveState.paused;
+      _changed();
+    }
+  }
+
+  void resumeArchive(MapArchive a) {
+    if (a.state == ArchiveState.paused || a.state == ArchiveState.overBudget) {
+      a.state = ArchiveState.downloading;
+      _changed();
+      unawaited(_pump());
+    }
+  }
+
+  void setArchiveKeep(MapArchive a, int days) {
+    a.keepDays = days;
+    _changed();
+  }
+
+  Future<void> deleteArchive(MapArchive a) async {
+    archives.remove(a);
+    if (a.state == ArchiveState.downloading) a.state = ArchiveState.paused;
+    await _closeArchive(a.id);
+    for (final File f in <File>[_partFile(a), _archiveFile(a)]) {
+      try {
+        if (await f.exists()) await f.delete();
+      } catch (_) {}
+    }
+    _archiveSize.remove(a.id);
+    _changed();
+  }
+
+  /// One download attempt. False when the network went away.
+  Future<bool> _runArchive(MapArchive a) async {
+    await _archiveDir!.create(recursive: true);
+    final File part = _partFile(a);
+    final int own = _archiveSize[a.id] ?? 0;
+    int lastNotify = 0;
+    final DownloadResult r = await downloadResumable(
+      fetch: _archiveFetch,
+      url: Uri.parse(a.url),
+      part: part,
+      etag: a.etag,
+      shouldStop: () =>
+          _disposed || !archives.contains(a) || a.state != ArchiveState.downloading,
+      // Room for THIS file: the budget less everything else pinned.
+      allowedBytes: () => budgetBytes - (pinnedBytes - (_archiveSize[a.id] ?? own)),
+      onProgress: (int bytes, int? total) {
+        _archiveSize[a.id] = bytes;
+        if (_now - lastNotify > 500 && !_disposed) {
+          lastNotify = _now;
+          notifyListeners();
+        }
+      },
+    );
+    _archiveSize[a.id] = r.bytes;
+    a.etag = r.etag ?? a.etag;
+    if (_disposed || !archives.contains(a)) return true;
+    switch (r.end) {
+      case DownloadEnd.stopped:
+        _changed();
+        return true;
+      case DownloadEnd.overBudget:
+        a.state = ArchiveState.overBudget;
+        _changed();
+        return true;
+      case DownloadEnd.notFound:
+        await _rejectArchive(a, ArchiveFailure.notFound);
+        return true;
+      case DownloadEnd.networkLost:
+        a.state = ArchiveState.waitingForNetwork;
+        _noteFetch(FetchStatus.failed);
+        _changed();
+        _scheduleRetry();
+        return false;
+      case DownloadEnd.complete:
+        _noteFetch(FetchStatus.ok);
+        await _acceptArchive(a, r);
+        return true;
+    }
+  }
+
+  /// A finished file is only trusted after size, hash and structure pass.
+  Future<void> _acceptArchive(MapArchive a, DownloadResult r) async {
+    final File part = _partFile(a);
+    final int? want = a.expectedBytes ?? r.total;
+    if (want != null && r.bytes != want) {
+      return _rejectArchive(a, ArchiveFailure.badSize);
+    }
+    if (a.sha256 != null && await sha256OfFile(part) != a.sha256) {
+      return _rejectArchive(a, ArchiveFailure.badHash);
+    }
+    PmTilesArchive? opened;
+    try {
+      opened = await PmTilesArchive.open(await PmFileSource.open(part.path));
+      if (opened.header.tileType != PmTileType.mvt) {
+        await opened.close();
+        return _rejectArchive(a, ArchiveFailure.notPmTiles);
+      }
+      final Set<String> layers = await opened.vectorLayerIds();
+      if (!layers.containsAll(kArchiveRequiredLayers)) {
+        await opened.close();
+        return _rejectArchive(a, ArchiveFailure.wrongSchema);
+      }
+      final PmHeader h = opened.header;
+      a
+        ..minZoom = h.minZoom
+        ..maxZoom = h.maxZoom
+        ..west = h.minLon
+        ..south = h.minLat
+        ..east = h.maxLon
+        ..north = h.maxLat;
+      await opened.close();
+    } catch (_) {
+      await opened?.close();
+      return _rejectArchive(a, ArchiveFailure.notPmTiles);
+    }
+    final File dest = _archiveFile(a);
+    await _closeArchive(a.id);
+    if (await dest.exists()) await dest.delete();
+    await part.rename(dest.path);
+    a
+      ..state = ArchiveState.complete
+      ..failure = null
+      ..updatedMs = _now;
+    _archiveSize[a.id] = r.bytes;
+    _changed();
+  }
+
+  Future<void> _closeArchive(String id) async {
+    final Future<PmTilesArchive>? f = _openArchives.remove(id);
+    if (f == null) return;
+    try {
+      await (await f).close();
+    } catch (_) {}
+  }
+
+  Future<void> _rejectArchive(MapArchive a, ArchiveFailure why) async {
+    try {
+      final File f = _partFile(a);
+      if (await f.exists()) await f.delete();
+    } catch (_) {}
+    _archiveSize[a.id] = 0;
+    a
+      ..state = ArchiveState.failed
+      ..failure = why
+      ..etag = null;
+    _changed();
+  }
+
+  /// Archive-first read for the vector basemap: a tile inside a complete
+  /// archive's extent and zoom range is answered from the file (a seek,
+  /// no network) and an empty cell there is final ("missing"). Anything
+  /// outside every archive returns null and falls through to the view
+  /// cache and network.
+  Future<TileLoad?> _fromArchives(int z, int x, int y) async {
+    for (final MapArchive a in archives) {
+      if (!a.complete || a.minZoom == null || z < a.minZoom! || z > a.maxZoom!) {
+        continue;
+      }
+      final TileRange r = tileRange(
+          GeoBox(south: a.south!, west: a.west!, north: a.north!, east: a.east!),
+          z);
+      if (x < r.minX || x > r.maxX || y < r.minY || y > r.maxY) continue;
+      try {
+        final PmTilesArchive open = await (_openArchives[a.id] ??=
+            PmFileSource.open(_archiveFile(a).path).then(PmTilesArchive.open));
+        final Uint8List? bytes = await open.tile(z, x, y);
+        return bytes == null
+            ? const TileLoad(null, missing: true)
+            : TileLoad(bytes);
+      } catch (e) {
+        // A damaged or vanished file must not blank the map: forget the
+        // handle and let the network path answer.
+        _openArchives.remove(a.id);
+        if (kDebugMode) debugPrint('archive ${a.id} unreadable: $e');
+      }
+    }
+    return null;
   }
 
   // ---- custom sources ----------------------------------------------
@@ -750,6 +1210,12 @@ class MapsController extends ChangeNotifier {
     _changed();
   }
 
+  /// Whether this layer's GeoJSON has already been parsed. A visible layer
+  /// that is not loaded yet draws nothing (missing file, expired, or still
+  /// reading), which the map's layer menu now shows instead of leaving the
+  /// user with an empty map and a switch that claims to be on.
+  bool isLayerLoaded(EventLayer l) => _shapes.containsKey(l.id);
+
   /// Parsed shapes for a layer, read from disk once.
   Future<GeoShapes?> shapesFor(EventLayer l) async {
     final GeoShapes? hit = _shapes[l.id];
@@ -763,4 +1229,11 @@ class MapsController extends ChangeNotifier {
       return null;
     }
   }
+}
+
+/// Consecutive-failure state for one tile source's viewing fetches.
+class _SourceHealth {
+  int fails = 0;
+  int step = 0; // seconds, doubles per gate opening
+  int untilMs = 0;
 }

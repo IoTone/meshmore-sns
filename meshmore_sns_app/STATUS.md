@@ -52,13 +52,119 @@ codebase.
 
 **Studio skin (R63)**
 - Seventh preset `studio` ("Studio Dark — clean · square"): grey layer
-  stack + 1px hairline + square controls + one blue accent. `MmTokens`
+  stack + 1px hairline + square controls + one light-grey accent (R68;
+  blue in R63-R65). `MmTokens`
   gained derived `raised/selected/hairline/onAccent/fgDisabled`; `MmShape`
   gained `hairlineWidth`/`squareControls`; the six older skins are
   unchanged by construction (`test/theme/mm_layers_test.dart`).
 - `MmCollapsibleSection` groups Location settings (Auto-publish / Beacon
-  / Manual). Collapse state is per visit, not persisted.
+  / Manual). Collapse state is **persisted** per stable group id (R65:
+  `MmCollapseController`, `mm.collapse.v1`, default open, loaded before
+  `runApp`).
+- R65: Studio hairline/line `#4A4A4A`, accent `#70A5DA`, alert `#E8887E`
+  so the rule and the coloured text are legible on all four layers (the
+  old hairline was 1.06:1 on `selected`). Pinned per layer in
+  `test/theme/mm_layers_test.dart`.
+- R66: Studio cards get a 1px hairline edge and the app bar (with the
+  view strip) ends in a 1px hairline; both null for the six older
+  presets. **Unverified on a device** (theme-level tests only).
+- R66: a collapsible group with no `MmCollapseController` provider still
+  works per session but logs a one-time `debugPrint` on its first toggle.
+- R68: Studio is **monochrome**: accent `#D0D0D0` (saturation 0), alert
+  `#D6A7A1`, ok `#A9C4A7` (both <= 0.30 saturation), new `onAlert` token
+  (dark on the alert fill). The R63/R65 blue is gone. Pinned in
+  `test/theme/mm_layers_test.dart`. **Unverified on a device.**
+- R68: fixed the shell being mounted twice at launch (BootOverlay swapped
+  Stack for a bare child on dismissal); `test/shell/boot_overlay_test.dart`.
+- R68: Personalization is uniformly collapsible (4 groups; TYPE and
+  Audio alerts fold too).
+- R68: Device configuration groups region presets under Americas /
+  Europe / Asia-Pacific headings (was one wall of 15 chips).
+- R68: the boot overlay is grey under Studio (still NERV for the rest).
+- R68: the app-bar link chip is localised (was hard-coded English).
+- R68: Studio has its own dashboard (`StudioDashboard`): quiet status row
+  (text + dot shape, no colour fill), collapsible Radio / Location /
+  Recent. Type rule: words sans, machine data mono (`MmType.sansLabels`).
+  The old SEELE "double CONNECT" was one TextButton drawn in the accent on
+  the error fill (1.5:1) beside a second OFFLINE in the app bar.
+  **Unverified on a device.**
 - Audio aliases the Hyperlocal pack; **unverified on a device**.
+
+- R69: the Map tab with no fix shows a world view (20N 0E, zoom 2) plus a
+  quiet "no fix" row instead of a blank screen; the grid's street-map mode
+  keeps its empty state. **Unverified on a device.**
+
+- R69: the named raw-English strings (Device configuration channel row and
+  live-params line, location source label, battery "CHG", Elevation chip,
+  Nodes clear-search tooltip, Diagnostics connection block) now follow the
+  locale. **Unverified on a device.**
+
+- R69: the 28-36dp icon buttons the R68 pass listed (chat/DM message
+  actions, dashboard refresh, equal-grid and fabric-survey controls, dense
+  audio toggle + NERV bluetooth sibling) are 48x48. **Unverified on a
+  device**: the equal-grid bar is wider now (about 280dp), fabric-survey's
+  column is 240dp tall.
+
+- R74: prose that older skins set in mono is sans under Studio (`MmType.wordsMono`): docs hub, grid HUD heading, readout labels, status pill, voice/battery sentences, boot overlay. `PEERS IN RANGE / 0 known` counts `mc.nodes` (contacts + adverts); channel chatter makes no node, so the label stands (a 'heard on channel' line is proposed, not done).
+- R84: **the basemap picker works in Studio.** It was a dead control (it changed a raster source the vector layer ignored). It now offers the skin's vector basemap plus the raster sources; a raster pick draws that source dimmed, the credit and zoom ceiling follow what is drawn. **Not device-verified yet.**
+- R85: **six views.** Docs and About are no longer tabs: Settings > Information (`/settings/about`) holds the brand/version block and licences. New EN/JA strings, `DocsHubScreen` is now a routed sub-page. **Not device-verified yet.**
+- R86: **Docs is a Settings row beside Information** (`/settings/docs`, was `/settings/about/docs`), listed immediately before Information. The top view strip fills the full width in equal cells (scrolls only below 288dp). **Not device-verified yet.**
+- R87: **clean-up pass.** `MmScaffold` gains an ink surface (tap ripples on Device/Channels/Personalization rows); `about.dart`, `boilerplate_main.dart` and 24 unread ARB keys deleted; Docs hub on the skin ground; tooltips on two icon-only buttons; three strings localised. Known, not fixed: 320dp at 2.0x text overflows the Dashboard status row (~7 px) and the New-region source dropdown (~57 px). **Not device-verified yet.**
+- R94: **Settings hub labels fixed.** R92 picked the group label by list index (0/4/8) while the separators sit at 0/3/7/10, so the phone showed RADIO / ABOUT / ABOUT / ABOUT. The label now lives on its own group row; a test builds every row and asserts each label once, in order. Found on the phone while recording the radio model.
+- R92: **Settings grouping + text cuts.** Hub grouped RADIO / APP / CONNECTION / ABOUT. Three dead chevron rows removed from App settings (Connection, Notifications, Data/About). Region disclaimer 620 → one line + Details dialog; telemetry help 470 → one sentence; nodes empty state 4 paragraphs → one; docs subtitle 150 → one line. Two jargon subtitles rewritten.
+- R91: **crowded headers.** Chat is one 48 dp strip (chips + "+ Manage channels" + speech toggle); the "CHANNEL · NAME" caption and collapse chevron are gone. Nodes filters move into one sheet behind a counted Filters button (search stays). Grid transport bar is a Wrap with an icon+stop range control (no 320dp overflow). Dashboard Connect/Retry gets its own row instead of squatting in the status slab.
+- R90: **basemap + event maps.** OSM vector is the basemap on every skin (raster OSM dropped from the picker, kept as the cell/fabric fallback). The map's layers button no longer removes the basemap; it opens event-layer visibility. Layers get per-layer colours, a 24 dp point hit box, and a "not loaded" mark. Basemap choice persists. Self-test reach check fixed for MVT.
+- R89: **grid chrome.** Header is one control (current view, icon + long name + chevron) with the menu grouped PEERS / SURVEY / REPORTS. Play/pause + interval and the range scale moved to a bottom bar, shown only in the seven views with a time-ordered snapshot. Legend button only where a legend exists. `_live` starts true so the transport no longer says "paused" while the view is live. Footer and four strings deleted; counts line is `gridStatusCounts`, shown in every view.
+- R88: **first device pass against a live radio.** motorola edge 2024 + `MeshCore-HELTEC-BASE` (fw `v1.17.1-d929643`): LINKED, self info, radio params, battery, device location, 2 nodes, docs FIRMWARE card matched to the firmware, logcat free of Flutter assertions at 387/320/256dp and 2.0x. Fixed: the About page printed "Terms & Conditions — wired in U5." (placeholder, U5 unbuilt) — line and `aboutTerms` removed from both ARBs, test guards it. Corrected from R87: the status-row squeeze is the DISCONNECTED state only (CONNECT button); LINKED wraps cleanly.
+- R83: **region files deferred; the live map made responsive.** The archive machinery stays (reader, resume, hash, read-in-place) but its Settings entry is hidden behind `kRegionFilesEnabled = false` until a region file exists to publish. Map: one in-flight request per tile (dedupe), a 24-tile warm ring prefetched 500 ms after the camera settles and only while the gate is idle, 24 MB parsed-tile memory cache, and Studio zoom capped at z17 (Shortbread stops at z14). **Not device-verified yet.**
+- R82: **the Studio basemap is OSM's own vector service** (`vector.openstreetmap.org/shortbread_v1`, Shortbread v1, live since 2025-07-22, policy-permitted for interactive apps), so no third-party tile company sits in the middle. `kOsmVector` replaces `kOpenFreeMapVector`, and `assets/maps/studio_dark.json` is rewritten for Shortbread: 28 layers, 14.9 KB (was 47 / 36 KB), every `source-layer` asserted against the published schema. Region archives must now carry Shortbread too (`kArchiveRequiredLayers = {water_polygons, streets}`). Tile life is floored at seven days (`MapSource.minCacheAge`) because the service advertises five minutes while its policy requires a week. Rendering, store, cache, ETag, budget, expiry, backoff and gate untouched. **Also fixed:** Android Auto Backup would have uploaded region archives (25 MB quota) - both backup rule files now exclude `maps/`, guarded by a test. iOS `isExcludedFromBackup` not done. **Not device-verified yet.**
+- R81: **map subsystem pass** (not device-verified). OpenFreeMap is view-only (its terms cap offline use at 3,000 tiles / 50 MB; USGS Topo and Imagery are the only pack sources). Fetch backoff is per source after three failures, jittered, instead of one global 30 s freeze. New `TileFetchGate` (4 concurrent, newest first, stale dropped), 404 = empty tile, second library tile cache capped, Studio underlay = style background. PMTiles v3 reader written in-house (the `pmtiles` pub package is BSD-2; unused `vector_map_tiles_pmtiles` removed). **Region files**: one resumable verified PMTiles download per region, read by seek, Settings > Maps > Region files. Style retuned to the Studio tokens (labels >= 4.5:1, blue water, green parks). **Correction:** `vector_map_tiles` and `vector_tile_renderer` are BSD-3-Clause (R80 called them MIT), as is `flutter_map`. **Open, owner:** Protomaps schema vs OpenMapTiles (see maps spec "R81 decisions"), where region files are hosted. See `meshmore-sns-maps-spec.md`.
+- R80: **the Studio map is rendered from vector tiles**, not recoloured raster: `vector_map_tiles` + a bundled Apache-2.0 OpenFreeMap dark style, tiles served through the existing offline tile store (`.pbf`, same cache/packs/ETag/budget, 2062 tiles cached on the device pass), labels drawn by Flutter text (no glyph server), attribution now names OpenFreeMap and OpenMapTiles. No `flutter_map` upgrade needed (8.0.0 wants `^7.0.2`). Raster remains as the fallback. **Device-verified 2026-10-20:** renders, tiles fill in, zero fetch failures. Style is untouched OpenFreeMap dark, so it is near-greyscale and low-contrast; a palette pass to the Studio tokens is the next step, as is sprite icons.
+- FIX: **two fetch defects that had hidden each other.** `httpMapFetcher` swallowed every exception (`catch (_)`), so a real failure looked like a missing tile. Adding a debug log exposed the cause: `HttpHeaders.value()` throws when a response repeats a header, and OpenFreeMap sends two `cache-control` headers, so every vector tile died in the header read. Now `headerValue()` joins list-valued headers and takes the first of single-valued ones. Tests: `test/maps/duplicate_headers_test.dart` (real loopback server).
+- R79: **the map is dimmed, not recoloured.** `out = 0.70 * in` (a pure RGB scale) replaces R70-R73's luminance invert + 0.15 desaturation, which flipped hue (OSM water read orange) and, because the filter was applied to every basemap, destroyed the USGS **aerial-imagery** source. Hue now survives (land 169, sea 119/148/156, label 36, 6.7:1). `darkBasemap`/`mmDarkTile*` renamed `dimmedBasemap`/`mmDimTile*`. **Unverified on a device.**
+- R78: **Studio has no swipe navigation** (`MmShape.swipeNavigation`, false for Studio only): the `PageView` is `NeverScrollableScrollPhysics` and the Map tab's R67 edge bands are not wired. The 48dp strip is the only view switcher; the six older presets still swipe. **Unverified on a device.**
+- R77: collapse groups now draw header, content, then one closing rule (the rule used to sit between a header and its own content). Studio tints the header row with `raised` (`MmShape.tintedHeaders`); the six older presets are unchanged. **Unverified on a device.**
+- R76: **every channel send was marked failed.** The firmware answers a channel text with `OK`, the app waited for `SENT`, so the 15 s watchdog failed 4 of 4 sends (also on pristine `origin/dev`). Pending sends now record the reply they expect and match by kind, oldest first. ERR fails the send at once with the device reason. Failed rows offer Retry. The chat row glyph repaints (selector deep-compared identical objects: `deliveryRevision`). **Unverified on a device.** Known limit: OK/ERR carry no tag, and commands that are not registered (setAdvertName, tools' OK commands) can still have their OK credited to a pending channel send.
+- R75 (device pass): the RECENT rows of both dashboards used a fixed-width stamp column (70dp Studio / 64dp SEELE) narrower than their own 12pt `HH:MM:SS` mono stamp, so the stamp ran into the event text with no headroom for text scaling. Now `Text(stamp)` + 10dp gap + `Expanded`, which mono keeps aligned without a width.
+- R75 (device pass): the splash subtitle was a hardcoded Japanese literal (`branded_splash_screen.dart:75`) while `appSubtitle` already had an English value, so an en-US device showed Japanese. Now `l.appSubtitle`, which resolves because the splash is the `home:` of a `MaterialApp` that installs the locale delegates.
+- R73: Studio's dark basemap retuned (`0.8*inv+48`: land 61, sea 90, labels 220, 8.0:1) after R70's was too dark. **Needs a device look.**
+- R72: Studio chat/DM rows follow words-sans / data-mono (`StudioMessageRow`):
+  sender above body, timestamp + SNR/flood mono, `«`/`»` dropped for an accent
+  rule on outgoing rows. Other presets unchanged. **Unverified on a device.**
+- R71: Studio is uniformly square: Material buttons, FAB, menus and text
+  fields (theme) plus 49 screen-drawn radii via `mmRadius` and the chat
+  jump pill. Older presets unchanged. Guard: `test/ui/square_controls_guard_test.dart`.
+  **Unverified on a device.**
+
+**Known issues from the R68 critical pass (not fixed; read from code and phone screenshots)**
+- Still English in the Japanese locale (after R69): the Diagnostics SEND /
+  M6 interop / fixture-export / bot-soak panels (developer tooling, left
+  in English on purpose). Other screens were not swept literal by literal;
+  a grep for `Text('Latin...')` finds only brand marks, "BLE", hint URLs
+  and the unused `about.dart`.
+- R70 (device findings): edge swipe from the physical edge was Android
+  system Back (bands now sit inside `systemGestureInsets`, not
+  device-verified); the OSM credit line was covered by the no-fix banner
+  (fixed); the map control column is 48dp and the band inset is derived;
+  Studio draws the basemap dark (`MmShape.darkBasemap`).
+- The six older dashboards still show two status displays (the dashboard's
+  own slab and the app-bar chip) for one link state.
+- `JetBrains Mono` is still hard-coded in about 85 places (ratcheted per
+  file by `test/ui/type_rule_guard_test.dart`). R74 fixed the prose ones
+  reachable under Studio. Left in mono on purpose (data, or HUD
+  decoration of the older presets): dashboard_screen (older dashboards,
+  Studio has its own), hex / PSK / JSON in channels and diagnostics,
+  elevation and weather figures, mesh-tree and globe node labels,
+  meshbook counts. Left although mixed: the DM header "Peer: <key>"
+  (`dm_screen.dart`), node-detail "old key" line, the device-config block
+  `mfr: / max contacts:` and the equal-grid "[ MESHMORE :: HYPERLOCAL ]"
+  banner. **Unverified on a device.**
+- Studio still uses the accent decoratively in places (about 35
+  `color.accent`, 121 `cs.primary` uses); with the grey accent that is
+  now a style question only, not a colour or contrast one.
+- No serif face is bundled (only Saira and JetBrains Mono). Not added:
+  a new font is a new asset with licence and size cost, and a serif at
+  11-13 sp on a dark UI reads worse than the platform sans.
 
 **Privacy (R62)**
 - The periodic 60 s position-bearing self-advert is **opt-in** (App
@@ -73,8 +179,9 @@ codebase.
   While a panning view (street map, globe, …) shows, the shell's swipe
   is locked so drags move the map — leave via Back or the view strip.
 - **Map tab (R61)** — the street map viewer as its own page right after
-  the grid, in every skin; swipe is always locked there. A corner button
-  opens Settings → Offline maps. Eight views in all.
+  the grid, in every skin; the middle pans/zooms and the `PageView` swipe is locked, but a 24dp
+  edge band on each side (R67) changes view by an inward fling. A corner
+  button opens Settings → Offline maps. Eight views in all.
 - **Radial "radar"** — range rings (Room…Wide…**City…Region**, Region
   auto-frames the known extent), signal/bearing placement, compass rose
   + heading needle, **north-up/heading-up toggle**, prominent top

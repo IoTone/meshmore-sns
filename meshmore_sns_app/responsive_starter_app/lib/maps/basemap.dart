@@ -37,7 +37,8 @@ class MapTileImage extends ImageProvider<MapTileImage> {
       SynchronousFuture<MapTileImage>(this);
 
   @override
-  ImageStreamCompleter loadImage(MapTileImage key, ImageDecoderCallback decode) =>
+  ImageStreamCompleter loadImage(
+          MapTileImage key, ImageDecoderCallback decode) =>
       MultiFrameImageStreamCompleter(codec: _load(decode), scale: 1);
 
   Future<ui.Codec> _load(ImageDecoderCallback decode) async {
@@ -64,7 +65,10 @@ class MapTileImage extends ImageProvider<MapTileImage> {
 
 /// The basemap layer for [source]. With a [MapsController] in the tree
 /// it is cached; without one (tests, previews) it is plain network.
-TileLayer basemapLayer(BuildContext context, MapSource source) {
+///
+/// [dim] draws each tile through [mmDimTileFilter] (R79).
+TileLayer basemapLayer(BuildContext context, MapSource source,
+    {bool dim = false}) {
   final MapsController? maps =
       Provider.of<MapsController?>(context, listen: false);
   return TileLayer(
@@ -73,8 +77,47 @@ TileLayer basemapLayer(BuildContext context, MapSource source) {
     maxNativeZoom: source.maxNativeZoom,
     userAgentPackageName: 'com.iotone.meshmore_sns_app',
     tileProvider: maps == null ? null : CachedTileProvider(maps, source),
+    tileBuilder: dim ? mmDimTileBuilder : null,
   );
 }
+
+/// R79 — dim a raster basemap for a dark chrome **without touching hue**:
+/// `out = gain * in`, a pure RGB scale. Water stays blue, parks stay
+/// green, and the aerial-imagery source stays recognisable.
+///
+/// R70-R73 inverted luminance and desaturated to 0.15 so a pale basemap
+/// would not be the brightest surface. Honest about what that cost: the
+/// invert flips hue (OSM's blue water read orange), the desaturation then
+/// threw the hue away, and because the filter is per-tile and global it
+/// also destroyed the *satellite* basemap, which has no luminance
+/// structure to invert. Colour in map imagery is content, not theme
+/// accent, so the correct treatment is a dim, not a de-colouring.
+///
+/// Measured on the OSM palette (0-255): land 169, sea 119/148/156, label
+/// text 36 (6.7:1 on land). See [kMmDimTileGain] to retune.
+ColorFilter mmDimTileFilter({double gain = kMmDimTileGain}) =>
+    ColorFilter.matrix(mmDimTileMatrix(gain: gain));
+
+/// How much of the tile's own luminance survives (R79). Low enough that a
+/// pale basemap sits under the chrome, high enough to keep label contrast
+/// (6.7:1 at 0.70); the map is deliberately a *content* surface, so it is
+/// allowed to be brighter than the page around it.
+const double kMmDimTileGain = 0.70;
+
+/// The 4x5 matrix behind [mmDimTileFilter] (exposed so it can be tested).
+List<double> mmDimTileMatrix({double gain = kMmDimTileGain}) {
+  final double g = gain;
+  return <double>[
+    g, 0, 0, 0, 0, //
+    0, g, 0, 0, 0, //
+    0, 0, g, 0, 0, //
+    0, 0, 0, 1, 0, //
+  ];
+}
+
+/// [TileLayer.tileBuilder] applying [mmDimTileFilter].
+Widget mmDimTileBuilder(BuildContext context, Widget tile, TileImage image) =>
+    ColorFiltered(colorFilter: mmDimTileFilter(), child: tile);
 
 /// Credit line for the visible basemap — OSM and CC-BY-SA require it.
 class MapAttribution extends StatelessWidget {
@@ -109,10 +152,20 @@ class EventLayersOverlay extends StatelessWidget {
     final List<EventLayer> shown =
         maps.layers.where((EventLayer l) => l.visible).toList();
     if (shown.isEmpty) return const SizedBox.shrink();
+    // One colour per layer, cycling through the scheme's data colours, so
+    // two event maps can be told apart and a single layer stays legible
+    // over both the dark vector basemap and a pale USGS raster. Every
+    // layer used to be `tertiary`, which made overlapping layers and pale
+    // imagery unreadable.
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final List<Color> palette = <Color>[cs.tertiary, cs.primary, cs.secondary];
     return Stack(children: <Widget>[
-      for (final EventLayer l in shown)
-        _OneEventLayer(key: ValueKey<String>('${l.id}@${l.updatedMs}'),
-            maps: maps, layer: l),
+      for (final (int i, EventLayer l) in shown.indexed)
+        _OneEventLayer(
+            key: ValueKey<String>('${l.id}@${l.updatedMs}'),
+            maps: maps,
+            layer: l,
+            color: palette[i % palette.length]),
     ]);
   }
 }
@@ -129,9 +182,14 @@ Widget _dot(Color c, String? label) {
 }
 
 class _OneEventLayer extends StatefulWidget {
-  const _OneEventLayer({super.key, required this.maps, required this.layer});
+  const _OneEventLayer(
+      {super.key,
+      required this.maps,
+      required this.layer,
+      required this.color});
   final MapsController maps;
   final EventLayer layer;
+  final Color color;
 
   @override
   State<_OneEventLayer> createState() => _OneEventLayerState();
@@ -142,7 +200,7 @@ class _OneEventLayerState extends State<_OneEventLayer> {
 
   @override
   Widget build(BuildContext context) {
-    final Color c = Theme.of(context).colorScheme.tertiary;
+    final Color c = widget.color;
     return FutureBuilder<GeoShapes?>(
       future: _shapes,
       builder: (BuildContext context, AsyncSnapshot<GeoShapes?> snap) {
@@ -166,12 +224,15 @@ class _OneEventLayerState extends State<_OneEventLayer> {
             ]),
           if (s.points.isNotEmpty)
             MarkerLayer(markers: <Marker>[
+              // 24 dp box around a 10 dp dot: the marker is where the
+              // label's tooltip is reachable from, and 10 dp is below the
+              // project's own 48 dp floor by a wide margin.
               for (final GeoPoint p in s.points.take(2000))
                 Marker(
                   point: p.at,
-                  width: 10,
-                  height: 10,
-                  child: _dot(c, p.label),
+                  width: 24,
+                  height: 24,
+                  child: Center(child: SizedBox(width: 10, height: 10, child: _dot(c, p.label))),
                 ),
             ]),
         ]);

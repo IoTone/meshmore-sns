@@ -149,19 +149,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dashNervEvents => 'イベント';
 
   @override
-  String get dashHyperRadar => 'ノードレーダー';
-
-  @override
   String get dashHyperEmpty => 'ノードを探索中…';
 
   @override
   String get dashHyperPeers => 'ピア';
-
-  @override
-  String get dashHyperNear => '近';
-
-  @override
-  String get dashHyperFar => '遠';
 
   @override
   String get dashAgHudSignal => 'シグナル';
@@ -222,9 +213,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get statusSyncing => '同期中…';
 
   @override
-  String get statusSyncingLong => '同期中…';
-
-  @override
   String get statusHandshaking => '同期中…';
 
   @override
@@ -240,10 +228,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get statusConnecting => '接続中…';
 
   @override
+  String get linkChipLinked => '接続';
+
+  @override
+  String get linkChipSync => '同期';
+
+  @override
+  String get linkChipRetry => '再試行';
+
+  @override
+  String get linkChipFail => '失敗';
+
+  @override
+  String get linkChipScan => '検索';
+
+  @override
+  String get linkChipOffline => 'オフライン';
+
+  @override
+  String linkChipSemantics(String state) {
+    return 'ラジオ: $state';
+  }
+
+  @override
   String get actionConnect => '接続';
 
   @override
-  String get actionRetry => '再試行';
+  String get actionRetry => '再送';
 
   @override
   String get dashboardDevice => 'デバイス';
@@ -324,12 +335,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsHeading => 'アプリ設定';
 
   @override
-  String get settingsConnection => '接続';
-
-  @override
-  String get settingsConnectionSubtitle => '自動再接続 (M7 バックオフ) · デバイス解除';
-
-  @override
   String get settingsBackgroundTitle => 'バックグラウンドで接続を維持';
 
   @override
@@ -362,7 +367,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsLanguageJapanese => '日本語';
 
   @override
-  String get settingsSpeech => '音声読み上げ (R5)';
+  String get settingsSpeech => '音声読み上げ';
 
   @override
   String get settingsSpeechOn => '音声読み上げ ON · チャネル別切替はチャット内';
@@ -372,18 +377,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsSpeechMuted => '読み上げは ON ですが、オーディオミュートにより消音されています';
-
-  @override
-  String get settingsNotifications => '通知';
-
-  @override
-  String get settingsNotificationsSubtitle => '重要 → システム通知 + バイブレーション';
-
-  @override
-  String get settingsData => 'データ / アプリ情報';
-
-  @override
-  String get settingsDataSubtitle => '診断エクスポート · ログ · アプリ情報 · 利用規約';
 
   @override
   String get settingsPermissions => '権限';
@@ -420,9 +413,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aboutMadeWith => '福岡から ♥ をこめて';
 
   @override
-  String get aboutTerms => '利用規約 — U5 で配線予定。';
-
-  @override
   String aboutVersion(String version) {
     return 'v$version';
   }
@@ -447,7 +437,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get personalizationFontSize => 'フォントサイズ';
 
   @override
-  String get personalizationAccessibility => 'アクセシビリティ (R13)';
+  String get personalizationAccessibility => 'アクセシビリティ';
 
   @override
   String get personalizationHighContrast => 'ハイコントラスト';
@@ -469,7 +459,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get personalizationVisualHapticOnlySubtitle => '音による情報提示なし; 音声をオフ';
 
   @override
-  String get personalizationAudioAlerts => '音声アラート (R12)';
+  String get personalizationAudioAlerts => '音声アラート';
 
   @override
   String get personalizationAudioMaster => '音声アラート';
@@ -593,6 +583,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nodesFilterClear => 'クリア';
 
   @override
+  String get nodesFiltersTitle => 'フィルター';
+
+  @override
+  String get nodesFilterLastSeenTitle => '最終受信';
+
+  @override
+  String get nodesFilterWithinTitle => '距離';
+
+  @override
+  String get nodesFiltersDone => '完了';
+
+  @override
   String get nodesTagFilter => 'タグ';
 
   @override
@@ -657,7 +659,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nodesEmptyReady =>
-      'ノードがまだありません。\n\n発見はアドバート駆動で、アドバートを受信したノードのみここに表示されます。Public でのチャットは発見につながりません。\n\n相手にも Advertise を実行してもらう (またはこちらで「Advertise」をタップ) 後、「Scan area」を実行してください。\n\nこの画面はメッシュの「ファブリック」(これまでに見たもの) を示します。スターをタップするとコンタクトに登録できます。';
+      'ノードはまだありません。検出はアドバート駆動です。アドバートを受信したときだけ表示されます。相手側でアドバートを送るか、「エリアをスキャン」を押してください。';
 
   @override
   String get nodesEmptyOffline => 'ラジオを接続して周辺ノードを発見してください。';
@@ -866,6 +868,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get streetMapRecenter => '現在地に戻す';
 
   @override
+  String get mapNoFixBanner => '位置情報がまだ取得できていません。表示は世界地図で、現在地には合わせていません。';
+
+  @override
   String get mapHideTiles => '地図タイルを非表示';
 
   @override
@@ -910,9 +915,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get globeOverlayLabels => 'ラベル';
-
-  @override
-  String get globeZoom => 'ズーム';
 
   @override
   String get globeAltitude => '高度';
@@ -1062,33 +1064,30 @@ class AppLocalizationsJa extends AppLocalizations {
       'まだ範囲内にファブリックがありません。\n\nアドバートを受信するとここに表示されます。Nodes 画面でスターをタップしてコンタクト登録 (速い点滅)。DM 交換したノードは既知になります (パルス)。';
 
   @override
-  String gridStatusReady(int visible, int known, int favs, String playState) {
-    return '$visible件 ファブリック · $known件 既知 · $favs件 コンタクト · $playState';
-  }
-
-  @override
   String get gridStatusOffline => '未接続 — 設定 → 診断で接続';
 
   @override
+  String gridStatusCounts(int visible, int known, int favs) {
+    String _temp0 = intl.Intl.pluralLogic(
+      favs,
+      locale: localeName,
+      other: '$favs件 コンタクト',
+      zero: '0件 コンタクト',
+    );
+    return '$visible件 ファブリック · $known件 既知 · $_temp0';
+  }
+
+  @override
+  String get gridGroupPeers => 'ピア';
+
+  @override
+  String get gridGroupSurvey => '調査';
+
+  @override
+  String get gridGroupReports => 'レポート';
+
+  @override
   String get gridNotConnected => 'メッシュに未接続';
-
-  @override
-  String get gridPlayStatePaused => '一時停止中';
-
-  @override
-  String gridPlayStateLive(String interval) {
-    return 'ライブ ($interval)';
-  }
-
-  @override
-  String gridFooter(String label, String value) {
-    return '外側リング ≈ $label ($value) · ノードをタップで詳細 · ⓘ で凡例';
-  }
-
-  @override
-  String gridHeading(int deg, String cardinal) {
-    return '方位 $deg° $cardinal';
-  }
 
   @override
   String get gridHeadingCalibrate => 'コンパス要校正 — スマートフォンを 8 の字に振ってください。';
@@ -1162,7 +1161,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsHubDevice => 'デバイス設定';
 
   @override
-  String get settingsHubDeviceSub => 'MeshCore ラジオ & デバイス (R7)';
+  String get settingsGroupRadio => '無線';
+
+  @override
+  String get settingsGroupApp => 'アプリ';
+
+  @override
+  String get settingsGroupConnect => '接続';
+
+  @override
+  String get settingsGroupAbout => 'このアプリについて';
+
+  @override
+  String get settingsHubDeviceSub => 'MeshCore ラジオ & デバイス';
 
   @override
   String get settingsHubApp => 'アプリ設定';
@@ -1186,7 +1197,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsHubDiagnostics => '診断 & 接続';
 
   @override
-  String get settingsHubDiagnosticsSub => 'ラジオ接続 · フレームログ · M6 キャプチャ';
+  String get settingsHubDiagnosticsSub => '無線接続・フレームログ・キャプチャ';
 
   @override
   String get bootHeader => 'MESHMORE  /  同期中';
@@ -1198,9 +1209,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get bootHandshaking => 'ハンドシェイク中…';
 
   @override
-  String get bootSyncing => 'デバイス状態を同期中…';
-
-  @override
   String get bootReady => 'メッシュ オンライン';
 
   @override
@@ -1208,9 +1216,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get bootSkip => 'スキップ';
-
-  @override
-  String get bootRetry => '再試行';
 
   @override
   String get bootSubtitle => '待機  /  WAIT';
@@ -1277,27 +1282,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String chatChannelHeader(String name) {
-    return 'チャンネル · $name';
-  }
-
-  @override
   String get chatManageChannels => 'チャンネル管理';
-
-  @override
-  String get chatTtsDisabledHint => 'アプリ設定で TTS を有効化';
 
   @override
   String get chatTtsMuted => 'このチャンネルの TTS をミュート中';
 
   @override
   String get chatTtsActive => 'このチャンネルを TTS で読み上げ中';
-
-  @override
-  String get chatHideChannels => 'チャンネルを隠す';
-
-  @override
-  String get chatShowChannels => 'チャンネルを表示';
 
   @override
   String get chatEmpty => '— このチャンネルにメッセージはありません —';
@@ -1398,6 +1389,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get dmSend => 'DM 送信';
+
+  @override
+  String get actionRetrySub => 'このメッセージをもう一度送信';
 
   @override
   String get actionReply => '返信';
@@ -1630,9 +1624,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nodeDetailShowOnMap => '地図上に表示';
 
   @override
-  String get nodeDetailShowOnMapSnack => 'リバースジオコード地図 (R25) は今後対応予定です。';
-
-  @override
   String get nodeDetailShowOnMapFailed => 'マップアプリを開けませんでした。';
 
   @override
@@ -1714,9 +1705,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get meshbookTitle => 'メッシュブック';
 
   @override
-  String get meshbookToday => '今日';
-
-  @override
   String get meshbookLast24h => '直近24時間';
 
   @override
@@ -1764,11 +1752,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get wxAmbientEmpty => 'このチャンネルにはまだ天気の話題がありません。';
-
-  @override
-  String wxMentions(int count, int hours) {
-    return '$count 件の言及 · 直近 $hours 時間';
-  }
 
   @override
   String wxMentionsShort(int count) {
@@ -1830,8 +1813,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get docsHubTitle => 'ドキュメント';
 
   @override
-  String get docsHubSubtitle =>
-      'MeshCore プロトコル、デバイスのファームウェア、本アプリの解説、機種別の実地メモをオフラインで読めます。オンライン時に GitHub から最新版を取得します。';
+  String get docsHubSubtitle => 'プロトコル・ファームウェア・アプリ・実地メモをオフラインで。';
 
   @override
   String get docsHubFooter =>
@@ -2002,9 +1984,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get meshTreeHopsDirect => '直接';
 
   @override
-  String get meshTreeHopsAll => '≤6 / 全て';
-
-  @override
   String get meshTreeHopsFlood => 'フラッド / 全て';
 
   @override
@@ -2099,9 +2078,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String nodeDetailAltitudeMeters(String m) {
     return '$m m';
   }
-
-  @override
-  String get nodeDetailAltitudeUnknown => '不明';
 
   @override
   String get nodeDetailTempKv => '温度';
@@ -2298,9 +2274,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get channelsHideKey => '隠す';
 
   @override
-  String get channelsCurrentKeyUnknown => '未取得 — デバイス同期後にダイアログを開き直してください。';
-
-  @override
   String get channelsClear => 'スロットをクリア';
 
   @override
@@ -2356,9 +2329,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get channelsShakeReroll => '再ロール';
 
   @override
-  String get channelsShakeUse => 'この鍵を使用';
-
-  @override
   String get channelsShakeTapFallback =>
       'タップでロール (reduceMotion 有効 — Random.secure を使用)';
 
@@ -2399,6 +2369,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get deviceRegionSuggestFromLocation => '現在地から自動選択';
 
   @override
+  String get deviceRegionFamilyAmericas => 'アメリカ';
+
+  @override
+  String get deviceRegionFamilyEurope => 'ヨーロッパ';
+
+  @override
+  String get deviceRegionFamilyAsiaPacific => 'アジア太平洋';
+
+  @override
+  String get deviceRegionFamilyOther => 'その他';
+
+  @override
   String get deviceRegionSuggestTitle => '推奨リージョンを適用しますか？';
 
   @override
@@ -2420,6 +2402,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String deviceRegionAppliedToast(String label) {
     return '$label を適用しました。メッシュ内の全ノードで同じプリセットを使用してください。';
   }
+
+  @override
+  String get deviceRegionDisclaimerShort => 'コミュニティによる値であり、規制上の保証ではありません。';
+
+  @override
+  String get deviceRegionDisclaimerMore => '詳細';
 
   @override
   String get deviceRegionDisclaimer =>
@@ -2604,28 +2592,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diagnosticsTitle => '診断 & 接続';
 
   @override
-  String get diagnosticsState => '状態';
-
-  @override
-  String get diagnosticsSends => '送信';
-
-  @override
-  String get diagnosticsChannelTail => 'チャンネルテール オラクル';
-
-  @override
-  String get diagnosticsCapture => 'キャプチャ / エクスポート';
-
-  @override
   String get diagnosticsRawFrameLog => 'RAW フレームログ (新しい順)';
 
   @override
-  String get diagnosticsConnect => '接続';
-
-  @override
   String get diagnosticsDisconnect => '切断';
-
-  @override
-  String get diagnosticsForget => 'デバイスを解除';
 
   @override
   String get diagnosticsCopyLog => 'ログをコピー';
@@ -2638,12 +2608,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get otherManualAddSubOff => '受信したノードは自動でコンタクトに昇格します。';
-
-  @override
-  String get otherTelemetryLabel => 'テレメトリモード (生バイト)';
-
-  @override
-  String get otherTelemetryHelper => '0 = オフ · 意味はファームウェアに依存します。';
 
   @override
   String get otherTelemetryModeTitle => 'テレメトリ共有 — 各種類を誰が要求できるか';
@@ -2667,8 +2631,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get otherTelemetryAll => '全員';
 
   @override
-  String get otherTelemetryModeHelp =>
-      'このデバイスの各種テレメトリを誰が要求できるかを設定します — 基本=バッテリー、位置=GPS、環境=温度/湿度/気圧。オフ=すべて拒否、連絡先=連絡先のみ（フラグに従う）、全員=任意のノード。これは共有の許可設定であり、センサーの有無とは無関係です（環境センサーがなければ「全員」でも何も送信しません）。';
+  String get otherTelemetryModeHelp => 'この端末からバッテリー・GPS・環境データを要求できる相手を設定します。';
 
   @override
   String get otherMultiAcksLabel => 'マルチ ACK (0–3)';
@@ -2676,9 +2639,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get otherMultiAcksHelper =>
       '0 = シングル ACK (既定)。値が大きいほど送信確定までに待つ追加 ACK 数。';
-
-  @override
-  String get otherApply => '適用';
 
   @override
   String get otherSentSnack => 'OTHER PARAMS を送信 — デバイス側の書込に時間がかかる場合があります。';
@@ -3168,10 +3128,31 @@ class AppLocalizationsJa extends AppLocalizations {
   String get rangeFlood => 'フラッド';
 
   @override
+  String get settingsHubInfo => '情報';
+
+  @override
+  String get settingsHubInfoSub => 'このアプリ・ライセンス・バージョン';
+
+  @override
+  String get settingsHubDocsSub => 'プロトコル・ファームウェア・アプリ・実地メモ';
+
+  @override
+  String get settingsNotifDeniedPermanent =>
+      '通知が永続的に拒否されました。バックグラウンドサービスには常駐通知が必要です。';
+
+  @override
+  String get settingsNotifDeniedTransient =>
+      'バックグラウンドサービスには通知の許可が必要です。「設定を開く」から許可してください。';
+
+  @override
+  String get deviceAdvertPropagatesHint =>
+      '名前・位置の変更は次のアドバートで反映されます (ノード → アドバート送信)。';
+
+  @override
   String get settingsHubMaps => 'オフライン地図';
 
   @override
-  String get settingsHubMapsSub => '地域ダウンロード・イベント地図・容量上限';
+  String get settingsHubMapsSub => 'ベースマップ・イベント地図・容量';
 
   @override
   String get mapsTitle => 'オフライン地図';
@@ -3213,7 +3194,53 @@ class AppLocalizationsJa extends AppLocalizations {
       'まだ地域がありません。オフライン利用を許可するサーバー(米国内の USGS、または追加したタイルサーバー)から取得します。';
 
   @override
+  String get mapsArchives => '地域ファイル';
+
+  @override
+  String get mapsNoArchives =>
+      '地域ファイルがありません。地域ファイルは、信頼できる配信元の .pmtiles ファイルで、一つの地域をまとめてダウンロードします。リンクを追加してください。';
+
+  @override
+  String get mapsAddArchive => '地域ファイルを追加';
+
+  @override
+  String get archiveUrl => 'リンク (https)';
+
+  @override
+  String get archiveSize => 'サイズ (MB・任意)';
+
+  @override
+  String get archiveSha => 'SHA-256 (任意)';
+
+  @override
+  String get archiveStateFailed => '拒否';
+
+  @override
+  String get archiveFailBadHash => 'チェックサムが一致しません。';
+
+  @override
+  String get archiveFailBadSize => 'サイズが一致しません。';
+
+  @override
+  String get archiveFailNotPm => 'PMTiles ファイルではありません。';
+
+  @override
+  String get archiveFailSchema => '地図のレイヤー構成が違います。このファイルは互換性のない地図です。';
+
+  @override
+  String get archiveFailNotFound => 'リンクが見つかりません。';
+
+  @override
+  String get archiveRefusalDuplicate => '追加済みです。';
+
+  @override
   String get mapsLayers => 'イベント地図';
+
+  @override
+  String get mapsNoLayersShort => 'イベントマップ未登録';
+
+  @override
+  String get mapsManageLayers => 'イベントマップを管理…';
 
   @override
   String get mapsAddLayer => 'イベント地図を追加';
@@ -3484,4 +3511,118 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get locGroupManual => '手動';
+
+  @override
+  String get deviceManageChannels => 'チャンネルを管理';
+
+  @override
+  String deviceActiveChannelSub(String name) {
+    return '有効: $name · スロット · 名前 + PSK · #ハッシュタグ';
+  }
+
+  @override
+  String deviceNowParams(
+      String freq, String bw, String sf, String cr, String tx) {
+    return 'デバイスの現在値: ${freq}MHz ${bw}kHz SF$sf CR$cr ${tx}dBm';
+  }
+
+  @override
+  String get locationSourceDevice => 'デバイス';
+
+  @override
+  String get locationSourcePhone => 'スマートフォン GPS';
+
+  @override
+  String get locationSourceNone => 'なし';
+
+  @override
+  String get batteryChargingShort => '充電中';
+
+  @override
+  String get elevationSelfTelemetry => '自機テレメトリ';
+
+  @override
+  String elevationSelfAlt(String m) {
+    return '高度: $m m';
+  }
+
+  @override
+  String get elevationSelfAltUnknown => '高度: —';
+
+  @override
+  String elevationSelfTemp(String c) {
+    return '気温: $c °C';
+  }
+
+  @override
+  String get elevationPolling => '取得中…';
+
+  @override
+  String get elevationTapToUpdate => 'タップで更新';
+
+  @override
+  String get diagnosticsSectionConnection => '接続';
+
+  @override
+  String diagnosticsStateLine(String state) {
+    return '状態: $state';
+  }
+
+  @override
+  String get diagnosticsStateDisconnected => '切断';
+
+  @override
+  String get diagnosticsStateHandshaking => 'ハンドシェイク中';
+
+  @override
+  String get diagnosticsStateReady => '接続済み';
+
+  @override
+  String get diagnosticsStateReconnecting => '再接続中';
+
+  @override
+  String get diagnosticsStateFailed => '失敗';
+
+  @override
+  String get diagnosticsConnectingSuffix => ' · 接続中…';
+
+  @override
+  String diagnosticsDeviceLine(String name, String freq, String sf) {
+    return 'デバイス: $name · ${freq}MHz SF$sf';
+  }
+
+  @override
+  String diagnosticsBatteryLine(String volts, String pct) {
+    return 'バッテリー: ${volts}V (約 $pct%)';
+  }
+
+  @override
+  String get diagnosticsChargingSuffix => ' ⚡ 充電中';
+
+  @override
+  String diagnosticsReconnectLine(String n) {
+    return '再接続の試行 $n 回目';
+  }
+
+  @override
+  String get diagnosticsGaveUpSuffix => '(断念)';
+
+  @override
+  String diagnosticsErrorLine(String error) {
+    return 'エラー: $error';
+  }
+
+  @override
+  String get diagnosticsScanConnect => 'スキャンして接続';
+
+  @override
+  String get diagnosticsForgetShort => '解除';
+
+  @override
+  String diagnosticsPairedLine(String name) {
+    return 'ペアリング済み: $name — 起動時に自動再接続します';
+  }
+
+  @override
+  String get nodesClearSearch => '検索をクリア';
 }

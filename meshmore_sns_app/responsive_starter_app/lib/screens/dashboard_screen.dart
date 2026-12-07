@@ -15,6 +15,7 @@ import 'dashboards/my_pubkey_line.dart';
 import '../meshcore/region_presets.dart';
 import '../ui/mm_audio_toggle.dart';
 import 'device_manager_sheet.dart';
+import '../ui/mm_shape.dart';
 
 /// R8 home — "SEELE Monolith" dashboard: one dominant numeral
 /// (peers in range), a full-width status slab that colour-inverts on
@@ -126,17 +127,6 @@ class DashboardScreen extends StatelessWidget {
                         letterSpacing: 2)),
                 const SizedBox(width: 4),
               ],
-              if (mc.state == MeshcoreConnectionState.disconnected &&
-                  !mc.isConnecting)
-                TextButton(
-                  onPressed: () => mc.connect(),
-                  child: Text(l.actionConnect),
-                )
-              else if (mc.state == MeshcoreConnectionState.failed)
-                TextButton(
-                  onPressed: () => mc.connect(),
-                  child: Text(l.actionRetry),
-                ),
               // R41 — Device chip. Single tap target for disconnect /
               // reconnect / forget / pick-a-different-radio. The
               // existing inline Connect/Retry stays for one-tap
@@ -153,6 +143,30 @@ class DashboardScreen extends StatelessWidget {
             ],
           ),
         ),
+        // R91 — Connect / Retry used to sit in the status slab between the
+        // label and two 48 dp icon buttons. At 256-320 dp with large text
+        // that row overflowed (51 px at 256), and it starved the label it
+        // was supposed to explain. It gets its own row, shown only in the
+        // states that need it.
+        if (mc.state == MeshcoreConnectionState.disconnected &&
+            !mc.isConnecting)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              icon: const Icon(Icons.link, size: 18),
+              onPressed: () => mc.connect(),
+              label: Text(l.actionConnect),
+            ),
+          )
+        else if (mc.state == MeshcoreConnectionState.failed)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              icon: const Icon(Icons.refresh, size: 18),
+              onPressed: () => mc.connect(),
+              label: Text(l.actionRetry),
+            ),
+          ),
         const SizedBox(height: 22),
 
         // Terse radio readout.
@@ -173,9 +187,9 @@ class DashboardScreen extends StatelessWidget {
           // config.
           InkWell(
             onTap: mc.isReady
-                ? () => _showRenameDialog(context, mc, selfInfo.name)
+                ? () => showDashboardRenameDialog(context, mc, selfInfo.name)
                 : null,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: mmRadius(context, 6),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
@@ -272,7 +286,7 @@ class DashboardScreen extends StatelessWidget {
           const SizedBox(height: 18),
           InkWell(
             onTap: () => context.push('/settings/battery'),
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: mmRadius(context, 6),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Column(
@@ -320,18 +334,20 @@ class DashboardScreen extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    SizedBox(
-                      width: 64,
-                      child: Text(
-                        '${e.at.hour.toString().padLeft(2, '0')}:'
-                        '${e.at.minute.toString().padLeft(2, '0')}:'
-                        '${e.at.second.toString().padLeft(2, '0')}',
-                        style: TextStyle(
-                            color: cs.onSurfaceVariant,
-                            fontFamily: 'JetBrains Mono',
-                            fontSize: 12),
-                      ),
+                    // R75: was a fixed 64dp column, narrower than the
+                    // 8-character mono stamp at 12pt, so the stamp ran
+                    // into the event text. Mono keeps the column aligned
+                    // without a hardcoded width.
+                    Text(
+                      '${e.at.hour.toString().padLeft(2, '0')}:'
+                      '${e.at.minute.toString().padLeft(2, '0')}:'
+                      '${e.at.second.toString().padLeft(2, '0')}',
+                      style: TextStyle(
+                          color: cs.onSurfaceVariant,
+                          fontFamily: 'JetBrains Mono',
+                          fontSize: 12),
                     ),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(_eventLine(l, e),
                           style: TextStyle(color: cs.onSurface)),
@@ -408,10 +424,8 @@ class _LocationTile extends StatelessWidget {
             IconButton(
               icon: const Icon(Icons.refresh, size: 18),
               tooltip: l.dashboardLocationRefresh,
-              visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(
-                  minWidth: 32, minHeight: 32),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               onPressed: mc.isReady ? () => mc.refreshSelfInfo() : null,
             ),
           ],
@@ -424,7 +438,7 @@ class _LocationTile extends StatelessWidget {
             '${loc.altitudeMeters == null ? '' : '  '
                 '· ${l.dashboardLocationAltitude(loc.altitudeMeters!.round())}'}'
             '\n'
-            '${l.dashboardLocationSourceLabel(loc.sourceLabel)}',
+            '${l.dashboardLocationSourceLabel(loc.localizedSourceLabel(l))}',
             style: TextStyle(
                 color: cs.onSurface,
                 fontFamily: 'JetBrains Mono',
@@ -544,10 +558,12 @@ String _fmtBatteryDur(Duration d, AppLocalizations l) {
   return l.batteryDurM(d.inMinutes);
 }
 
-/// R52 — quick device rename from the dashboard. Opens a small dialog,
+/// R52 — quick device rename from the dashboard. Public since R68 so the
+/// Studio dashboard can reuse it rather than fork the dialog.
+/// Opens a small dialog,
 /// then writes the new advert name (which re-advertises + refreshes
 /// SelfInfo via [MeshcoreController.setAdvertName]).
-Future<void> _showRenameDialog(
+Future<void> showDashboardRenameDialog(
     BuildContext context, MeshcoreController mc, String current) async {
   final AppLocalizations l = AppLocalizations.of(context);
   final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);

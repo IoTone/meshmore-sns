@@ -5,18 +5,25 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:meshcore/meshcore.dart' show SelfInfo;
 import 'package:provider/provider.dart';
 
 import '../gen/app_localizations.dart';
 import '../maps/basemap.dart';
+import '../maps/basemap_prefs.dart';
+import '../maps/event_layer.dart';
 import '../maps/map_source.dart';
 import '../maps/maps_controller.dart';
+import '../maps/tile_math.dart';
+import '../maps/vector_basemap.dart';
 import '../meshcore/discovered_node.dart';
 import '../meshcore/meshcore_controller.dart';
+import '../theme/mm_skin.dart';
 import '../util/lora_range.dart';
 import 'node_detail_sheet.dart';
+import '../ui/mm_shape.dart';
 
 /// R25+2 — fourth view in the hyperlocal-grid sub-mode swipe stack.
 ///
@@ -37,10 +44,33 @@ class StreetMapView extends StatefulWidget {
     super.key,
     this.filteredNodes,
     this.frozen = false,
+    this.browseWithoutFix = false,
   });
 
   final List<DiscoveredNode>? filteredNodes;
   final bool frozen;
+
+  /// R69 — with no position fix, render the map at a world view (and a
+  /// quiet "no fix" row) instead of the empty "awaiting fix" text.
+  /// Default **off**: the Hyperlocal grid's street-map mode keeps its
+  /// original empty state; only the first-class Map tab opts in.
+  final bool browseWithoutFix;
+
+  /// R69 — the honest default centre when there is no fix: a world view
+  /// (the middle of the Atlantic/Africa band), not a guess at the user's
+  /// region. [browseZoom] shows the whole globe's land masses.
+  static const LatLng browseCentre = LatLng(20.0, 0.0);
+  static const double browseZoom = 2.0;
+
+  /// R70 — the control column's geometry, shared with the Map tab's
+  /// edge band so the band's inset is derived, not a magic number: five
+  /// controls (zoom in, zoom out, recentre, basemap picker, tile
+  /// toggle), each 48 dp, `controlsInset` from the top-right corner.
+  static const double controlCell = 48;
+  static const int controlCount = 5;
+  static const double controlsInset = 12;
+  static const double controlsBottom =
+      controlsInset + controlCount * controlCell;
 
   @override
   State<StreetMapView> createState() => _StreetMapViewState();
@@ -51,11 +81,52 @@ class _StreetMapViewState extends State<StreetMapView> {
   /// buttons are an explicit affordance for users on devices
   /// without multi-touch or who prefer one-handed operation.
   static const double _zoomMin = 6.0;
-  static const double _zoomMax = 18.5;
+
+  /// R83 — the Studio basemap is Shortbread, whose tiles stop at z14, so
+  /// every level past it is an upscale. Past z17 the upscale is 8x linear
+  /// and the map stops carrying information; the raster presets keep the
+  /// deeper native range.
+  double get _zoomMax => _vectorSkin ? 17.0 : 18.5;
   static const double _zoomStep = 1.0;
   late final MapController _map = MapController();
   double _zoom = 14.0; // metro default; pinned to self on first build
   bool _centered = false;
+
+  /// R69 — true while this view is showing the no-fix world view, so the
+  /// first real fix can reset the zoom from world to metro.
+  bool _browsing = false;
+
+  /// R83 - warms the ring around a settled viewport so the next pan paints
+  /// from storage. Debounced, and only when nothing else is fetching.
+  Timer? _warm;
+
+  /// Read during build; `context.skin` watches a provider and must not be
+  /// touched from a timer or an async callback.
+  bool _vectorSkin = false;
+
+  void _scheduleWarm() {
+    _warm?.cancel();
+    _warm = Timer(const Duration(milliseconds: 500), _warmAround);
+  }
+
+  Future<void> _warmAround() async {
+    if (!mounted || !_vectorSkin) return;
+    final MapsController? maps =
+        Provider.of<MapsController?>(context, listen: false);
+    if (maps == null || !maps.online || !maps.viewIdle) return;
+    final MapCamera cam = _map.camera;
+    final int z = cam.zoom.round().clamp(0, kOsmVector.maxNativeZoom);
+    final LatLngBounds b = cam.visibleBounds;
+    final TileRange r = tileRange(
+        GeoBox(south: b.south, west: b.west, north: b.north, east: b.east), z);
+    final List<(int, int, int)> ring = <(int, int, int)>[];
+    for (int x = r.minX - 1; x <= r.maxX + 1 && ring.length < 24; x++) {
+      for (int y = r.minY - 1; y <= r.maxY + 1 && ring.length < 24; y++) {
+        ring.add((z, x, y));
+      }
+    }
+    await maps.prefetch(kOsmVector, ring);
+  }
 
   double? _headingDeg;
   StreamSubscription<CompassEvent>? _compassSub;
@@ -65,15 +136,31 @@ class _StreetMapViewState extends State<StreetMapView> {
   /// Session-scoped like the grid's view mode.
   static String _sourceId = kOsmStandard.id;
 
-  /// R25+5 — show / hide the basemap tiles entirely. Default on;
-  /// flipping off renders peers, trail, and range circles on a
-  /// plain themed background, which can read better against accent
-  /// colours on dark themes where street colours clash.
-  bool _showTiles = true;
+  /// R84 - a raster basemap chosen from the picker while the skin renders
+  /// vector by default. Null means "the skin's own basemap". Without this
+  /// the Studio picker was a dead control: it changed [_sourceId] and the
+  /// vector layer ignored it, so choosing USGS Imagery did nothing.
+  String? _rasterOverride;
 
   @override
   void initState() {
     super.initState();
+    // R90 — the basemap is remembered across launches. It was session-only,
+    // which meant every restart quietly reverted a deliberate choice.
+    BasemapPrefs.load().then((String? id) {
+      if (!mounted || id == null) return;
+      setState(() {
+        _sourceId = id;
+        _rasterOverride = id;
+      });
+    });
+    if (widget.browseWithoutFix) {
+      // The context-free read of the fix happens in build; here we only
+      // pre-seed the world zoom so the first frame is not zoom 14 over
+      // (0,0) while the controller is still resolving.
+      _zoom = StreetMapView.browseZoom;
+      _browsing = true;
+    }
     _compassSub = FlutterCompass.events?.listen((CompassEvent e) {
       final double? h = e.heading;
       if (h == null || !mounted) return;
@@ -84,23 +171,27 @@ class _StreetMapViewState extends State<StreetMapView> {
 
   @override
   void dispose() {
+    _warm?.cancel();
     _compassSub?.cancel();
     super.dispose();
   }
 
   void _zoomIn() {
-    final double next = (_zoom + _zoomStep).clamp(_zoomMin, _zoomMax);
+    final double next = (_zoom + _zoomStep).clamp(_minZoom, _zoomMax);
     if (next == _zoom) return;
     setState(() => _zoom = next);
     _map.move(_map.camera.center, _zoom);
   }
 
   void _zoomOut() {
-    final double next = (_zoom - _zoomStep).clamp(_zoomMin, _zoomMax);
+    final double next = (_zoom - _zoomStep).clamp(_minZoom, _zoomMax);
     if (next == _zoom) return;
     setState(() => _zoom = next);
     _map.move(_map.camera.center, _zoom);
   }
+
+  /// R69 — the world view needs a lower floor than the metro default.
+  double get _minZoom => _browsing ? StreetMapView.browseZoom : _zoomMin;
 
   void _recenterOnSelf(double lat, double lon) {
     _map.move(LatLng(lat, lon), _zoom);
@@ -135,16 +226,30 @@ class _StreetMapViewState extends State<StreetMapView> {
     final MeshcoreController mc = context.watch<MeshcoreController>();
     final AppLocalizations l = AppLocalizations.of(context);
     final ColorScheme cs = Theme.of(context).colorScheme;
+    // Kept for the warm-up timer and the zoom ceiling, which run outside a
+    // build and so must not read a watching provider.
 
     final MapsController? maps = Provider.of<MapsController?>(context);
     final List<MapSource> sources = maps?.sources ?? kBuiltInSources;
     final MapSource tileSource = sources.firstWhere(
         (MapSource s) => s.id == _sourceId,
         orElse: () => kOsmStandard);
+    // R84 - what is actually drawn: the skin's vector style, or a raster
+    // source the user picked over it.
+    final MapSource shownSource = _rasterOverride == null
+        ? tileSource
+        : sources.firstWhere((MapSource s) => s.id == _rasterOverride,
+            orElse: () => tileSource);
+    // R90 — the vector basemap is available on every skin, not only the one
+    // whose shape opted in: the style asset is a neutral dark palette, and
+    // gating it made "switch the basemap" a dead control on six presets.
+    final bool vectorDrawn = _rasterOverride == null;
+    _vectorSkin = vectorDrawn;
 
     final double? selfLat = mc.ownLocation?.latitude;
     final double? selfLon = mc.ownLocation?.longitude;
-    if (selfLat == null || selfLon == null) {
+    final bool hasFix = selfLat != null && selfLon != null;
+    if (!hasFix && !widget.browseWithoutFix) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -156,8 +261,13 @@ class _StreetMapViewState extends State<StreetMapView> {
         ),
       );
     }
+    // R69 — a fix arrived after browsing: leave the world view.
+    if (hasFix && _browsing) {
+      _browsing = false;
+      _zoom = 14.0;
+    }
     // First build after the controller has a location: centre on self.
-    if (!_centered) {
+    if (hasFix && !_centered) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         try {
@@ -189,9 +299,11 @@ class _StreetMapViewState extends State<StreetMapView> {
           child: FlutterMap(
             mapController: _map,
             options: MapOptions(
-              initialCenter: LatLng(selfLat, selfLon),
+              initialCenter: hasFix
+                  ? LatLng(selfLat, selfLon)
+                  : StreetMapView.browseCentre,
               initialZoom: _zoom,
-              minZoom: _zoomMin,
+              minZoom: _minZoom,
               maxZoom: _zoomMax,
               interactionOptions: const InteractionOptions(
                 // Pan + pinch + scroll-wheel zoom; no rotation
@@ -201,12 +313,28 @@ class _StreetMapViewState extends State<StreetMapView> {
                     InteractiveFlag.scrollWheelZoom |
                     InteractiveFlag.doubleTapZoom,
               ),
-              backgroundColor: cs.surfaceContainerHighest,
+              onPositionChanged: (MapCamera cam, bool hasGesture) =>
+                  _scheduleWarm(),
+              backgroundColor: vectorDrawn
+                  ? kVectorBasemapBackground
+                  : cs.surfaceContainerHighest,
             ),
             children: <Widget>[
               // R25+3 / R61 — swappable basemap, served from the
               // offline map cache when one is in the tree.
-              if (_showTiles) basemapLayer(context, tileSource),
+              // R80 — Studio renders from a vector style: no raster
+              // filter, sharp at every zoom, and the same tile store
+              // behind it. The dimmed raster layer stays as the fallback
+              // for a skin that has not opted in.
+              // R90 — the basemap is not optional. The old layers button
+              // could remove it entirely, leaving pins and range rings on
+              // the bare skin; a map with no map underneath is not a state
+              // worth offering.
+              if (vectorDrawn)
+                const VectorBasemapLayer()
+              else
+                basemapLayer(context, shownSource,
+                    dim: context.skin.shape.dimmedBasemap),
               // R61 — event maps (festival streets, courses, camps).
               const EventLayersOverlay(),
               // R25+1 — range circle for self. Uses our radio-tuple
@@ -217,6 +345,7 @@ class _StreetMapViewState extends State<StreetMapView> {
               // marker icons so the pins stay on top.
               CircleLayer(
                 circles: <CircleMarker>[
+                  if (hasFix)
                   CircleMarker(
                     point: LatLng(selfLat, selfLon),
                     radius: rangeM,
@@ -290,6 +419,7 @@ class _StreetMapViewState extends State<StreetMapView> {
                       ),
                     ),
                   // Self marker last so it sits on top.
+                  if (hasFix)
                   Marker(
                     point: LatLng(selfLat, selfLon),
                     width: 56,
@@ -305,7 +435,52 @@ class _StreetMapViewState extends State<StreetMapView> {
             ],
           ),
         ),
-        if (_showTiles) MapAttribution(tileSource.attribution),
+        // R69 — quiet, non-modal, not dismissable, no fill: a hairline
+        // row that says why the map is not on you. Gone once a fix lands.
+        // R70 — the credit line shares this bottom column with the banner
+        // so the banner can never cover it (it did: R69 stacked the
+        // banner over the bottom-left attribution).
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              // The credit line follows what is actually drawn. R82 draws
+              // OSM's own vector service, so one credit covers the tiles and
+              // the data; a raster source keeps its own credit.
+              MapAttribution(vectorDrawn
+                  ? kOsmVector.attribution
+                  : shownSource.attribution),
+              if (!hasFix)
+                Container(
+              key: const ValueKey<String>('map-no-fix-banner'),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                border: Border(top: BorderSide(color: cs.outlineVariant)),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(Icons.location_disabled,
+                      size: 16, color: cs.onSurfaceVariant),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l.mapNoFixBanner,
+                      style: TextStyle(
+                          color: cs.onSurfaceVariant, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+                ),
+            ],
+          ),
+        ),
         if (widget.frozen)
           Positioned(
             left: 12,
@@ -334,13 +509,14 @@ class _StreetMapViewState extends State<StreetMapView> {
           ),
         // Zoom +/- + re-centre. Stacked vertically, top-right.
         Positioned(
-          right: 12,
-          top: 12,
+          right: StreetMapView.controlsInset,
+          top: StreetMapView.controlsInset,
           child: Material(
+            key: const ValueKey<String>('map-controls'),
             color: cs.surface.withValues(alpha: .9),
             elevation: 1,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: mmRadius(context, 6),
               side: BorderSide(
                   color: cs.outline.withValues(alpha: .4)),
             ),
@@ -350,39 +526,55 @@ class _StreetMapViewState extends State<StreetMapView> {
                 IconButton(
                   tooltip: l.equalGridZoomIn,
                   iconSize: 18,
-                  visualDensity: VisualDensity.compact,
                   constraints: const BoxConstraints(
-                      minWidth: 36, minHeight: 36),
+                      minWidth: StreetMapView.controlCell,
+                      minHeight: StreetMapView.controlCell),
                   icon: const Icon(Icons.add),
                   onPressed: _zoom < _zoomMax ? _zoomIn : null,
                 ),
                 IconButton(
                   tooltip: l.equalGridZoomOut,
                   iconSize: 18,
-                  visualDensity: VisualDensity.compact,
                   constraints: const BoxConstraints(
-                      minWidth: 36, minHeight: 36),
+                      minWidth: StreetMapView.controlCell,
+                      minHeight: StreetMapView.controlCell),
                   icon: const Icon(Icons.remove),
-                  onPressed: _zoom > _zoomMin ? _zoomOut : null,
+                  onPressed: _zoom > _minZoom ? _zoomOut : null,
                 ),
                 IconButton(
                   tooltip: l.streetMapRecenter,
                   iconSize: 18,
-                  visualDensity: VisualDensity.compact,
                   constraints: const BoxConstraints(
-                      minWidth: 36, minHeight: 36),
+                      minWidth: StreetMapView.controlCell,
+                      minHeight: StreetMapView.controlCell),
                   icon: const Icon(Icons.my_location),
-                  onPressed: () =>
-                      _recenterOnSelf(selfLat, selfLon),
+                  onPressed: hasFix
+                      ? () => _recenterOnSelf(selfLat, selfLon)
+                      : null,
                 ),
                 // R25+3 / R61 — basemap picker.
                 PopupMenuButton<String>(
+                  key: const ValueKey<String>('map-basemap-picker'),
                   tooltip: l.mapsSourcePick,
                   iconSize: 18,
+                  constraints: const BoxConstraints(
+                      minWidth: StreetMapView.controlCell,
+                      minHeight: StreetMapView.controlCell),
                   icon: const Icon(Icons.map),
-                  initialValue: tileSource.id,
-                  onSelected: (String id) =>
-                      setState(() => _sourceId = id),
+                  initialValue: vectorDrawn ? kOsmVector.id : shownSource.id,
+                  onSelected: (String id) {
+                    setState(() {
+                      if (id == kOsmVector.id) {
+                        _rasterOverride = null;
+                      } else {
+                        _sourceId = id;
+                        // Vector is the default, so any raster pick is an
+                        // override of it.
+                        _rasterOverride = id;
+                      }
+                    });
+                    BasemapPrefs.save(_rasterOverride);
+                  },
                   itemBuilder: (BuildContext _) => <PopupMenuEntry<String>>[
                     for (final MapSource s in sources)
                       PopupMenuItem<String>(
@@ -391,23 +583,85 @@ class _StreetMapViewState extends State<StreetMapView> {
                       ),
                   ],
                 ),
-                // R25+5 — hide the basemap entirely. Useful when
-                // street colours clash with the theme accent or
-                // when the user just wants to focus on the pin
-                // pattern without distraction.
-                IconButton(
-                  tooltip: _showTiles
-                      ? l.mapHideTiles
-                      : l.mapShowTiles,
-                  iconSize: 18,
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(
-                      minWidth: 36, minHeight: 36),
-                  icon: Icon(_showTiles
-                      ? Icons.layers
-                      : Icons.layers_clear),
-                  onPressed: () =>
-                      setState(() => _showTiles = !_showTiles),
+                // R90 — event maps belong on the map. They used to be a
+                // switch buried in Settings > Offline maps, which is where
+                // you manage a layer, not where you look at one. Visibility
+                // toggles here; add / refresh / delete stays in Settings.
+                Builder(
+                  builder: (BuildContext ctx) {
+                    final MapsController? maps =
+                        Provider.of<MapsController?>(ctx);
+                    final List<EventLayer> layers =
+                        maps?.layers ?? const <EventLayer>[];
+                    final bool anyShown = layers.any((EventLayer e) => e.visible);
+                    return PopupMenuButton<String>(
+                      key: const ValueKey<String>('map-layers-menu'),
+                      tooltip: l.mapsLayers,
+                      iconSize: 18,
+                      constraints: const BoxConstraints(
+                          minWidth: StreetMapView.controlCell,
+                          minHeight: StreetMapView.controlCell),
+                      icon: Icon(
+                          anyShown ? Icons.layers : Icons.layers_outlined),
+                      itemBuilder: (BuildContext _) {
+                        if (layers.isEmpty) {
+                          return <PopupMenuEntry<String>>[
+                            PopupMenuItem<String>(
+                              enabled: false,
+                              child: Text(l.mapsNoLayersShort),
+                            ),
+                            const PopupMenuDivider(),
+                            PopupMenuItem<String>(
+                              value: '__manage',
+                              child: Text(l.mapsManageLayers),
+                            ),
+                          ];
+                        }
+                        return <PopupMenuEntry<String>>[
+                          for (final EventLayer e in layers)
+                            CheckedPopupMenuItem<String>(
+                              value: e.id,
+                              checked: e.visible,
+                              child: Row(
+                                children: <Widget>[
+                                  Flexible(
+                                    child: Text(e.name,
+                                        overflow: TextOverflow.ellipsis),
+                                  ),
+                                  // A layer that is on but has nothing to
+                                  // draw says so, instead of looking like an
+                                  // empty map.
+                                  if (e.visible &&
+                                      !(maps?.isLayerLoaded(e) ?? false))
+                                    const Padding(
+                                      padding: EdgeInsets.only(left: 6),
+                                      child: Icon(Icons.error_outline,
+                                          size: 14),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          const PopupMenuDivider(),
+                          PopupMenuItem<String>(
+                            value: '__manage',
+                            child: Text(l.mapsManageLayers),
+                          ),
+                        ];
+                      },
+                      onSelected: (String id) {
+                        if (id == '__manage') {
+                          ctx.push('/settings/maps');
+                          return;
+                        }
+                        for (final EventLayer e in layers) {
+                          if (e.id == id) {
+                            maps?.setLayerVisible(e, !e.visible);
+                            break;
+                          }
+                        }
+                      },
+                    );
+                  },
                 ),
               ],
             ),

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../chat/chat_actions.dart';
+import '../chat/studio_message_row.dart';
 import '../gen/app_localizations.dart';
 import '../bot/bot_guards.dart';
 import '../bot/bot_tag.dart';
@@ -156,6 +157,9 @@ class _DmScreenState extends State<DmScreen> {
       case ChatAction.copy:
         await copyMessageToClipboard(context, m);
         break;
+      case ChatAction.retry:
+        await mc.retryMessage(m.id);
+        break;
       case ChatAction.delete:
         if (!mounted) return;
         final bool ok = await confirmDeleteMessage(context, m);
@@ -285,6 +289,11 @@ class _DmRow extends StatelessWidget {
       if (m.snrDb != null) 'SNR ${m.snrDb!.toStringAsFixed(1)}',
       if (m.isFlood) 'flood',
     ];
+    // R71: Studio = words sans, machine data mono (StudioMessageRow).
+    if (skin.type.sansLabels) {
+      return StudioMessageRow(
+          message: m, body: m.text, extraMeta: meta, onAction: onAction);
+    }
     return InkWell(
       onLongPress: onAction,
       child: Padding(
@@ -332,9 +341,7 @@ class _DmRow extends StatelessWidget {
               tooltip: AppLocalizations.of(context).chatMessageActions,
               iconSize: 18,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(
-                  minWidth: 32, minHeight: 32),
-              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               onPressed: onAction,
               icon: Icon(Icons.more_vert,
                   color: cs.onSurfaceVariant),

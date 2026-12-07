@@ -163,19 +163,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dashNervEvents => 'Events';
 
   @override
-  String get dashHyperRadar => 'NODE RADAR';
-
-  @override
   String get dashHyperEmpty => 'Listening for nodes…';
 
   @override
   String get dashHyperPeers => 'PEERS';
-
-  @override
-  String get dashHyperNear => 'NEAR';
-
-  @override
-  String get dashHyperFar => 'FAR';
 
   @override
   String get dashAgHudSignal => 'SIGNAL';
@@ -237,9 +228,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statusSyncing => 'SYNCING…';
 
   @override
-  String get statusSyncingLong => 'SYNCING…';
-
-  @override
   String get statusHandshaking => 'SYNCING…';
 
   @override
@@ -255,10 +243,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statusConnecting => 'CONNECTING…';
 
   @override
+  String get linkChipLinked => 'LINKED';
+
+  @override
+  String get linkChipSync => 'SYNC';
+
+  @override
+  String get linkChipRetry => 'RETRY';
+
+  @override
+  String get linkChipFail => 'FAIL';
+
+  @override
+  String get linkChipScan => 'SCAN';
+
+  @override
+  String get linkChipOffline => 'OFFLINE';
+
+  @override
+  String linkChipSemantics(String state) {
+    return 'Radio $state';
+  }
+
+  @override
   String get actionConnect => 'CONNECT';
 
   @override
-  String get actionRetry => 'RETRY';
+  String get actionRetry => 'Retry';
 
   @override
   String get dashboardDevice => 'Device';
@@ -339,13 +350,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsHeading => 'App settings';
 
   @override
-  String get settingsConnection => 'CONNECTION';
-
-  @override
-  String get settingsConnectionSubtitle =>
-      'Auto-reconnect (M7 backoff) · forget device';
-
-  @override
   String get settingsBackgroundTitle => 'Stay connected in background';
 
   @override
@@ -380,7 +384,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLanguageJapanese => '日本語';
 
   @override
-  String get settingsSpeech => 'SPEECH (R5)';
+  String get settingsSpeech => 'SPEECH';
 
   @override
   String get settingsSpeechOn =>
@@ -393,20 +397,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsSpeechMuted =>
       'Text-to-speech ON, but the audio mute is silencing it';
-
-  @override
-  String get settingsNotifications => 'NOTIFICATIONS';
-
-  @override
-  String get settingsNotificationsSubtitle =>
-      'Critical → system notification + vibrate';
-
-  @override
-  String get settingsData => 'DATA / ABOUT';
-
-  @override
-  String get settingsDataSubtitle =>
-      'Export diagnostics · logs · About · Terms';
 
   @override
   String get settingsPermissions => 'Permissions';
@@ -445,9 +435,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutMadeWith => 'Made with ♥ in Fukuoka, Japan';
 
   @override
-  String get aboutTerms => 'Terms & Conditions — wired in U5.';
-
-  @override
   String aboutVersion(String version) {
     return 'v$version';
   }
@@ -472,7 +459,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personalizationFontSize => 'Font size';
 
   @override
-  String get personalizationAccessibility => 'ACCESSIBILITY (R13)';
+  String get personalizationAccessibility => 'ACCESSIBILITY';
 
   @override
   String get personalizationHighContrast => 'High contrast';
@@ -496,7 +483,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'No information by sound; turns audio off';
 
   @override
-  String get personalizationAudioAlerts => 'AUDIO ALERTS (R12)';
+  String get personalizationAudioAlerts => 'AUDIO ALERTS';
 
   @override
   String get personalizationAudioMaster => 'Audio alerts';
@@ -624,6 +611,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nodesFilterClear => 'Clear';
 
   @override
+  String get nodesFiltersTitle => 'Filters';
+
+  @override
+  String get nodesFilterLastSeenTitle => 'Last seen';
+
+  @override
+  String get nodesFilterWithinTitle => 'Within';
+
+  @override
+  String get nodesFiltersDone => 'Done';
+
+  @override
   String get nodesTagFilter => 'Tags';
 
   @override
@@ -696,7 +695,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nodesEmptyReady =>
-      'No nodes yet.\n\nDiscovery is advert-driven: a node shows up only when its advert is heard. Chatting on Public does NOT make a node appear.\n\nAsk the other node to Advertise / Share (or tap \"Advertise\" here so it can find you), then \"Scan area\".\n\nThis view shows the mesh \"fabric\" (what you\'ve seen). Star a node to mark it as a contact.';
+      'No nodes yet. Discovery is advert-driven: a node appears only when its advert is heard. Ask the other node to Advertise, or tap Scan area.';
 
   @override
   String get nodesEmptyOffline => 'Connect a radio to discover nearby nodes.';
@@ -915,6 +914,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get streetMapRecenter => 'Re-centre on me';
 
   @override
+  String get mapNoFixBanner =>
+      'No position fix yet. This is a world view, not centred on you.';
+
+  @override
   String get mapHideTiles => 'Hide map tiles';
 
   @override
@@ -959,9 +962,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get globeOverlayLabels => 'labels';
-
-  @override
-  String get globeZoom => 'ZOOM';
 
   @override
   String get globeAltitude => 'ALT';
@@ -1112,7 +1112,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'No fabric in range yet.\n\nNodes appear here as their adverts are heard. Star a node in Nodes to mark it as a contact (rapid blink). Nodes we DM with become known (pulse).';
 
   @override
-  String gridStatusReady(int visible, int known, int favs, String playState) {
+  String get gridStatusOffline =>
+      'Not connected — Settings → Diagnostics & connect';
+
+  @override
+  String gridStatusCounts(int visible, int known, int favs) {
     String _temp0 = intl.Intl.pluralLogic(
       favs,
       locale: localeName,
@@ -1120,33 +1124,20 @@ class AppLocalizationsEn extends AppLocalizations {
       one: '1 contact',
       zero: '0 contacts',
     );
-    return '$visible in fabric · $known known · $_temp0 · $playState';
+    return '$visible in fabric · $known known · $_temp0';
   }
 
   @override
-  String get gridStatusOffline =>
-      'Not connected — Settings → Diagnostics & connect';
+  String get gridGroupPeers => 'PEERS';
+
+  @override
+  String get gridGroupSurvey => 'SURVEY';
+
+  @override
+  String get gridGroupReports => 'REPORTS';
 
   @override
   String get gridNotConnected => 'Not Connected to Mesh';
-
-  @override
-  String get gridPlayStatePaused => 'paused';
-
-  @override
-  String gridPlayStateLive(String interval) {
-    return 'live ($interval)';
-  }
-
-  @override
-  String gridFooter(String label, String value) {
-    return 'Outer ring ≈ $label ($value) · tap a node for details · info icon for the legend';
-  }
-
-  @override
-  String gridHeading(int deg, String cardinal) {
-    return 'HDG $deg° $cardinal';
-  }
 
   @override
   String get gridHeadingCalibrate =>
@@ -1221,7 +1212,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsHubDevice => 'Device configuration';
 
   @override
-  String get settingsHubDeviceSub => 'Meshcore radio & device (R7)';
+  String get settingsGroupRadio => 'RADIO';
+
+  @override
+  String get settingsGroupApp => 'APP';
+
+  @override
+  String get settingsGroupConnect => 'CONNECTION';
+
+  @override
+  String get settingsGroupAbout => 'ABOUT';
+
+  @override
+  String get settingsHubDeviceSub => 'MeshCore radio & device';
 
   @override
   String get settingsHubApp => 'App settings';
@@ -1245,8 +1248,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsHubDiagnostics => 'Diagnostics & connect';
 
   @override
-  String get settingsHubDiagnosticsSub =>
-      'Connect a radio · frame log · M6 capture';
+  String get settingsHubDiagnosticsSub => 'Connect a radio, frame log, capture';
 
   @override
   String get bootHeader => 'MESHMORE  /  SYNCHRONIZING';
@@ -1258,9 +1260,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bootHandshaking => 'HANDSHAKING…';
 
   @override
-  String get bootSyncing => 'SYNCING DEVICE STATE…';
-
-  @override
   String get bootReady => 'MESH ONLINE';
 
   @override
@@ -1268,9 +1267,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bootSkip => 'SKIP';
-
-  @override
-  String get bootRetry => 'RETRY';
 
   @override
   String get bootSubtitle => 'WAIT  /  進行中';
@@ -1337,27 +1333,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String chatChannelHeader(String name) {
-    return 'CHANNEL · $name';
-  }
-
-  @override
   String get chatManageChannels => 'Manage channels';
-
-  @override
-  String get chatTtsDisabledHint => 'Enable TTS in App settings';
 
   @override
   String get chatTtsMuted => 'TTS muted for this channel';
 
   @override
   String get chatTtsActive => 'TTS reading this channel';
-
-  @override
-  String get chatHideChannels => 'Hide channels';
-
-  @override
-  String get chatShowChannels => 'Show channels';
 
   @override
   String get chatEmpty => '— no messages on this channel —';
@@ -1466,6 +1448,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dmSend => 'Send DM';
+
+  @override
+  String get actionRetrySub => 'Send this message again';
 
   @override
   String get actionReply => 'Reply';
@@ -1703,10 +1688,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nodeDetailShowOnMap => 'Show on geocoded map';
 
   @override
-  String get nodeDetailShowOnMapSnack =>
-      'Reverse-geocoded map (R25) is on the roadmap.';
-
-  @override
   String get nodeDetailShowOnMapFailed => 'Couldn\'t open the maps app.';
 
   @override
@@ -1788,9 +1769,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get meshbookTitle => 'MESHBOOK';
 
   @override
-  String get meshbookToday => 'today';
-
-  @override
   String get meshbookLast24h => 'last 24h';
 
   @override
@@ -1838,11 +1816,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wxAmbientEmpty => 'No weather chatter on this channel yet.';
-
-  @override
-  String wxMentions(int count, int hours) {
-    return '$count mentions · last ${hours}h';
-  }
 
   @override
   String wxMentionsShort(int count) {
@@ -1905,7 +1878,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get docsHubSubtitle =>
-      'Read the MeshCore protocol, your device firmware, this app, and our per-device field notes — offline. Snapshots refresh from GitHub when you\'re online.';
+      'Protocol, firmware, app and field notes, offline.';
 
   @override
   String get docsHubFooter =>
@@ -2083,9 +2056,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get meshTreeHopsDirect => 'Direct';
 
   @override
-  String get meshTreeHopsAll => '≤6 / All';
-
-  @override
   String get meshTreeHopsFlood => 'Flood / All';
 
   @override
@@ -2187,9 +2157,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String nodeDetailAltitudeMeters(String m) {
     return '$m m';
   }
-
-  @override
-  String get nodeDetailAltitudeUnknown => 'unknown';
 
   @override
   String get nodeDetailTempKv => 'temperature';
@@ -2389,10 +2356,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channelsHideKey => 'Hide';
 
   @override
-  String get channelsCurrentKeyUnknown =>
-      'Not loaded yet — open then close this dialog after the device has synced.';
-
-  @override
   String get channelsClear => 'Clear slot';
 
   @override
@@ -2448,9 +2411,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channelsShakeReroll => 'Reroll';
 
   @override
-  String get channelsShakeUse => 'Use this key';
-
-  @override
   String get channelsShakeTapFallback =>
       'Tap to roll (reduceMotion is on — uses Random.secure instead)';
 
@@ -2491,6 +2451,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceRegionSuggestFromLocation => 'Suggest from my location';
 
   @override
+  String get deviceRegionFamilyAmericas => 'Americas';
+
+  @override
+  String get deviceRegionFamilyEurope => 'Europe';
+
+  @override
+  String get deviceRegionFamilyAsiaPacific => 'Asia-Pacific';
+
+  @override
+  String get deviceRegionFamilyOther => 'Other';
+
+  @override
   String get deviceRegionSuggestTitle => 'Apply suggested region?';
 
   @override
@@ -2513,6 +2485,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String deviceRegionAppliedToast(String label) {
     return '$label applied — make sure every node in your mesh uses the same preset.';
   }
+
+  @override
+  String get deviceRegionDisclaimerShort =>
+      'Community-curated values, not regulatory guarantees.';
+
+  @override
+  String get deviceRegionDisclaimerMore => 'Details';
 
   @override
   String get deviceRegionDisclaimer =>
@@ -2705,28 +2684,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diagnosticsTitle => 'Diagnostics & connect';
 
   @override
-  String get diagnosticsState => 'STATE';
-
-  @override
-  String get diagnosticsSends => 'SENDS';
-
-  @override
-  String get diagnosticsChannelTail => 'CHANNEL-TAIL ORACLE';
-
-  @override
-  String get diagnosticsCapture => 'CAPTURE / EXPORT';
-
-  @override
   String get diagnosticsRawFrameLog => 'RAW FRAME LOG (newest first)';
 
   @override
-  String get diagnosticsConnect => 'Connect';
-
-  @override
   String get diagnosticsDisconnect => 'Disconnect';
-
-  @override
-  String get diagnosticsForget => 'Forget device';
 
   @override
   String get diagnosticsCopyLog => 'Copy log';
@@ -2740,13 +2701,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get otherManualAddSubOff => 'Heard nodes auto-promote to contacts.';
-
-  @override
-  String get otherTelemetryLabel => 'Telemetry mode (raw byte)';
-
-  @override
-  String get otherTelemetryHelper =>
-      '0 = off · semantics are firmware-defined.';
 
   @override
   String get otherTelemetryModeTitle =>
@@ -2772,7 +2726,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get otherTelemetryModeHelp =>
-      'Controls who may request each kind of telemetry from this device — Base = battery, Location = GPS, Environment = temp/humidity/pressure. Off = deny all; Contacts = only your contacts (per their flags); Anyone = any node. This is a sharing permission, not whether the device has the sensor — a node with no environment sensor sends nothing even on \"Anyone\".';
+      'Who may request battery, GPS and environment data from this device.';
 
   @override
   String get otherMultiAcksLabel => 'Multi-acks (0–3)';
@@ -2780,9 +2734,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get otherMultiAcksHelper =>
       '0 = single ack (default). Higher = wait for N extra acks before considering a send confirmed.';
-
-  @override
-  String get otherApply => 'Apply';
 
   @override
   String get otherSentSnack =>
@@ -3284,11 +3235,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rangeFlood => 'flood';
 
   @override
+  String get settingsHubInfo => 'Information';
+
+  @override
+  String get settingsHubInfoSub => 'About, licences, version';
+
+  @override
+  String get settingsHubDocsSub => 'Protocol, firmware, app, field notes';
+
+  @override
+  String get settingsNotifDeniedPermanent =>
+      'Notifications were permanently denied. The background service needs a persistent notification.';
+
+  @override
+  String get settingsNotifDeniedTransient =>
+      'Notifications are required for the background service. Tap Open settings to grant them.';
+
+  @override
+  String get deviceAdvertPropagatesHint =>
+      'Name/location change propagates on the next advert (Nodes → Advertise).';
+
+  @override
   String get settingsHubMaps => 'Offline maps';
 
   @override
-  String get settingsHubMapsSub =>
-      'Region downloads, event maps, storage budget';
+  String get settingsHubMapsSub => 'Basemap, event maps, storage';
 
   @override
   String get mapsTitle => 'Offline maps';
@@ -3330,7 +3301,54 @@ class AppLocalizationsEn extends AppLocalizations {
       'No regions yet. Regions come from servers that allow offline use: USGS inside the US, or a tile server you add.';
 
   @override
+  String get mapsArchives => 'Region files';
+
+  @override
+  String get mapsNoArchives =>
+      'No region files. A region file is one download for a whole area: a .pmtiles file from a host you trust. Add its link.';
+
+  @override
+  String get mapsAddArchive => 'Add region file';
+
+  @override
+  String get archiveUrl => 'Link (https)';
+
+  @override
+  String get archiveSize => 'Size in MB (optional)';
+
+  @override
+  String get archiveSha => 'SHA-256 (optional)';
+
+  @override
+  String get archiveStateFailed => 'Rejected';
+
+  @override
+  String get archiveFailBadHash => 'Checksum does not match.';
+
+  @override
+  String get archiveFailBadSize => 'Size does not match.';
+
+  @override
+  String get archiveFailNotPm => 'Not a PMTiles file.';
+
+  @override
+  String get archiveFailSchema =>
+      'Wrong map layout. This file is not a compatible basemap.';
+
+  @override
+  String get archiveFailNotFound => 'Link not found.';
+
+  @override
+  String get archiveRefusalDuplicate => 'Already added.';
+
+  @override
   String get mapsLayers => 'Event maps';
+
+  @override
+  String get mapsNoLayersShort => 'No event maps added';
+
+  @override
+  String get mapsManageLayers => 'Manage event maps…';
 
   @override
   String get mapsAddLayer => 'Add event map';
@@ -3606,4 +3624,118 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get locGroupManual => 'Manual';
+
+  @override
+  String get deviceManageChannels => 'Manage channels';
+
+  @override
+  String deviceActiveChannelSub(String name) {
+    return 'Active: $name · slots · name + PSK · #hashtag';
+  }
+
+  @override
+  String deviceNowParams(
+      String freq, String bw, String sf, String cr, String tx) {
+    return 'device now: ${freq}MHz ${bw}kHz SF$sf CR$cr ${tx}dBm';
+  }
+
+  @override
+  String get locationSourceDevice => 'device';
+
+  @override
+  String get locationSourcePhone => 'phone GPS';
+
+  @override
+  String get locationSourceNone => 'none';
+
+  @override
+  String get batteryChargingShort => 'CHG';
+
+  @override
+  String get elevationSelfTelemetry => 'SELF TELEMETRY';
+
+  @override
+  String elevationSelfAlt(String m) {
+    return 'alt: $m m';
+  }
+
+  @override
+  String get elevationSelfAltUnknown => 'alt: —';
+
+  @override
+  String elevationSelfTemp(String c) {
+    return 'temp: $c °C';
+  }
+
+  @override
+  String get elevationPolling => 'polling…';
+
+  @override
+  String get elevationTapToUpdate => 'tap to update';
+
+  @override
+  String get diagnosticsSectionConnection => 'CONNECTION';
+
+  @override
+  String diagnosticsStateLine(String state) {
+    return 'State: $state';
+  }
+
+  @override
+  String get diagnosticsStateDisconnected => 'disconnected';
+
+  @override
+  String get diagnosticsStateHandshaking => 'handshaking';
+
+  @override
+  String get diagnosticsStateReady => 'ready';
+
+  @override
+  String get diagnosticsStateReconnecting => 'reconnecting';
+
+  @override
+  String get diagnosticsStateFailed => 'failed';
+
+  @override
+  String get diagnosticsConnectingSuffix => ' · connecting…';
+
+  @override
+  String diagnosticsDeviceLine(String name, String freq, String sf) {
+    return 'device: $name · ${freq}MHz SF$sf';
+  }
+
+  @override
+  String diagnosticsBatteryLine(String volts, String pct) {
+    return 'battery: ${volts}V (~$pct%)';
+  }
+
+  @override
+  String get diagnosticsChargingSuffix => ' ⚡ charging';
+
+  @override
+  String diagnosticsReconnectLine(String n) {
+    return 'reconnect attempt $n';
+  }
+
+  @override
+  String get diagnosticsGaveUpSuffix => ' (gave up)';
+
+  @override
+  String diagnosticsErrorLine(String error) {
+    return 'error: $error';
+  }
+
+  @override
+  String get diagnosticsScanConnect => 'Scan & connect';
+
+  @override
+  String get diagnosticsForgetShort => 'Forget';
+
+  @override
+  String diagnosticsPairedLine(String name) {
+    return 'Paired: $name — auto-reconnects on startup';
+  }
+
+  @override
+  String get nodesClearSearch => 'Clear search';
 }

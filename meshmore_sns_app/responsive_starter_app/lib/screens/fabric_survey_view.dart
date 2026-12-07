@@ -15,6 +15,7 @@ import '../meshcore/discovered_node.dart';
 import '../meshcore/meshcore_controller.dart';
 import '../util/lora_range.dart';
 import 'node_detail_sheet.dart';
+import '../ui/mm_shape.dart';
 
 /// F8 — Fabric survey view. Paints **mesh coverage** as a quilt of
 /// shaded cells over an OSM basemap. Distinct from the equal-grid
@@ -351,7 +352,7 @@ class _FabricSurveyViewState extends State<FabricSurveyView> {
             color: cs.surface.withValues(alpha: .9),
             elevation: 1,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: mmRadius(context, 6),
               side: BorderSide(
                   color: cs.outline.withValues(alpha: .4)),
             ),
@@ -361,9 +362,7 @@ class _FabricSurveyViewState extends State<FabricSurveyView> {
                 IconButton(
                   tooltip: l.equalGridZoomIn,
                   iconSize: 18,
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(
-                      minWidth: 36, minHeight: 36),
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                   icon: const Icon(Icons.add),
                   onPressed: _zoom < _zoomMax
                       ? () {
@@ -375,9 +374,7 @@ class _FabricSurveyViewState extends State<FabricSurveyView> {
                 IconButton(
                   tooltip: l.equalGridZoomOut,
                   iconSize: 18,
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(
-                      minWidth: 36, minHeight: 36),
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                   icon: const Icon(Icons.remove),
                   onPressed: _zoom > _zoomMin
                       ? () {
@@ -389,9 +386,7 @@ class _FabricSurveyViewState extends State<FabricSurveyView> {
                 IconButton(
                   tooltip: l.streetMapRecenter,
                   iconSize: 18,
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(
-                      minWidth: 36, minHeight: 36),
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                   icon: const Icon(Icons.my_location),
                   onPressed: () =>
                       _map.move(LatLng(selfLat, selfLon), _zoom),
@@ -401,9 +396,7 @@ class _FabricSurveyViewState extends State<FabricSurveyView> {
                       ? l.mapHideTiles
                       : l.mapShowTiles,
                   iconSize: 18,
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(
-                      minWidth: 36, minHeight: 36),
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                   icon: Icon(_showTiles
                       ? Icons.layers
                       : Icons.layers_clear),
@@ -413,9 +406,7 @@ class _FabricSurveyViewState extends State<FabricSurveyView> {
                 IconButton(
                   tooltip: l.fabricResetTooltip,
                   iconSize: 18,
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(
-                      minWidth: 36, minHeight: 36),
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                   icon: const Icon(Icons.delete_outline),
                   onPressed: cells.isEmpty
                       ? null
