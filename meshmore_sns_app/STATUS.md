@@ -4,22 +4,29 @@ _Snapshot as of 2026-11-05. App `1.0.197+13`, branch `feat/app-completion`.
 Change records below are newest first from R113; older entries are kept in
 the order they were written._
 
-**What is proven and what is not.** Measured on this tree, 2026-11-05: `flutter test` **2021 passed** in 2 m 32 s;
-`flutter analyze` reports only the two `unawaited_return_in_try_block` warnings in `lib/maps/maps_controller.dart`;
+**What is proven and what is not.** Measured on this tree, 2026-11-05: `flutter test` **2041 passed** in 2 m 48 s;
+`flutter analyze` reports **no issues** (the two `unawaited_return_in_try_block` warnings in `lib/maps/maps_controller.dart`
+were fixed on 2026-11-05, so any warning now is a regression);
 the protocol package `dart test` 368 passed with 1 skipped; the pure-Java port at the repository root, `cd libmeshcore && ./gradlew test --offline
 --rerun-tasks`, 143 tests with 0 failures. Both release paths build: `flutter build appbundle --release` produced a 77.0 MB bundle and
 `flutter build apk --release --target-platform android-arm64` a 32.2 MB APK, each signed with a throwaway key that
 was deleted afterwards (`meshmore-publishing.md` lists what the publisher must supply instead). The debug arm64 APK
 (105 MB) is installed on the motorola edge 2024 over wireless adb.
 
-**Device-verified on that phone, 2026-11-05**: the radio's stored contact table fills the node list on connect
-(181 contacts read from a Wio holding 181/350); the clock write is read-then-write, so a device that kept time is
-left alone; the recent feed coalesces repeated polls; the app bar carries one title with no subtitle block; and the
-Japanese locale renders. Covered by tests but not yet re-read on the phone: the "Hyperlocal grid" tab label, the six
-views at one level, the alarm screen's configure-then-hold order, and the vector map repainting on a skin switch.
-Still owed: any on-air path with both radios powered, the Doze and foreground-service run, and the media
-send/receive pair. The 16 KB page check fails on `libavif_native.so` only (`tool/check_16k.sh`), and the deadline
-for it is stated two ways upstream, so the Play Console notice decides.
+**Device-verified on that phone, 2026-11-05** (screenshots and accessibility dumps, not test output): the app bar
+carries one title and the dashboard's is the app's own name; the tab strip's cell is labelled "Hyperlocal grid"; each
+group boundary draws one rule, not two; the status slab names the radio instead of repeating the chip's "linked"; the
+radio's stored contact table fills the node list on connect and kept growing live (184 → 193 of 350); a channel text
+was sent on air and acknowledged by the radio (the row's tick); the vector basemap draws on the paper skin and
+re-paints into the dark palette on a preset switch, which is the defect the owner described; the Tools list carries
+the check-in row and the alarm screen no longer does; the contact picker lists HELTEC-BASE with "direct (0 hops)"; and
+the Japanese locale renders. The clock rule and the coalesced feed were verified the same way on the previous build.
+
+**Owed on the phone**: the ping round trip, the alarm's hold-to-raise and cancel, a media send and receive, the
+notification tap-through, a radio-settings save and revert, and the Doze/foreground-service run — scripted taps kept
+losing focus to another app mid-sequence, so this is deferred rather than half-done. The 16 KB page check fails on
+`libavif_native.so` only (`tool/check_16k.sh`); the two published deadlines differ, so the Play Console notice
+decides, and that is not needed until David uploads.
 
 An offline-first Flutter companion app for MeshCore LoRa mesh radios
 over BLE. Mesh-first, no backend, no account, no server.
@@ -97,6 +104,30 @@ over BLE. Mesh-first, no backend, no account, no server.
   under the glass). Tests: `test/theme/section_header_test.dart`,
   `studio_light_test.dart`, `test/ui/disabled_affordance_test.dart`,
   `mm_value_fields_test.dart`.
+- **Storage, in the app (R118).** Settings → App settings → Storage states what
+  the app holds with the numbers each store can prove: map data against its
+  budget with cached tiles split from downloaded regions, a sweep that clears only
+  the rebuildable tiles, and the sealed history's record size published by
+  `ChatStore.bytes`. A store that cannot measure itself is absent rather than
+  guessed at.
+- **Broadcast reach (R118).** D8.1's flood scope is now read on connect
+  (`CMD_GET_DEFAULT_FLOOD_SCOPE`, decoded from the reply the frame codec used to
+  drop) and the photo composer states which scope a send inherits — a named
+  region, no scope set, or not yet reported — plus that a photo carries no
+  acknowledgement.
+- **The floor test was measuring one skin (R118).** The per-preset pass skipped
+  tapping the Dashboard, so after the first preset it measured whichever view the
+  previous iteration left on screen. With every view actually shown, three Dr Pop
+  overflows appeared at 320 dp / 200 % and are fixed: the brand tag ran 229 px
+  past the edge, the channel name 94 px, and the block grid's fixed 116 dp height
+  clipped its own label and numeral by 52. A second test renders four deep routes
+  in every preset at the floor, which is what surfaced it.
+- **Tool pickers filter (R118).** Ping, trace, soak and the range test all opened
+  one undifferentiated scroll of every synced contact — 190 rows on the bench
+  radio. The filter matches a name anywhere and a key from its start, and the
+  rule is a pure function with its own test. Found while driving the phone: the
+  sheet's list had been shrink-wrapped inside a min-height column, so its lower
+  rows drew outside the sheet's box and stopped accepting taps.
 - **One bubble rule, one composer (R118).** The message bubble carried a fill
   and a hairline around one edge; it now carries one of the two, and the Dr Pop
   Mondrian rule is the one deliberate exception, written where it is drawn. Both

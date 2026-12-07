@@ -29,6 +29,16 @@ check, so the build stops instead.
    number (`flutter build appbundle --build-number <n+1>`) rather than assuming
    13 is free.
 
+**Debug installs and two keystores (measured 2026-11-05).** A debug build's
+signature comes from whichever debug keystore the toolchain finds. With
+`ANDROID_USER_HOME` unset, the Android Gradle Plugin in this tree uses
+`~/.config/.android/debug.keystore`; this machine's long-standing one is
+`~/.android/debug.keystore`, and the two carry different certificates. Installing
+across them fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, and the only way out
+of that on a device holding app data is an uninstall. Build and install debug
+APKs with `ANDROID_USER_HOME=$HOME/.android` so the signature stays the one the
+handset already trusts.
+
 ## 2. Build (verified)
 
 - `flutter build appbundle --release` → `build/app/outputs/bundle/release/app-release.aab`, 77.0 MB.
@@ -72,8 +82,10 @@ check, so the build stops instead.
 ## 4. Before the first upload
 
 - Run `flutter test` once (1 987 tests at `ede4a9c5`'s tree, about 3 minutes).
-- Run `flutter analyze`: expected output is the two known warnings in
-  `lib/maps/maps_controller.dart:1202,1207`.
+- Run `flutter analyze`: expected output is **no issues at all**. The two
+  `unawaited_return_in_try_block` warnings that used to be expected in
+  `lib/maps/maps_controller.dart` were fixed on 2026-11-05 (the four archive
+  refusals now await `_rejectArchive` and return), so a warning is a regression.
 - Install the release APK on a phone and pair a radio: the fast path
   (`adb install`) is not available over the air in release mode, so use the
   debug APK for on-air work and the release APK for a startup/logcat pass.

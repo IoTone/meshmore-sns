@@ -5075,9 +5075,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coverageCountsTitle => 'Coverage';
 
   @override
-  String get diagnosticsRadioHealth => 'Radio health';
-
-  @override
   String get coverageBeforeStart =>
       'This records where you are and who answered. It stays on this device, and closing the app ends the record.';
 
@@ -5844,4 +5841,54 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pingLostMeaning =>
       'Lost means no answer inside the time the radio estimated for the reply. A node that ignores requests, or one that is asleep, looks the same.';
+
+  @override
+  String get contactFilterHint => 'Name or key prefix';
+
+  @override
+  String get contactFilterNone => 'No contact matches that.';
+
+  @override
+  String get actionClear => 'Clear';
+
+  @override
+  String get storageTitle => 'Storage';
+
+  @override
+  String storageMaps(String used, String budget) {
+    return 'Map data $used MB of $budget MB';
+  }
+
+  @override
+  String storageMapsSplit(String view, String packs) {
+    return 'Cached tiles $view MB · downloaded regions $packs MB';
+  }
+
+  @override
+  String get storageMapsUnknown => 'Map data is not open in this session';
+
+  @override
+  String get storageClearCache => 'Clear cached tiles';
+
+  @override
+  String get storageCacheCleared =>
+      'Cached tiles cleared. Downloaded regions are kept.';
+
+  @override
+  String storageHistory(String kb) {
+    return 'Message history $kb KB, sealed';
+  }
+
+  @override
+  String mediaReachScope(String scope) {
+    return 'Goes out under the radio\'s region scope $scope: everyone in that region who can hear your radio.';
+  }
+
+  @override
+  String get mediaReachNoScope =>
+      'No region scope is set on the radio, so everyone who can hear it receives this.';
+
+  @override
+  String get mediaReachUnknown =>
+      'Reach is the radio\'s own scope, which it has not reported yet. A photo is not acknowledged.';
 }

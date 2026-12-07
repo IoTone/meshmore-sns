@@ -4877,9 +4877,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get coverageCountsTitle => 'カバレッジ';
 
   @override
-  String get diagnosticsRadioHealth => '無線の状態';
-
-  @override
   String get coverageBeforeStart =>
       '現在地と、応答した相手を記録します。端末内にのみ保存され、アプリを閉じると記録は終わります。';
 
@@ -5613,4 +5610,51 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get pingLostMeaning =>
       '「応答なし」は、無線機が見積もった応答時間内に返事がなかったという意味です。要求を無視するノードも、休眠中のノードも同じに見えます。';
+
+  @override
+  String get contactFilterHint => '名前または鍵の先頭';
+
+  @override
+  String get contactFilterNone => '一致する連絡先はありません。';
+
+  @override
+  String get actionClear => 'クリア';
+
+  @override
+  String get storageTitle => 'ストレージ';
+
+  @override
+  String storageMaps(String used, String budget) {
+    return '地図データ $used MB / $budget MB';
+  }
+
+  @override
+  String storageMapsSplit(String view, String packs) {
+    return 'キャッシュしたタイル $view MB · ダウンロード済み地域 $packs MB';
+  }
+
+  @override
+  String get storageMapsUnknown => 'このセッションでは地図データを開いていません';
+
+  @override
+  String get storageClearCache => 'キャッシュしたタイルを削除';
+
+  @override
+  String get storageCacheCleared => 'キャッシュしたタイルを削除しました。ダウンロード済みの地域は残ります。';
+
+  @override
+  String storageHistory(String kb) {
+    return 'メッセージ履歴 $kb KB（密封）';
+  }
+
+  @override
+  String mediaReachScope(String scope) {
+    return '無線機の地域スコープ「$scope」で送信されます。その地域で電波が届く全員が受信します。';
+  }
+
+  @override
+  String get mediaReachNoScope => '無線機に地域スコープが設定されていないため、電波が届く全員が受信します。';
+
+  @override
+  String get mediaReachUnknown => '到達範囲は無線機のスコープ次第で、まだ報告されていません。写真は受信確認されません。';
 }

@@ -8590,12 +8590,6 @@ abstract class AppLocalizations {
   /// **'Coverage'**
   String get coverageCountsTitle;
 
-  /// No description provided for @diagnosticsRadioHealth.
-  ///
-  /// In en, this message translates to:
-  /// **'Radio health'**
-  String get diagnosticsRadioHealth;
-
   /// No description provided for @coverageBeforeStart.
   ///
   /// In en, this message translates to:
@@ -9807,6 +9801,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lost means no answer inside the time the radio estimated for the reply. A node that ignores requests, or one that is asleep, looks the same.'**
   String get pingLostMeaning;
+
+  /// No description provided for @contactFilterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Name or key prefix'**
+  String get contactFilterHint;
+
+  /// No description provided for @contactFilterNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No contact matches that.'**
+  String get contactFilterNone;
+
+  /// No description provided for @actionClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get actionClear;
+
+  /// No description provided for @storageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get storageTitle;
+
+  /// No description provided for @storageMaps.
+  ///
+  /// In en, this message translates to:
+  /// **'Map data {used} MB of {budget} MB'**
+  String storageMaps(String used, String budget);
+
+  /// No description provided for @storageMapsSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Cached tiles {view} MB · downloaded regions {packs} MB'**
+  String storageMapsSplit(String view, String packs);
+
+  /// No description provided for @storageMapsUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Map data is not open in this session'**
+  String get storageMapsUnknown;
+
+  /// No description provided for @storageClearCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear cached tiles'**
+  String get storageClearCache;
+
+  /// No description provided for @storageCacheCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Cached tiles cleared. Downloaded regions are kept.'**
+  String get storageCacheCleared;
+
+  /// No description provided for @storageHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Message history {kb} KB, sealed'**
+  String storageHistory(String kb);
+
+  /// No description provided for @mediaReachScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Goes out under the radio\'s region scope {scope}: everyone in that region who can hear your radio.'**
+  String mediaReachScope(String scope);
+
+  /// No description provided for @mediaReachNoScope.
+  ///
+  /// In en, this message translates to:
+  /// **'No region scope is set on the radio, so everyone who can hear it receives this.'**
+  String get mediaReachNoScope;
+
+  /// No description provided for @mediaReachUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Reach is the radio\'s own scope, which it has not reported yet. A photo is not acknowledged.'**
+  String get mediaReachUnknown;
 }
 
 class _AppLocalizationsDelegate
