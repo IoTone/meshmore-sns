@@ -203,7 +203,7 @@ abstract class AppLocalizations {
   /// No description provided for @botSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Answers messages here automatically. Off by default.'**
+  /// **'Auto-replies here. Off by default.'**
   String get botSubtitle;
 
   /// No description provided for @botOnWire.
@@ -343,6 +343,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Contacts'**
   String get dashForestContacts;
+
+  /// No description provided for @dashForestDepthSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Mesh depth, {levels} levels'**
+  String dashForestDepthSemantics(int levels);
 
   /// No description provided for @dashNervLink.
   ///
@@ -947,13 +953,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTelemetryPoll.
   ///
   /// In en, this message translates to:
-  /// **'Fetch temperature and altitude from nodes'**
+  /// **'Fetch node temperature and altitude'**
   String get settingsTelemetryPoll;
 
   /// No description provided for @settingsTelemetryPollOn.
   ///
   /// In en, this message translates to:
-  /// **'Asks contacts for their temperature and altitude. Costs a little airtime.'**
+  /// **'Costs a little airtime'**
   String get settingsTelemetryPollOn;
 
   /// No description provided for @settingsTelemetryPollOff.
@@ -965,7 +971,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLanguage.
   ///
   /// In en, this message translates to:
-  /// **'LANGUAGE'**
+  /// **'Language'**
   String get settingsLanguage;
 
   /// No description provided for @settingsLanguageSystem.
@@ -989,7 +995,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSpeech.
   ///
   /// In en, this message translates to:
-  /// **'SPEECH'**
+  /// **'Speech'**
   String get settingsSpeech;
 
   /// No description provided for @settingsSpeechOn.
@@ -1193,7 +1199,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutReportProblemSub.
   ///
   /// In en, this message translates to:
-  /// **'Opens the issue tracker with the app and MeshCore radio details filled in. Nothing is sent unless you send it there.'**
+  /// **'Opens the issue tracker with this app\'s details filled in.'**
   String get aboutReportProblemSub;
 
   /// No description provided for @creditsTitle.
@@ -1349,7 +1355,7 @@ abstract class AppLocalizations {
   /// No description provided for @demoTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Demo mode. No MeshCore radio. Explore channels, settings and docs without a companion.'**
+  /// **'Demo: no MeshCore radio'**
   String get demoTooltip;
 
   /// No description provided for @demoModeRow.
@@ -1418,6 +1424,18 @@ abstract class AppLocalizations {
   /// **'Connect your MeshCore radio'**
   String get firstRunConnect;
 
+  /// No description provided for @firstRunRadioLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is connected'**
+  String firstRunRadioLinked(String name);
+
+  /// No description provided for @firstRunKeepRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this MeshCore radio'**
+  String get firstRunKeepRadio;
+
   /// No description provided for @firstRunUnits.
   ///
   /// In en, this message translates to:
@@ -1475,7 +1493,7 @@ abstract class AppLocalizations {
   /// No description provided for @firstRunSkip.
   ///
   /// In en, this message translates to:
-  /// **'Explore in demo mode (no MeshCore radio)'**
+  /// **'Explore without a MeshCore radio'**
   String get firstRunSkip;
 
   /// No description provided for @firstRunDeniedTransient.
@@ -1553,7 +1571,7 @@ abstract class AppLocalizations {
   /// No description provided for @nodesFloodAdvertBody.
   ///
   /// In en, this message translates to:
-  /// **'Whole mesh. Neighbours + repeaters. Best for discovery.'**
+  /// **'Whole mesh, through repeaters'**
   String get nodesFloodAdvertBody;
 
   /// No description provided for @nodesZeroHopAdvert.
@@ -1565,13 +1583,13 @@ abstract class AppLocalizations {
   /// No description provided for @nodesZeroHopAdvertBody.
   ///
   /// In en, this message translates to:
-  /// **'Direct neighbours only. Not rebroadcast. Quieter on a busy mesh.'**
+  /// **'Direct neighbours only'**
   String get nodesZeroHopAdvertBody;
 
   /// No description provided for @nodesFloodAdvertSent.
   ///
   /// In en, this message translates to:
-  /// **'Flood advert sent. It crosses the whole mesh. The other node must advertise too before it appears here.'**
+  /// **'Flood advert sent'**
   String get nodesFloodAdvertSent;
 
   /// No description provided for @nodesZeroHopAdvertSent.
@@ -1697,7 +1715,7 @@ abstract class AppLocalizations {
   /// No description provided for @nodesStatusOffline.
   ///
   /// In en, this message translates to:
-  /// **'Not connected. Open Connect a MeshCore radio'**
+  /// **'Not connected'**
   String get nodesStatusOffline;
 
   /// No description provided for @nodesFarBadge.
@@ -2087,7 +2105,7 @@ abstract class AppLocalizations {
   /// No description provided for @locTileSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Sends the phone\'s position to the MeshCore radio'**
+  /// **'MeshCore radio gets position'**
   String get locTileSubtitle;
 
   /// No description provided for @deviceGpsIntervalWhy.
@@ -2105,7 +2123,7 @@ abstract class AppLocalizations {
   /// No description provided for @locMasterOn.
   ///
   /// In en, this message translates to:
-  /// **'On. Your position goes out with your adverts'**
+  /// **'Position goes out with adverts'**
   String get locMasterOn;
 
   /// No description provided for @locMasterOff.
@@ -2183,7 +2201,7 @@ abstract class AppLocalizations {
   /// No description provided for @locBeaconSub.
   ///
   /// In en, this message translates to:
-  /// **'Every 60 s, announce your position to every node in range. Uses airtime and battery.'**
+  /// **'Every 60 s, uses airtime'**
   String get locBeaconSub;
 
   /// No description provided for @locBatteryHint.
@@ -2255,7 +2273,7 @@ abstract class AppLocalizations {
   /// No description provided for @voicePickerOnlyMyLanguageHint.
   ///
   /// In en, this message translates to:
-  /// **'Limits the list to voices matching the phone\'s current language ({lang}). Turn off to see every voice the OS reports.'**
+  /// **'Only voices for {lang}'**
   String voicePickerOnlyMyLanguageHint(String lang);
 
   /// No description provided for @voicePickerFilteredCount.
@@ -2519,7 +2537,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatRetentionDropped.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 older message is gone} other{{count} older messages are gone}}. Each conversation keeps its newest {cap}'**
+  /// **'{count} older messages dropped'**
   String chatRetentionDropped(int count, int cap);
 
   /// No description provided for @chatHistoryUnreadableTitle.
@@ -2573,7 +2591,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatRestoreNothing.
   ///
   /// In en, this message translates to:
-  /// **'Open the export file with this app, or share it here, and then run restore again.'**
+  /// **'Open an export file first'**
   String get chatRestoreNothing;
 
   /// No description provided for @chatRestoreTitle.
@@ -2603,7 +2621,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatRestoreFailed.
   ///
   /// In en, this message translates to:
-  /// **'That file could not be opened with that passphrase, or it is not an export.'**
+  /// **'Wrong passphrase or file'**
   String get chatRestoreFailed;
 
   /// No description provided for @diagnosticsPlaceStore.
@@ -2657,7 +2675,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatSendNotSent.
   ///
   /// In en, this message translates to:
-  /// **'Not sent. The MeshCore radio is not connected. Your message is back in the box.'**
+  /// **'Not sent: no MeshCore radio.'**
   String get chatSendNotSent;
 
   /// No description provided for @chatSend.
@@ -2789,7 +2807,7 @@ abstract class AppLocalizations {
   /// No description provided for @dmPeerNotInFabric.
   ///
   /// In en, this message translates to:
-  /// **'This person has not been heard on the mesh yet.'**
+  /// **'Not heard yet'**
   String get dmPeerNotInFabric;
 
   /// No description provided for @dmComposerHint.
@@ -2969,7 +2987,7 @@ abstract class AppLocalizations {
   /// No description provided for @nodeDetailAddDeviceContactFailed.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t add the contact. Check the link and try again.'**
+  /// **'Could not add the contact'**
   String get nodeDetailAddDeviceContactFailed;
 
   /// No description provided for @nodeDetailRemoveDeviceContact.
@@ -3503,7 +3521,7 @@ abstract class AppLocalizations {
   /// No description provided for @docsProtocolSub.
   ///
   /// In en, this message translates to:
-  /// **'MeshCore companion radio protocol. Frames, opcodes, and flow.'**
+  /// **'Companion protocol: frames, opcodes'**
   String get docsProtocolSub;
 
   /// No description provided for @docsFirmwareTitle.
@@ -3533,7 +3551,7 @@ abstract class AppLocalizations {
   /// No description provided for @docsAppSub.
   ///
   /// In en, this message translates to:
-  /// **'How Meshmore SNS works, and how it uses the mesh.'**
+  /// **'How the app works'**
   String get docsAppSub;
 
   /// No description provided for @docsDevicesTitle.
@@ -3545,7 +3563,7 @@ abstract class AppLocalizations {
   /// No description provided for @docsDevicesSub.
   ///
   /// In en, this message translates to:
-  /// **'Field notes and quirks for the radios we run. T1000-E, Wio Tracker L1 Pro, Heltec V3.'**
+  /// **'T1000-E, Wio Tracker, Heltec'**
   String get docsDevicesSub;
 
   /// No description provided for @docsRefresh.
@@ -3956,6 +3974,18 @@ abstract class AppLocalizations {
   /// **'Channels'**
   String get channelsTitle;
 
+  /// No description provided for @networksIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Who can hear this MeshCore radio'**
+  String get networksIntro;
+
+  /// No description provided for @channelsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Who can read your messages: a shared key per thread.'**
+  String get channelsIntro;
+
   /// No description provided for @channelsHelp.
   ///
   /// In en, this message translates to:
@@ -4139,7 +4169,7 @@ abstract class AppLocalizations {
   /// No description provided for @channelsInferPlacesSub.
   ///
   /// In en, this message translates to:
-  /// **'Scan this channel\'s messages for place names and offer them under the message, so you can report one.'**
+  /// **'Offer places named in messages'**
   String get channelsInferPlacesSub;
 
   /// OS notification title for a channel message.
@@ -4163,31 +4193,31 @@ abstract class AppLocalizations {
   /// OS notification body for an SOS. Deliberately omits the coordinates: the lock screen is not where a position should be published.
   ///
   /// In en, this message translates to:
-  /// **'Open the app for the position. The alert carries coordinates that this phone does not show on the lock screen.'**
+  /// **'Open the app to see the position.'**
   String get notifBodySos;
 
   /// Ongoing notification shown while an SOS is running.
   ///
   /// In en, this message translates to:
-  /// **'An alarm is repeating. Open the app to stop it.'**
+  /// **'Alarm repeating. Open to stop.'**
   String get notifAlarmRunningBody;
 
   /// OS notification body for a fence crossing. States the limit: fences are evaluated against the position fixes the app already has, so a crossing can lag the walk.
   ///
   /// In en, this message translates to:
-  /// **'From the latest position update. A crossing is only noticed when a fix arrives.'**
+  /// **'Noticed on the latest position fix.'**
   String get notifBodyFence;
 
   /// App settings row shown when this app is still on the battery-optimisation list, which lets an OEM stop the foreground service.
   ///
   /// In en, this message translates to:
-  /// **'Android may stop the link in the background'**
+  /// **'Android may stop the link'**
   String get settingsBatteryOptimisedTitle;
 
   /// Explains the consequence and the action beside it.
   ///
   /// In en, this message translates to:
-  /// **'Some phones stop background apps that are optimised. Allow this app to run without optimisation and messages keep arriving.'**
+  /// **'Some phones stop backgrounded apps'**
   String get settingsBatteryOptimisedSub;
 
   /// The action that opens the OS request to stop optimising this app.
@@ -4205,7 +4235,7 @@ abstract class AppLocalizations {
   /// No description provided for @notifMutedNoticeHere.
   ///
   /// In en, this message translates to:
-  /// **'Silenced. These switches apply when it is turned back on.'**
+  /// **'Silenced. Switches apply when unsilenced.'**
   String get notifMutedNoticeHere;
 
   /// No description provided for @notifMuted.
@@ -4223,7 +4253,7 @@ abstract class AppLocalizations {
   /// No description provided for @notifMutedSub.
   ///
   /// In en, this message translates to:
-  /// **'Keeps the messages, stops the alert, the speech and the badge.'**
+  /// **'Messages kept, alerts stopped'**
   String get notifMutedSub;
 
   /// Per-channel: post an OS notification.
@@ -4259,37 +4289,37 @@ abstract class AppLocalizations {
   /// Explains the mentions-only mode.
   ///
   /// In en, this message translates to:
-  /// **'Whole word or @name. Off means every message alerts.'**
+  /// **'Mentions only, off means all'**
   String get notifMentionsOnlySub;
 
   /// Per-channel opt-in: treat the public key's hex suffix as a mention.
   ///
   /// In en, this message translates to:
-  /// **'Also match the last 4 characters of my ID'**
+  /// **'Match my ID\'s last 4'**
   String get notifKeySuffix;
 
   /// Warns about the key-suffix opt-in.
   ///
   /// In en, this message translates to:
-  /// **'Anyone can choose those four characters, so leave this off unless you know the sender.'**
+  /// **'Four characters anyone can choose'**
   String get notifKeySuffixSub;
 
   /// Shown when the OS notification permission is denied.
   ///
   /// In en, this message translates to:
-  /// **'Notifications are turned off for this app, so messages will not appear on your lock screen.'**
+  /// **'Notifications are off'**
   String get notifDeniedBanner;
 
   /// Shown when one of the app's notification channels is below high importance.
   ///
   /// In en, this message translates to:
-  /// **'Notifications for this app are set to silent in Android settings, so alerts will not make a sound.'**
+  /// **'Notifications are silent in Android settings.'**
   String get notifQuietBanner;
 
   /// Shown when a notification channel was deleted by the user.
   ///
   /// In en, this message translates to:
-  /// **'One of this app\'s notification channels was deleted, so some alerts could not be shown. It has been recreated.'**
+  /// **'Notification channel recreated.'**
   String get notifMissingChannelBanner;
 
   /// No description provided for @channelsKeyPublic.
@@ -4496,42 +4526,6 @@ abstract class AppLocalizations {
   /// **'Launch default cleared'**
   String get channelsClearedDefaultSnack;
 
-  /// No description provided for @channelsKeyShake.
-  ///
-  /// In en, this message translates to:
-  /// **'Shake'**
-  String get channelsKeyShake;
-
-  /// No description provided for @channelsShakeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Shake to roll dice'**
-  String get channelsShakeTitle;
-
-  /// No description provided for @channelsShakeBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Shake your phone. Each accepted motion sample feeds the hash. Stop once the ring fills.'**
-  String get channelsShakeBody;
-
-  /// No description provided for @channelsShakeProgress.
-  ///
-  /// In en, this message translates to:
-  /// **'{accepted} of {target} samples · {pct}%'**
-  String channelsShakeProgress(int accepted, int target, int pct);
-
-  /// No description provided for @channelsShakeReroll.
-  ///
-  /// In en, this message translates to:
-  /// **'Reroll'**
-  String get channelsShakeReroll;
-
-  /// No description provided for @channelsShakeTapFallback.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to roll.'**
-  String get channelsShakeTapFallback;
-
   /// No description provided for @channelsShareQr.
   ///
   /// In en, this message translates to:
@@ -4679,7 +4673,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceRegionDisclaimer.
   ///
   /// In en, this message translates to:
-  /// **'These presets are shared by users, not checked by a regulator. Pick one that is legal where you are and use the same settings on every MeshCore radio. In Japan the radio itself must carry 技適 (giteki) certification. Most imported boards do not, and using one is an offence under the Radio Act whatever the settings. The Japan (ARIB STD-T108) preset is a community proposal that has not been widely tested.'**
+  /// **'Pick a preset that is legal where you are, and use the same settings on every MeshCore radio. In Japan the radio itself must carry 技適 certification, which most imported boards do not.'**
   String get deviceRegionDisclaimer;
 
   /// No description provided for @presetUsCanada.
@@ -4853,7 +4847,7 @@ abstract class AppLocalizations {
   /// No description provided for @devicePathHashSizeHelp.
   ///
   /// In en, this message translates to:
-  /// **'The hash length this LoRa radio stamps on its packets. Repeaters follow each packet\'s own length, so nodes need not agree. Longer hashes tell repeaters apart better but shrink the payload budget.'**
+  /// **'The hash length the MeshCore radio stamps on its packets. Repeaters follow each packet, so nodes need not agree.'**
   String get devicePathHashSizeHelp;
 
   /// No description provided for @devicePathHashUnread.
@@ -5153,7 +5147,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceLocPermDenied.
   ///
   /// In en, this message translates to:
-  /// **'Location permission needed for a phone GPS fix.'**
+  /// **'Location permission needed'**
   String get deviceLocPermDenied;
 
   /// No description provided for @deviceLocPermDeniedPerm.
@@ -5177,7 +5171,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectionDiagnosticsExplainer.
   ///
   /// In en, this message translates to:
-  /// **'Raw frames, fixtures and test commands.'**
+  /// **'Frames, fixtures, test commands'**
   String get connectionDiagnosticsExplainer;
 
   /// No description provided for @diagnosticsTitle.
@@ -5303,7 +5297,7 @@ abstract class AppLocalizations {
   /// No description provided for @batteryConfigSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Charge, drain rate, and time-to-empty estimate'**
+  /// **'Charge, drain, time to empty'**
   String get batteryConfigSubtitle;
 
   /// No description provided for @batteryAwaiting.
@@ -5609,7 +5603,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolStatsSub.
   ///
   /// In en, this message translates to:
-  /// **'Noise floor, airtime, packet counters'**
+  /// **'MeshCore counters'**
   String get toolStatsSub;
 
   /// No description provided for @toolPingName.
@@ -5621,7 +5615,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolPingSub.
   ///
   /// In en, this message translates to:
-  /// **'Round-trip to a contact: loss and RTT'**
+  /// **'Loss and round trip'**
   String get toolPingSub;
 
   /// No description provided for @toolTraceName.
@@ -5633,7 +5627,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolTraceSub.
   ///
   /// In en, this message translates to:
-  /// **'Per-hop SNR along a repeater chain'**
+  /// **'Per-hop signal'**
   String get toolTraceSub;
 
   /// No description provided for @toolDiscoverName.
@@ -5645,7 +5639,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolDiscoverSub.
   ///
   /// In en, this message translates to:
-  /// **'Repeaters that hear us, SNR both ways'**
+  /// **'Repeaters that answer'**
   String get toolDiscoverSub;
 
   /// No description provided for @toolSoakName.
@@ -5657,7 +5651,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolSoakSub.
   ///
   /// In en, this message translates to:
-  /// **'Sequenced messages, counted. Pairs with the bot'**
+  /// **'Message sequencing'**
   String get toolSoakSub;
 
   /// No description provided for @toolRangeName.
@@ -5669,7 +5663,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolRangeSub.
   ///
   /// In en, this message translates to:
-  /// **'Beacon or log, with SNR and distance'**
+  /// **'Signal over distance'**
   String get toolRangeSub;
 
   /// No description provided for @toolFailNotConnected.
@@ -5921,7 +5915,7 @@ abstract class AppLocalizations {
   /// No description provided for @traceRoundTrip.
   ///
   /// In en, this message translates to:
-  /// **'Round trip (come back to us)'**
+  /// **'Round trip'**
   String get traceRoundTrip;
 
   /// No description provided for @traceNoRoute.
@@ -6143,13 +6137,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsNotifDeniedPermanent.
   ///
   /// In en, this message translates to:
-  /// **'Notifications were permanently denied. The background service needs a persistent notification.'**
+  /// **'Notifications permanently denied'**
   String get settingsNotifDeniedPermanent;
 
   /// No description provided for @settingsNotifDeniedTransient.
   ///
   /// In en, this message translates to:
-  /// **'Keeping the app connected in the background needs notifications. Allow them in Settings.'**
+  /// **'Allow notifications to stay connected'**
   String get settingsNotifDeniedTransient;
 
   /// No description provided for @deviceAdvertPropagatesHint.
@@ -6377,7 +6371,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapsWifiOnlyHint.
   ///
   /// In en, this message translates to:
-  /// **'A pack can be hundreds of megabytes.'**
+  /// **'Packs can be hundreds of MB'**
   String get mapsWifiOnlyHint;
 
   /// No description provided for @mapsOutsidePacks.
@@ -6917,7 +6911,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceActiveChannelSub.
   ///
   /// In en, this message translates to:
-  /// **'Using: {name} · channels and keys'**
+  /// **'Channels and keys'**
   String deviceActiveChannelSub(String name);
 
   /// No description provided for @locationSourceDevice.
@@ -7323,6 +7317,48 @@ abstract class AppLocalizations {
   /// **'Networks'**
   String get networksTitle;
 
+  /// No description provided for @networksEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get networksEdit;
+
+  /// No description provided for @networksTxPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Transmit power'**
+  String get networksTxPower;
+
+  /// No description provided for @networksCodingRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Coding rate'**
+  String get networksCodingRate;
+
+  /// No description provided for @networksSpreading.
+  ///
+  /// In en, this message translates to:
+  /// **'Spreading factor'**
+  String get networksSpreading;
+
+  /// No description provided for @networksBandwidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Bandwidth'**
+  String get networksBandwidth;
+
+  /// No description provided for @networksAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'MeshCore radio settings'**
+  String get networksAdvanced;
+
+  /// No description provided for @networksNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Another network already has this name.'**
+  String get networksNameTaken;
+
   /// No description provided for @networksEmpty.
   ///
   /// In en, this message translates to:
@@ -7368,7 +7404,7 @@ abstract class AppLocalizations {
   /// No description provided for @networksPrivateHelp.
   ///
   /// In en, this message translates to:
-  /// **'Use a frequency no public preset uses. Radios on it do not hear the public mesh, and the public mesh does not hear them.'**
+  /// **'A frequency no preset uses'**
   String get networksPrivateHelp;
 
   /// No description provided for @networksFrequency.
@@ -7591,7 +7627,7 @@ abstract class AppLocalizations {
   /// No description provided for @placeRadioRefused.
   ///
   /// In en, this message translates to:
-  /// **'The MeshCore radio did not take it, so the place is not on the air.'**
+  /// **'MeshCore radio refused'**
   String get placeRadioRefused;
 
   /// No description provided for @placeChannelTitle.
@@ -8155,7 +8191,7 @@ abstract class AppLocalizations {
   /// No description provided for @airtimeCutoffSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Refuse a send that would pass the hourly limit instead of only warning. One message in a quiet hour is worth more than twenty in a busy one.'**
+  /// **'Refuse over-budget sends'**
   String get airtimeCutoffSubtitle;
 
   /// No description provided for @airtimeLeftInHour.
@@ -8185,7 +8221,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAirtimeHelp.
   ///
   /// In en, this message translates to:
-  /// **'Every frame this app sends is counted. At the limit it stops until the hour rolls on. The MeshCore radio keeps its own legal limit either way.'**
+  /// **'Every frame this app sends counts. At the limit it stops until the hour turns over.'**
   String get settingsAirtimeHelp;
 
   /// No description provided for @airtimePolicyOnePercent.
@@ -8571,12 +8607,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Deadline {time}'**
   String checkinUntil(String time);
-
-  /// No description provided for @checkinOneMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'A check-in is one message and does not repeat.'**
-  String get checkinOneMessage;
 
   /// No description provided for @checkinWatching.
   ///
@@ -9097,7 +9127,7 @@ abstract class AppLocalizations {
   /// No description provided for @geofenceExplainerShort.
   ///
   /// In en, this message translates to:
-  /// **'Areas that tell you when you arrive or leave'**
+  /// **'Arrive and leave alerts'**
   String get geofenceExplainerShort;
 
   /// No description provided for @coverageTitle.
@@ -9241,7 +9271,7 @@ abstract class AppLocalizations {
   /// No description provided for @fieldExportDone.
   ///
   /// In en, this message translates to:
-  /// **'Field record written. The path is on the clipboard: {path}'**
+  /// **'Record written, path copied'**
   String fieldExportDone(String path);
 
   /// No description provided for @gpxExportExplainer.
@@ -9265,7 +9295,7 @@ abstract class AppLocalizations {
   /// No description provided for @gpxExportEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No trail yet. Positions are recorded while the app runs, so there is nothing to write.'**
+  /// **'No trail recorded yet'**
   String get gpxExportEmpty;
 
   /// Snackbar after the trail file was handed to the share sheet.
@@ -9295,7 +9325,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsHistoryExportSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'One encrypted file, with every conversation in it. You choose where it goes.'**
+  /// **'One encrypted file, all conversations'**
   String get settingsHistoryExportSubtitle;
 
   /// No description provided for @settingsHistoryExportTitle.
@@ -9673,7 +9703,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsUnitsMetricHint.
   ///
   /// In en, this message translates to:
-  /// **'How every MeshCore tool reports distance.'**
+  /// **'What the MeshCore radio reports'**
   String get settingsUnitsMetricHint;
 
   /// No description provided for @settingsUnitsImperial.
@@ -9685,7 +9715,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsUnitsImperialHint.
   ///
   /// In en, this message translates to:
-  /// **'Converted from the metres the MeshCore radio reports.'**
+  /// **'Converted from MeshCore radio metres'**
   String get settingsUnitsImperialHint;
 
   /// No description provided for @settingsClock24.
@@ -9736,10 +9766,142 @@ abstract class AppLocalizations {
   /// **'Send photos in colour'**
   String get settingsPhotoColorTitle;
 
+  /// No description provided for @codecUnavailableHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in this build yet'**
+  String get codecUnavailableHere;
+
+  /// No description provided for @codecLicence.
+  ///
+  /// In en, this message translates to:
+  /// **'MIT · zjs81/aeic-se-onnx'**
+  String get codecLicence;
+
+  /// No description provided for @codecCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get codecCancel;
+
+  /// No description provided for @codecRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get codecRetry;
+
+  /// No description provided for @codecFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get codecFailed;
+
+  /// No description provided for @codecRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get codecRemove;
+
+  /// No description provided for @codecInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed'**
+  String get codecInstalled;
+
+  /// No description provided for @codecDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get codecDownload;
+
+  /// No description provided for @codecNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Not installed · about 1 GB'**
+  String get codecNotInstalled;
+
+  /// No description provided for @codecTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Neural image codec'**
+  String get codecTitle;
+
+  /// No description provided for @photoModeNeedsCodec.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs the neural codec'**
+  String get photoModeNeedsCodec;
+
+  /// No description provided for @photoModeOnRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Full picture on request'**
+  String get photoModeOnRequest;
+
+  /// No description provided for @photoModePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview only'**
+  String get photoModePreview;
+
+  /// No description provided for @photoModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo mode'**
+  String get photoModeTitle;
+
+  /// No description provided for @photoModeSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo settings'**
+  String get photoModeSettings;
+
+  /// No description provided for @photoModeLinePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview only · pixels stay here'**
+  String get photoModeLinePreview;
+
+  /// No description provided for @photoModeLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{mode} · {cost}'**
+  String photoModeLine(String mode, String cost);
+
+  /// No description provided for @photoSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get photoSettingsTitle;
+
+  /// No description provided for @chatMediaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat & photos'**
+  String get chatMediaTitle;
+
+  /// No description provided for @chatMediaMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get chatMediaMessages;
+
+  /// No description provided for @chatMediaRetentionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The newest {count} messages per channel.'**
+  String chatMediaRetentionBody(int count);
+
+  /// No description provided for @chatMediaRetentionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'History kept'**
+  String get chatMediaRetentionTitle;
+
   /// No description provided for @settingsPhotoColorSub.
   ///
   /// In en, this message translates to:
-  /// **'Off sends a grey picture, which is about a third of the data.'**
+  /// **'Grey: one third the data'**
   String get settingsPhotoColorSub;
 
   /// No description provided for @settingsAppGroupData.
@@ -9799,7 +9961,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapCanvasSemantics.
   ///
   /// In en, this message translates to:
-  /// **'Tap a marker on the map to open it'**
+  /// **'Tap a marker to open'**
   String get mapCanvasSemantics;
 
   /// No description provided for @gridLegendSignalOnly.
@@ -10252,12 +10414,6 @@ abstract class AppLocalizations {
   /// **'Turn on location to tag a place.'**
   String get placeSuggestNeedsLocation;
 
-  /// No description provided for @mapCompassLegend.
-  ///
-  /// In en, this message translates to:
-  /// **'The arrow is this phone\'s compass.'**
-  String get mapCompassLegend;
-
   /// No description provided for @diagnosticsPosition.
   ///
   /// In en, this message translates to:
@@ -10579,7 +10735,7 @@ abstract class AppLocalizations {
   /// No description provided for @autoAddMaxHopsHint.
   ///
   /// In en, this message translates to:
-  /// **'0 = no limit · 1 = direct only · N = up to N−1 hops'**
+  /// **'0 = all, N = hops'**
   String get autoAddMaxHopsHint;
 
   /// No description provided for @autoAddUnknown.
@@ -10717,7 +10873,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceContactsImportDone.
   ///
   /// In en, this message translates to:
-  /// **'Sent to the MeshCore radio. It is in the list when the radio confirms.'**
+  /// **'Sent, MeshCore radio confirms'**
   String get deviceContactsImportDone;
 
   /// No description provided for @diagnosticsRestartRadio.
@@ -10735,13 +10891,13 @@ abstract class AppLocalizations {
   /// No description provided for @diagnosticsRestartSent.
   ///
   /// In en, this message translates to:
-  /// **'Restart sent. The link will drop and come back on its own.'**
+  /// **'Restart sent, link will drop'**
   String get diagnosticsRestartSent;
 
   /// No description provided for @diagnosticsRestartNoReply.
   ///
   /// In en, this message translates to:
-  /// **'The MeshCore radio takes no reply to a restart, so this is sent, not confirmed.'**
+  /// **'Restart sent, not confirmed'**
   String get diagnosticsRestartNoReply;
 
   /// No description provided for @settingsSecuritySection.
@@ -10879,13 +11035,13 @@ abstract class AppLocalizations {
   /// No description provided for @forwardDone.
   ///
   /// In en, this message translates to:
-  /// **'Forwarded into that thread\'s composer, where you can edit it before sending.'**
+  /// **'Forwarded to the composer'**
   String get forwardDone;
 
   /// No description provided for @forwardFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not write the draft: the sealed store is not open on this device.'**
+  /// **'Draft not saved: store closed'**
   String get forwardFailed;
 
   /// No description provided for @placeConfirmToSender.
@@ -10945,13 +11101,13 @@ abstract class AppLocalizations {
   /// No description provided for @firmwareIntro.
   ///
   /// In en, this message translates to:
-  /// **'What this MeshCore radio is running, and what this app will do about it. Nothing on this page installs anything.'**
+  /// **'What the MeshCore radio is running.'**
   String get firmwareIntro;
 
   /// No description provided for @firmwareRadioLabel.
   ///
   /// In en, this message translates to:
-  /// **'MeshCore radio firmware'**
+  /// **'MeshCore firmware'**
   String get firmwareRadioLabel;
 
   /// No description provided for @firmwareAppLabel.
@@ -10963,25 +11119,25 @@ abstract class AppLocalizations {
   /// No description provided for @firmwareOtaSupported.
   ///
   /// In en, this message translates to:
-  /// **'built with over-the-air update support'**
+  /// **'supported'**
   String get firmwareOtaSupported;
 
   /// No description provided for @firmwareOtaAbsent.
   ///
   /// In en, this message translates to:
-  /// **'this build has no over-the-air update'**
+  /// **'not in this build'**
   String get firmwareOtaAbsent;
 
   /// No description provided for @firmwareOtaUnknown.
   ///
   /// In en, this message translates to:
-  /// **'not known yet: the MeshCore radio answers on first contact'**
+  /// **'unknown until it answers'**
   String get firmwareOtaUnknown;
 
   /// No description provided for @firmwareNoInstallWhy.
   ///
   /// In en, this message translates to:
-  /// **'Installing is not offered from the app: an install consumes the MeshCore radio\'s queued messages down to a handful of frames, and nothing here can re-sync what the radio discards. A restart from Diagnostics is the only radio action offered, and it is not an install.'**
+  /// **'Installs are not offered here: one would drop the messages the MeshCore radio has queued.'**
   String get firmwareNoInstallWhy;
 
   /// No description provided for @firmwareOtaLabel.
@@ -11005,7 +11161,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceRadio2Note.
   ///
   /// In en, this message translates to:
-  /// **'A second profile takes 96-99 % of the MeshCore radio transmit time, which is why it is switched on the radio and not here. Frames from both profiles are read. The second profile\'s own parameters are not shown.'**
+  /// **'A second profile takes 96 to 99 % of the MeshCore radio transmit time, so it is set on the radio and not here. Both are read.'**
   String get deviceRadio2Note;
 
   /// No description provided for @deviceReadoutQuerying.
@@ -11272,24 +11428,6 @@ abstract class AppLocalizations {
   /// **'Playing'**
   String get voiceNotePlaying;
 
-  /// No description provided for @voiceModeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Voice mode'**
-  String get voiceModeTitle;
-
-  /// No description provided for @voiceModeNarrow.
-  ///
-  /// In en, this message translates to:
-  /// **'Narrow'**
-  String get voiceModeNarrow;
-
-  /// No description provided for @voiceModeStandard.
-  ///
-  /// In en, this message translates to:
-  /// **'Standard'**
-  String get voiceModeStandard;
-
   /// No description provided for @voiceNotesTitle.
   ///
   /// In en, this message translates to:
@@ -11542,6 +11680,24 @@ abstract class AppLocalizations {
   /// **'React'**
   String get actionReact;
 
+  /// No description provided for @reactionSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get reactionSend;
+
+  /// No description provided for @reactionAnyEmoji.
+  ///
+  /// In en, this message translates to:
+  /// **'Any emoji'**
+  String get reactionAnyEmoji;
+
+  /// No description provided for @actionFriendlyAck.
+  ///
+  /// In en, this message translates to:
+  /// **'Friendly ack'**
+  String get actionFriendlyAck;
+
   /// No description provided for @actionReplyNoName.
   ///
   /// In en, this message translates to:
@@ -11605,7 +11761,7 @@ abstract class AppLocalizations {
   /// No description provided for @geofenceReshapeGone.
   ///
   /// In en, this message translates to:
-  /// **'That fence is gone, so the new shape was not saved.'**
+  /// **'That fence is gone'**
   String get geofenceReshapeGone;
 
   /// Names pictures that arrived in AEIC, MeshCore Open's neural codec, which this build does not ship. Without this line an arriving picture looks like nobody sending one.
@@ -11655,6 +11811,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'estimating the time left'**
   String get mapsEtaUnknown;
+
+  /// The feed's one line for a contact sync, which arrives as one frame per contact.
+  ///
+  /// In en, this message translates to:
+  /// **'the MeshCore radio\'s contact table loaded · {count} contacts'**
+  String eventContactBatch(int count);
 }
 
 class _AppLocalizationsDelegate

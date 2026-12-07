@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../chat/reactions.dart';
 import '../media/mp1.dart';
 import 'failure.dart';
 
@@ -48,9 +49,15 @@ class ChatMessage {
     this.failCause,
     this.mp1,
     this.hidden = false,
+    this.rssiDbm,
+    this.hopCount,
+    List<String>? pathHashes,
     Map<String, List<String?>>? reactions,
-  })  : id = id ?? _genId(),
+    Set<String>? ownReactions,
+  })  : pathHashes = pathHashes ?? const <String>[],
+        id = id ?? _genId(),
         reactions = reactions ?? <String, List<String?>>{},
+        ownReactions = ownReactions ?? <String>{},
         at = at ?? DateTime.now();
 
   /// Monotonic-ish per-process id so per-message actions (R20:
@@ -77,6 +84,22 @@ class ChatMessage {
   /// sent, and because the reaction itself is folded into the message it names.
   /// It is simply not a line a reader should see.
   final bool hidden;
+
+  /// What this radio measured when it received the packet that carried this row.
+  ///
+  /// The channel-message frame carries the SNR but neither the RSSI nor the
+  /// route, so these three come from the RF-log capture of the same packet,
+  /// matched on the SNR it reports and the second it arrived. They are this
+  /// receiver's numbers — the last hop in — and they are the only figures a
+  /// friendly acknowledgement has anything honest to say.
+  final int? rssiDbm;
+
+  /// Hops the packet travelled, or null when it arrived by flood and no capture
+  /// was matched.
+  final int? hopCount;
+
+  /// The path hashes the packet collected, one per repeater (`4490`, `DF7C`, …).
+  final List<String> pathHashes;
 
   /// The MP1 preview this row carries, as the channel datagram it arrived in.
   ///
@@ -106,6 +129,16 @@ class ChatMessage {
   /// is null for a channel reaction that named nobody and for MeshCore Open's
   /// shorthand, which does not carry one.
   final Map<String, List<String?>> reactions;
+
+  /// The emoji this app has sent on this message.
+  ///
+  /// [reactions] cannot answer that question: a channel reaction carries no key,
+  /// so the folded list holds a name or nothing, and a DM reaction carries no
+  /// sender at all. Reacting is a gesture rather than a message, so a second tap
+  /// on the same emoji must not put a second line on the air — and that has to
+  /// survive a restart, which a name match against [reactions] cannot promise
+  /// when our own name is absent from it.
+  final Set<String> ownReactions;
 
   /// For **DMs (1:1 P2P)**: the peer's pubkey hex (64 chars) when we
   /// can resolve it from the fabric, or the 12-hex pubkey prefix
@@ -178,11 +211,17 @@ class ChatMessage {
         // written on every message, and 163 numbers is five times the payload.
         if (mp1 != null) 'm': base64Encode(mp1!),
         if (hidden) 'h': true,
+        if (rssiDbm != null) 'R': rssiDbm,
+        if (hopCount != null) 'n': hopCount,
+        if (pathHashes.isNotEmpty) 'w': pathHashes,
         if (reactions.isNotEmpty)
           'e': <String, List<String?>>{
             for (final MapEntry<String, List<String?>> e in reactions.entries)
               e.key: e.value,
           },
+        // `or`: what this app reacted with, kept apart from `e` because the
+        // folded map cannot say who is who.
+        if (ownReactions.isNotEmpty) 'or': ownReactions.toList(),
       };
 
   static Uint8List? _tryBase64(String value) {
@@ -244,11 +283,32 @@ class ChatMessage {
       // A preview saved by a build that wrote it, read by one that can draw it.
       // A body that will not decode is dropped rather than throwing: one bad row
       // must not cost the history it lives in.
+      rssiDbm: (j['R'] as num?)?.toInt(),
+      hopCount: (j['n'] as num?)?.toInt(),
+      pathHashes: switch (j['w']) {
+        final List<Object?> l => <String>[
+            for (final Object? e in l)
+              if (e is String) e,
+          ],
+        _ => null,
+      },
       mp1: switch (j['m']) {
         final String b64 => _tryBase64(b64),
         _ => null,
       },
-      hidden: j['h'] == true,
+      // A row written before this build marked reactions was stored as ordinary
+      // chat, so its text is the wire line. The parser is the same one the
+      // inbound path uses, so an old row is recognised on the way in rather than
+      // left in the thread as `@[name]🙂\n<hash>`.
+      hidden: j['h'] == true ||
+          Reactions.parse((j['t'] as String? ?? '').trim()) != null,
+      ownReactions: switch (j['or']) {
+        final List<Object?> l => <String>{
+            for (final Object? e in l)
+              if (e is String) e,
+          },
+        _ => null,
+      },
       reactions: switch (j['e']) {
         final Map<Object?, Object?> m => <String, List<String?>>{
             for (final MapEntry<Object?, Object?> e in m.entries)

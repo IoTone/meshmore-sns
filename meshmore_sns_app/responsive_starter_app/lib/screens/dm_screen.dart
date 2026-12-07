@@ -401,11 +401,24 @@ class _DmScreenState extends State<DmScreen> {
         _input.text = quote + _input.text;
         _input.selection = TextSelection.collapsed(offset: _input.text.length);
         break;
+      case ChatAction.friendlyAck:
+        // Composed, never sent: an acknowledgement is a message like any other,
+        // so it lands in the composer where the reader can add a word, drop a
+        // number, or decide not to send it at all.
+        final String line = mc.friendlyAckLineFor(m);
+        setState(() {
+          _input.text = line;
+          _input.selection = TextSelection.collapsed(offset: line.length);
+        });
+        final String? key = _draftKey;
+        if (key != null) unawaited(DraftStore.save(key, line));
+        break;
       case ChatAction.copy:
         await copyMessageToClipboard(context, m);
         break;
       case ChatAction.react:
-        final String? emoji = await pickReaction(context);
+        final String? emoji = await pickReaction(context,
+            alreadySent: m.ownReactions);
         if (emoji != null && mounted) await mc.reactTo(m, emoji);
         break;
       case ChatAction.forward:

@@ -86,6 +86,9 @@ dependencies:
   #     mode; no background sampling. crypto for SHA-256 mix. ---
   sensors_plus: ^6.0.1
   crypto: ^3.0.6
+  # The AEIC model bundle is fetched over HTTPS, resumably, with a SHA-256
+  # check per file; `http` is the client the map fetcher already uses.
+  http: ^1.2.2
 
   # --- Encrypted history store (W4) — AES-256-GCM and PBKDF2 in pure Dart.
   #     MIT. The device key itself lives in the Android Keystore; this only
@@ -131,6 +134,7 @@ dependencies:
   image_picker: ^1.2.4
   record: ^7.1.2
   ffi: ^2.2.0
+  flutter_onnxruntime: ^1.9.0
 
 # Meshmore: the image codec is rebuilt from the same libavif/libaom/dav1d pins
 # as upstream 0.2.0, with the 16 KB page-size linker flags Play requires (D11.9).

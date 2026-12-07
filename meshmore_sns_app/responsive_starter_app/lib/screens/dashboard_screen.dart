@@ -113,26 +113,7 @@ class DashboardScreen extends StatelessWidget {
         // are the same on every preset, and building it here made a
         // storage-full warning visible on this one layout only.
 
-        // Status slab — colour-inverts to error on alert. The audio toggle
-        // sits beside it rather than inside it: a mute is not a link state,
-        // and an accidental mute inside a status display reads as a change
-        // to the link.
-        Row(
-          // Centred, not top-aligned: an `IconButton` beside a taller panel
-          // reads as floating above it, which is what the owner saw as "the
-          // speaker is not properly spaced in the middle".
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: <Widget>[
-            Expanded(child: _statusSlab(context, mc, l, cs, st, statusColor)),
-            Padding(
-              padding: EdgeInsets.only(left: context.skin.space.labelToControl),
-              child: const MmAudioToggle(),
-            ),
-          ],
-        ),
-
         if (hasPeers) ...<Widget>[
-          _blockGap(context),
           Text(
               mc.state == MeshcoreConnectionState.ready
                   ? l.dashboardPeersInRange
@@ -159,6 +140,27 @@ class DashboardScreen extends StatelessWidget {
                       mc.nodes.length, _contactsLabel(mc)),
               style: TextStyle(color: cs.onSurfaceVariant)),
         ],
+
+        // Status slab — colour-inverts to error on alert. The audio toggle
+        // sits beside it rather than inside it: a mute is not a link state, and
+        // an accidental mute inside a status display reads as a change to the
+        // link. It sits *after* the numeral because that is this skin's own
+        // arrangement: the monolith leads with the number, and the slab answers
+        // "linked to what" underneath it.
+        _blockGap(context),
+        Row(
+          // Centred, not top-aligned: an `IconButton` beside a taller panel
+          // reads as floating above it, which is what the owner saw as "the
+          // speaker is not properly spaced in the middle".
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            Expanded(child: _statusSlab(context, mc, l, cs, st, statusColor)),
+            Padding(
+              padding: EdgeInsets.only(left: context.skin.space.labelToControl),
+              child: const MmAudioToggle(),
+            ),
+          ],
+        ),
 
         if (hasRadio) _blockGap(context),
         if (hasRadio)
@@ -230,7 +232,7 @@ class DashboardScreen extends StatelessWidget {
                 _RegionRow(selfInfo: selfInfo, l: l, cs: cs),
               ],
               if (mc.pairedName != null) ...<Widget>[
-                SizedBox(height: context.skin.space.step(3)),
+                SizedBox(height: context.skin.space.labelToControl),
                 Text(l.dashboardPaired(mc.pairedName!),
                     style: TextStyle(color: cs.onSurfaceVariant)),
               ],
@@ -312,10 +314,18 @@ class DashboardScreen extends StatelessWidget {
                       // 8-character mono stamp at 12pt, so the stamp ran into
                       // the event text. Mono keeps the column aligned without
                       // a hardcoded width.
+                      // One line, whatever the type size. A mono stamp is eight
+                      // fixed characters, and without this the Row could squeeze
+                      // it by one character and wrap the last digit onto its own
+                      // line — the "bad newline in the timestamp" the owner saw
+                      // on the light themes, where the body size is largest.
                       Text(
                         '${e.at.hour.toString().padLeft(2, '0')}:'
                         '${e.at.minute.toString().padLeft(2, '0')}:'
                         '${e.at.second.toString().padLeft(2, '0')}',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.clip,
                         style: TextStyle(
                             color: cs.onSurfaceVariant,
                             fontFamily: context.skin.type.monoFamily,
@@ -506,6 +516,8 @@ String _eventLine(AppLocalizations l, MeshEvent e) {
       l.eventChannelMsg(a['channel'] ?? '?', a['text'] ?? ''),
     MeshEventKind.dm => l.eventDm(a['text'] ?? ''),
     MeshEventKind.contact => l.eventContact(a['name'] ?? '?'),
+    MeshEventKind.contactBatch =>
+      l.eventContactBatch(int.tryParse(a['count'] ?? '') ?? 0),
     MeshEventKind.battery => l.eventBattery(a['volts'] ?? '?'),
     MeshEventKind.deviceError =>
       l.eventDeviceError(a['reason'] ?? a['code'] ?? '?'),

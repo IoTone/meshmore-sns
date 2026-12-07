@@ -7,6 +7,8 @@ import '../gen/app_localizations.dart';
 import '../places/place_history_sheet.dart';
 import '../places/place_store.dart';
 import '../places/place_wiring.dart';
+import '../theme/mm_skin.dart';
+import '../ui/mm_shape.dart';
 import 'street_map_view.dart';
 
 /// R61 — the **Map** primary view: the street map as its own swipe page.
@@ -69,9 +71,40 @@ class MapScreen extends StatelessWidget {
                     ),
                   );
                   if (count == 0) return button;
-                  return Badge(
-                    label: Text('$count'),
-                    child: button,
+                  // The count is drawn *inside* the cell, not by `Badge`.
+                  //
+                  // `Badge` places its label at the child's top-right, which is
+                  // the edge of the control column: the column's own border was
+                  // painted across it, so the number read as a smudge under the
+                  // frame. A Stack inside the cell cannot leave the cell, so the
+                  // count is always on the button it counts.
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
+                      button,
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: IgnorePointer(
+                          child: Container(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: Theme.of(ctx).colorScheme.tertiary,
+                              borderRadius: BorderRadius.circular(kRadiusSm),
+                            ),
+                            child: Text(
+                              '$count',
+                              style: TextStyle(
+                                color: Theme.of(ctx).colorScheme.onTertiary,
+                                fontSize: ctx.skin.type.sizeMicro,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   );
                 }),
               ],

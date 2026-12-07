@@ -12,13 +12,13 @@ import '../gen/app_localizations.dart';
 import '../l10n/locale_controller.dart';
 import '../meshcore/airtime.dart';
 import '../meshcore/block_store.dart';
-import '../media/media_prefs.dart';
 import '../meshcore/meshcore_controller.dart';
 import '../notifications/notifier.dart';
 import '../perms/battery_exemption.dart';
 import '../perms/permissions_service.dart';
 import '../theme/mm_skin.dart';
 import '../ui/mm_components.dart';
+import '../ui/radio_connection_facts.dart';
 import '../ui/mm_collapsible.dart';
 import '../ui/mm_confirm.dart';
 import '../ui/mm_collapse_controller.dart';
@@ -88,6 +88,7 @@ class AppSettingsScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             ListTile(
+              dense: true,
               key: const ValueKey<String>('units-metric'),
               title: Text(l.settingsUnitsMetric),
               subtitle: Text(l.settingsUnitsMetricHint),
@@ -97,6 +98,7 @@ class AppSettingsScreen extends StatelessWidget {
               onTap: () => Navigator.pop(sheet, DistanceUnits.metric),
             ),
             ListTile(
+              dense: true,
               key: const ValueKey<String>('units-imperial'),
               title: Text(l.settingsUnitsImperial),
               subtitle: Text(l.settingsUnitsImperialHint),
@@ -132,11 +134,13 @@ class AppSettingsScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             ListTile(
+              dense: true,
               title: Text(l.settingsLanguageSystem),
               trailing: lc.locale == null ? const Icon(Icons.check) : null,
               onTap: () => Navigator.pop(ctx, null),
             ),
             ListTile(
+              dense: true,
               title: Text(l.settingsLanguageEnglish),
               trailing: lc.locale?.languageCode == 'en'
                   ? const Icon(Icons.check)
@@ -144,6 +148,7 @@ class AppSettingsScreen extends StatelessWidget {
               onTap: () => Navigator.pop(ctx, const Locale('en')),
             ),
             ListTile(
+              dense: true,
               title: Text(l.settingsLanguageJapanese),
               trailing: lc.locale?.languageCode == 'ja'
                   ? const Icon(Icons.check)
@@ -192,6 +197,7 @@ class AppSettingsScreen extends StatelessWidget {
             // already-paired companion to reconnect rather than waiting for the
             // next launch.
             SwitchListTile(
+              dense: true,
               title: Text(l.demoModeRow),
               subtitle: Text(
                 l.demoModeSubtitle,
@@ -206,6 +212,7 @@ class AppSettingsScreen extends StatelessWidget {
             // R17/U8 — Android background keep-alive (foreground service
             // + persistent notification). No-op on iOS.
             SwitchListTile(
+              dense: true,
               title: Text(l.settingsBackgroundTitle),
               subtitle: Text(
                 !mc.backgroundKeepaliveEnabled
@@ -238,6 +245,7 @@ class AppSettingsScreen extends StatelessWidget {
             // fabric. Costs a little OTA airtime; off = no telemetry
             // traffic from us.
             SwitchListTile(
+              dense: true,
               title: Text(l.settingsTelemetryPoll),
               subtitle: Text(
                 mc.telemetryPollEnabled
@@ -255,6 +263,7 @@ class AppSettingsScreen extends StatelessWidget {
             // limit. The policy is a claim about the channel, not about the
             // law: the radio keeps its own regulatory limit either way.
             ListTile(
+              dense: true,
               leading: const Icon(Icons.data_usage),
               title: Text(l.settingsAirtimeTitle),
               subtitle: Text(
@@ -271,6 +280,7 @@ class AppSettingsScreen extends StatelessWidget {
             // the line under it is the only place the time left in the hour is
             // stated.
             SwitchListTile(
+              dense: true,
               key: const ValueKey<String>('settings-airtime-cutoff'),
               secondary: const Icon(Icons.hourglass_bottom),
               title: Text(l.airtimeCutoffTitle),
@@ -284,12 +294,14 @@ class AppSettingsScreen extends StatelessWidget {
               onChanged: (bool v) => mc.setAirtimeCutoff(v),
             ),
             ListTile(
+              dense: true,
               key: const ValueKey<String>('settings-airtime-left'),
               title: Text(l.airtimeLeftInHour),
               trailing: Text(
                 switch (mc.airtimeLeft) {
                   final Duration left => l.airtimeLeftValue(
-                      _mmShort(left), _mmShort(mc.airtimeBudget!)),
+                      mmShortDuration(left),
+                      mmShortDuration(mc.airtimeBudget!)),
                   null => l.airtimePolicyOwned,
                 },
                 style: TextStyle(
@@ -307,6 +319,7 @@ class AppSettingsScreen extends StatelessWidget {
             // converted in their head and a 12-hour phone showed two clock
             // conventions in one app.
             ListTile(
+              dense: true,
               key: const ValueKey<String>('settings-units-distance'),
               leading: const Icon(Icons.straighten),
               title: Text(l.settingsUnits),
@@ -319,6 +332,7 @@ class AppSettingsScreen extends StatelessWidget {
               onTap: () => _pickUnits(context, fmt, l),
             ),
             SwitchListTile(
+              dense: true,
               key: const ValueKey<String>('settings-clock-24'),
               secondary: const Icon(Icons.schedule),
               title: Text(l.settingsClock24),
@@ -329,6 +343,7 @@ class AppSettingsScreen extends StatelessWidget {
               onChanged: (bool v) => fmt.setClock24(v),
             ),
             SwitchListTile(
+              dense: true,
               key: const ValueKey<String>('settings-temperature'),
               secondary: const Icon(Icons.thermostat),
               title: Text(l.settingsCelsius),
@@ -340,10 +355,28 @@ class AppSettingsScreen extends StatelessWidget {
             ),
             SizedBox(height: context.skin.space.sectionGap),
             MmSectionHeader(l.settingsAppGroupSound),
+            // Spoken messages: how the app reads incoming messages aloud. This is
+            // a reading preference — rate, pitch, which engine — and it belongs
+            // with the other reading and sound controls, not with what a message
+            // costs to send.
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.record_voice_over_outlined),
+              title: Text(l.voiceSettingsTitle),
+              subtitle: Text(
+                '${l.voiceRate} ${tts.rate.toStringAsFixed(1)}× · '
+                '${l.voicePitch} ${tts.pitch.toStringAsFixed(1)}'
+                '${tts.voice == null ? '' : ' · ${tts.voice!.name}'}',
+                style: TextStyle(color: cs.onSurfaceVariant),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/settings/voice'),
+            ),
             // R4 — language picker. Tap-to-open bottom sheet with
             // System / English / 日本語; the choice is persisted by
             // LocaleController and re-skins the whole tree live.
             ListTile(
+              dense: true,
               leading: const Icon(Icons.language),
               title: Text(l.settingsLanguage),
               subtitle: Text(_languageLabel(l, lc.locale),
@@ -357,6 +390,7 @@ class AppSettingsScreen extends StatelessWidget {
             // switch can still be inaudible — say so rather than
             // leaving the user with a toggle that does nothing.
             SwitchListTile(
+              dense: true,
               title: Text(l.settingsSpeech),
               subtitle: Text(
                 !tts.enabled
@@ -381,36 +415,22 @@ class AppSettingsScreen extends StatelessWidget {
             // channel nobody could silence from anywhere else — and the sheet
             // pointed back here. One place, every channel.
             ListTile(
+              dense: true,
               key: const ValueKey<String>('settings-channel-silence'),
               leading: const Icon(Icons.notifications_off_outlined),
               title: Text(l.settingsSilencePerChannel),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/settings/channels'),
             ),
-            // R5 / U5 — Voice quality picker (rate / pitch / voice +
-            // preview). Always reachable, even when SPEECH is off —
-            // the preview button greys-out instead, with a hint.
-            ListTile(
-              leading: const Icon(Icons.tune),
-              title: Text(l.voiceSettingsTitle),
-              subtitle: Text(
-                '${l.voiceRate} ${tts.rate.toStringAsFixed(1)}× · '
-                '${l.voicePitch} ${tts.pitch.toStringAsFixed(1)}'
-                '${tts.voice == null ? '' : ' · ${tts.voice!.name}'}',
-                style: TextStyle(color: cs.onSurfaceVariant),
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push('/settings/voice'),
-            ),
+            // Voice lives in Reading and sound above, with the other reading
+            // preferences. This row was a second door to the same page.
             SizedBox(height: context.skin.space.sectionGap),
             MmSectionHeader(l.settingsAppGroupData),
-            // Colour or grey. A mesh photo has one budget and grey is a third
-            // of the data, so grey is the default and this is the way back.
-            _PhotoColorSwitch(cs: cs, l: l),
             // R36 — Auto-publish location. Lives here so users find
             // it under "App settings" rather than buried in Device
             // config; the device-side advert policy is separate.
             ListTile(
+              dense: true,
               leading: const Icon(Icons.satellite_alt),
               title: Text(l.locTitle),
               subtitle: Text(l.locTileSubtitle,
@@ -424,6 +444,7 @@ class AppSettingsScreen extends StatelessWidget {
             // page where the user can flip BLE / Notifications etc.
             // back on after a permanent denial.
             ListTile(
+              dense: true,
               leading: const Icon(Icons.lock_outline),
               title: Text(l.settingsPermissions),
               subtitle: Text(
@@ -437,6 +458,7 @@ class AppSettingsScreen extends StatelessWidget {
             // APP-F1..F3 - blocking is a content setting, so it lives with the
             // content settings rather than in Device configuration.
             ListTile(
+              dense: true,
               leading: const Icon(Icons.block),
               title: Text(l.blockedKeysTitle),
               subtitle: Text(
@@ -450,6 +472,7 @@ class AppSettingsScreen extends StatelessWidget {
             // that one hands over this thread only, this one hands over
             // everything, which is what restore reads.
             ListTile(
+              dense: true,
               key: const ValueKey<String>('settings-export-history'),
               leading: const Icon(Icons.save_alt),
               title: Text(l.settingsHistoryExportRow),
@@ -498,12 +521,6 @@ class AppSettingsScreen extends StatelessWidget {
   /// The two policies, with what each one claims. A list rather than a switch
   /// because "no limit" is a statement about the frequency, not a preference
   /// about speed, and it needs a sentence to be safe.
-  /// Seconds or minutes, whichever reads shorter.
-  static String _mmShort(Duration d) {
-    final int s = d.inSeconds;
-    return s < 60 ? '${s}s' : '${(s / 60).toStringAsFixed(1)} min';
-  }
-
   Future<void> _pickAirtimePolicy(
       BuildContext ctx, MeshcoreController mc, AppLocalizations l) async {
     final AirtimePolicy? chosen = await showMmPicker<AirtimePolicy>(
@@ -542,6 +559,7 @@ class _NotificationsDeniedBanner extends StatelessWidget {
         if (snap.data != false) return const SizedBox.shrink();
         final AppLocalizations l = AppLocalizations.of(ctx);
         return ListTile(
+              dense: true,
           leading: const Icon(Icons.notifications_off_outlined),
           title: Text(l.notifDeniedBanner),
           trailing: MmAction(
@@ -578,6 +596,7 @@ class _NotificationHealthRow extends StatelessWidget {
           return const SizedBox.shrink();
         }
         return ListTile(
+              dense: true,
           key: const ValueKey<String>('notif-health'),
           leading: const Icon(Icons.volume_mute_outlined),
           title: Text(state == NotifierHealth.quiet
@@ -676,6 +695,7 @@ class _BatteryExemptionRowState extends State<_BatteryExemptionRow>
       return const SizedBox.shrink();
     }
     return ListTile(
+              dense: true,
       key: const ValueKey<String>('settings-battery-exemption'),
       leading: const Icon(Icons.battery_alert_outlined),
       title: Text(l.settingsBatteryOptimisedTitle),
@@ -754,6 +774,7 @@ class _RadioPinBlockState extends State<_RadioPinBlock> {
               style: TextStyle(color: cs.onSurfaceVariant)),
         ),
         ListTile(
+              dense: true,
           contentPadding: EdgeInsets.zero,
           title: Text(l.settingsPinCurrent),
           subtitle: Text(
@@ -807,58 +828,6 @@ class _RadioPinBlockState extends State<_RadioPinBlock> {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// The colour-photo switch, on its own so the page stays stateless.
-///
-/// It reads the preference once on mount and writes on every change. A
-/// `FutureBuilder` would rebuild the row on each notify and lose the thumb,
-/// and converting the whole settings page to a stateful widget for one switch
-/// would be a bigger change than the switch.
-class _PhotoColorSwitch extends StatefulWidget {
-  const _PhotoColorSwitch({required this.cs, required this.l});
-
-  final ColorScheme cs;
-  final AppLocalizations l;
-
-  @override
-  State<_PhotoColorSwitch> createState() => _PhotoColorSwitchState();
-}
-
-class _PhotoColorSwitchState extends State<_PhotoColorSwitch> {
-  bool _color = false;
-  bool _loaded = false;
-
-  @override
-  void initState() {
-    super.initState();
-    MediaPrefs.colorPhotos().then((bool v) {
-      if (!mounted) return;
-      setState(() {
-        _color = v;
-        _loaded = true;
-      });
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SwitchListTile(
-      key: const ValueKey<String>('settings-photo-color'),
-      title: Text(widget.l.settingsPhotoColorTitle),
-      subtitle: Text(widget.l.settingsPhotoColorSub,
-          style: TextStyle(color: widget.cs.onSurfaceVariant)),
-      value: _color,
-      // Off until the preference has been read: a thumb that jumps after the
-      // first frame is worse than a moment of "off".
-      onChanged: !_loaded
-          ? null
-          : (bool v) async {
-              setState(() => _color = v);
-              await MediaPrefs.setColorPhotos(v);
-            },
     );
   }
 }

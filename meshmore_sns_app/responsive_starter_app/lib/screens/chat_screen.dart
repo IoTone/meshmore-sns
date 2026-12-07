@@ -28,6 +28,8 @@ import '../chat/export_passphrase_dialog.dart';
 import '../cue/cue_service.dart';
 import '../gen/app_localizations.dart';
 import '../media/media_codec.dart';
+import '../media/aeic/aeic_chunk.dart';
+import '../media/aeic_codec_service.dart';
 import '../media/media_composer.dart';
 import '../media/media_fetch_service.dart';
 import '../media/media_offer.dart';
@@ -153,6 +155,19 @@ class _ChatScreenState extends State<ChatScreen>
   /// pill visibility + auto-scroll behaviour without re-querying
   /// `position` (which throws when there are no clients).
   bool _atBottom = true;
+
+  /// True while the thread is scrolled to its very top.
+  ///
+  /// The dropped-rows line belongs there and only there: it describes what is
+  /// *above* the first visible row, so in the middle of a conversation it was
+  /// a permanent banner about something the reader cannot act on, and at the
+  /// bottom it pushed the newest message up for no reason. Scrolling to the top
+  /// is exactly the moment a reader asks "is that all of it?".
+  ///
+  /// True to begin with: an empty or short thread has nothing above its first
+  /// row, so the reader is already at the top, and the first append scrolls the
+  /// view to the bottom and corrects it.
+  bool _atTop = true;
 
   /// APP-E6 — the row a search hit asked for. It is tinted until the reader
   /// scrolls or switches channel, and the key is what lets the list find it
@@ -323,20 +338,31 @@ class _ChatScreenState extends State<ChatScreen>
     // without flipping state. Empty / short lists report
     // maxScrollExtent==0 and pixels==0, also "at bottom".
     final bool nowAtBottom = (maxExtent - pixels) <= _bottomSlackPx;
-    if (nowAtBottom == _atBottom) return;
+    // "At the top" with the same slack, and true for a list too short to
+    // scroll at all: with nothing above the first row there is nothing to
+    // report.
+    final bool nowAtTop = pixels <= _bottomSlackPx;
+    if (nowAtBottom == _atBottom && nowAtTop == _atTop) return;
     setState(() {
       _atBottom = nowAtBottom;
+      _atTop = nowAtTop;
       if (nowAtBottom) _unreadSinceScrollAway = 0;
     });
   }
 
   void _jumpToNewest() {
     if (!_scroll.hasClients) return;
-    _scroll.animateTo(
-      _scroll.position.maxScrollExtent,
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOut,
-    );
+    // A scroll is motion: with motion reduced the thread jumps instead of
+    // gliding, which is the same destination without the travel.
+    if (reduceMotionRead(context)) {
+      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    } else {
+      _scroll.animateTo(
+        _scroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    }
     // _onScroll will null out the counter once we settle at bottom,
     // but flip the state synchronously so the pill disappears on tap
     // instead of after the animation.
@@ -595,7 +621,9 @@ class _ChatScreenState extends State<ChatScreen>
       Scrollable.ensureVisible(
         target,
         alignment: 0.4,
-        duration: const Duration(milliseconds: 220),
+        duration: reduceMotionRead(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
       );
       return;
     }
@@ -711,11 +739,24 @@ class _ChatScreenState extends State<ChatScreen>
         _input.text = quote + _input.text;
         _input.selection = TextSelection.collapsed(offset: _input.text.length);
         break;
+      case ChatAction.friendlyAck:
+        // Composed, never sent: an acknowledgement is a message like any other,
+        // so it lands in the composer where the reader can add a word, drop a
+        // number, or decide not to send it at all.
+        final String line = mc.friendlyAckLineFor(m);
+        setState(() {
+          _input.text = line;
+          _input.selection = TextSelection.collapsed(offset: line.length);
+        });
+        final String? key = _draftKey;
+        if (key != null) unawaited(DraftStore.save(key, line));
+        break;
       case ChatAction.copy:
         await copyMessageToClipboard(context, m);
         break;
       case ChatAction.react:
-        final String? emoji = await pickReaction(context);
+        final String? emoji = await pickReaction(context,
+            alreadySent: m.ownReactions);
         if (emoji != null && mounted) await mc.reactTo(m, emoji);
         break;
       case ChatAction.forward:
@@ -1200,7 +1241,9 @@ class _ChatScreenState extends State<ChatScreen>
           // offer the one recovery path, rather than showing an empty thread
           // beside a report that it is missing.
           HistoryUnreadableNotice(onRestore: () => _restoreFromExport(mc)),
-          HistoryRetentionNotice(dropped: dropped),
+          // Only at the very top: the line is about the rows above the first
+          // one, so anywhere else it is a banner about something out of reach.
+          if (_atTop) HistoryRetentionNotice(dropped: dropped),
 
           // Photos announced on this channel that nobody has asked for yet.
           // One preview, one line, one action: the pixels are a tap away and
@@ -1404,6 +1447,20 @@ class _ChatScreenState extends State<ChatScreen>
                     dataType: kMp1DataType,
                     blob: blob,
                   ),
+                  // AEIC travels under its own data type. The two are separate
+                  // because a preview is MeshPix's and a neural stream is
+                  // MeshCore Open's, and a client that understands one should not
+                  // be handed the other.
+                  sendDatagram: (int dataType, Uint8List blob) =>
+                      m.sendChannelData(
+                        channelIdx: m.activeChannel,
+                        dataType: dataType,
+                        blob: blob,
+                      ),
+                  aeic: context.read<AeicCodecService?>(),
+                  senderPrefix: m.selfInfo == null
+                      ? null
+                      : aeicSenderPrefixFromKey(m.selfInfo!.publicKey),
                   // The app provides one store for the session. A harness that
                   // pumps this screen without it still gets a working sheet:
                   // the offers simply live as long as the composer.

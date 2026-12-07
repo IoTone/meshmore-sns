@@ -54,14 +54,14 @@ their evidence so a row that says "built" can be checked rather than trusted.
 
 | id | area | what is missing | evidence | size | type |
 |----|------|-----------------|----------|------|------|
-| N-01 | notifications | **The closed-app delivery test has not been run.** The app-side defects are fixed; what is left measures the platform (an OEM stopping the foreground service, and the service's behaviour on task removal). | `docs/MISSING-WORK.md` §9 has the steps; `background_keepalive.dart` still has `autoRunOnBoot: false` | S | UNFINISHED |
-| N-02 | notifications | **The battery-exemption state is shown but not proved useful.** The row reads `PowerManager.isIgnoringBatteryOptimizations` and offers the request; whether this handset's battery manager is the cause of a missed notification is unmeasured. | `lib/perms/battery_exemption.dart`; the row in `app_settings_screen.dart` | S | UNFINISHED |
+| N-01 | notifications | **Task removal is the one delivery case left.** Closed-app delivery is measured: a real channel message notified at 22 minutes of a screen-off background on 2026-11-16, and the foreground service was still listed at the 30-minute mark. What is not measured is the app swiped out of the recents list, because that needs its own sitting. | `docs/MISSING-WORK.md` §9, the 2026-11-16 run | S | UNFINISHED |
+| N-02 | notifications | **Measured: the app runs optimised on this handset.** `dumpsys deviceidle whitelist` has no entry for the package, and the App settings row says so. Whether that stops delivery is answered by N-01's run (it did not, at 22 minutes), so the row is informational until an OEM does stop it. | `docs/MISSING-WORK.md` §9; `lib/perms/battery_exemption.dart` | S | CLOSED (measured) |
 | R-06 | radio | **A radio rename does not survive a power cycle** on the paired Wio (1.17.1). The write lands and reads back in the same session, then the name reverts. This is the firmware's own prefs write, not the app's encode. | `docs/MISSING-WORK.md` §10; firmware `examples/companion_radio/MyMesh.cpp:1219-1225` | — | DECIDED (firmware) |
 | R-07 | radio | **Firmware OTA install.** The page reads the gate and shows versions; no transfer starts, because an install drains the radio's offline queue and nothing can re-sync it. | `lib/screens/firmware_screen.dart`; register row | L | DECIDED |
 | R-08 | radio | **Resume after a phone restart.** `autoRunOnBoot` is false and no boot receiver is registered, so nothing arrives until the app is opened. Android 15+ restricts starting a foreground service from `BOOT_COMPLETED`. | `background_keepalive.dart:75` | M | DECIDED |
 | R-09 | radio | **Background location publication.** Auto-publish uses the phone fix only while the app is open; the service is `connectedDevice`, not `location`. | register row 210 | M | DECIDED |
 | M-01 | media | **Media is app-to-app only.** The ecosystem has no interoperable image standard, so a chunked picture is understood by this app and no other client. | register R167 row | L | DECIDED |
-| M-02 | media | **AEIC, the one large piece of work left open.** MeshCore Open's image codec is three ONNX graphs (835 MB decoder, 64 MB and 58 MB entropy models) driven through `flutter_onnxruntime` in a worker isolate: about 4000 lines of port plus a ~1 GB model bundle and a 2 GiB decode peak. The models are hosted at `huggingface.co/zjs81/aeic-se-onnx`, so the blocker is the port, not a host. This build recognises `0xAE1C` and counts it as a picture it cannot open rather than dropping it as an unknown datagram. | register "Media: what the other clients do, and the AEIC decision"; `lib/media/mp1.dart` | XL | DECIDED |
+| M-02 | media | **AEIC: the installer is built, the port is not.** Five files, MIT, published at `huggingface.co/zjs81/aeic-se-onnx` (three ONNX graphs, the decoder's 832 MB `.onnx.data`, the 305 MB of entropy models and the rANS CDF table; 957 MiB total). `lib/media/aeic_installer.dart` downloads them resumably, verifies each against its published SHA-256, attempts one repair per bad file and deletes them on request; `Settings → Chat & media` shows the state, the percentage and the licence. What remains is the codec itself: about 4000 lines of ONNX session management, a rANS coder with these CDF tables, a worker isolate and a memory-pressure policy, plus a `flutter_onnxruntime` (or ORT-via-FFI) dependency. The decode peak is 2.16 GiB and this handset had 2.4 GB free, so the policy is part of the work rather than an optimisation. `kAeicEncodeAvailable` is false until then, and the settings row says "not in this build yet" instead of offering the mode. | register "Media: what the other clients do, and the AEIC decision"; `lib/media/aeic_installer.dart`, `lib/media/media_mode.dart`, `test/media/aeic_installer_test.dart` | XL | DECIDED, INSTALLER DONE |
 | B-01 | build | **No release APK can be built from this checkout.** `android/key.properties` is absent and the Gradle config refuses to sign a release with the debug key. `flutter build apk --profile` works and is what the handset runs. | `android/app/build.gradle` (the signing gate) | S | DECIDED |
 | U-01 | UI | **Landscape and tablet.** Every view is portrait-locked, so a tablet, an unfolded foldable or a landscape mount gets a narrow column. | `lib/main.dart`; register row 209 | L | DECIDED |
 
@@ -236,6 +236,29 @@ and record whether a notification appears and whether `dumpsys activity services
 exemption row is the fix; if it is running and the message is not delivered, the fault is in
 the drain, not the service.
 
+**Run on 2026-11-16, and what it settled.** Baseline at 13:43:06 UTC on build 1.0.198, linked to
+the Wio on 1.17.1: one notification (`mm_keepalive`, id 4403), `ForegroundService isForeground=true`
+in `dumpsys activity services`, and `GeolocatorLocationService` beside it. The phone was sent
+home and the screen turned off at 13:43:14, and the screen was off for the whole window
+(`mWakefulness=Dozing` before and after each check; it woke once at 13:54 and was put back).
+
+- `dumpsys deviceidle whitelist` has **no entry** for `com.iotone.meshmore_sns_app`: this
+  handset runs the app optimised, which is the precondition for an OEM stopping the foreground
+  service. The App settings row reports exactly that state, so N-02's cause is now named on
+  the handset rather than inferred.
+- At 22 minutes (14:05:57) a **real channel message arrived and notified**: a group summary on
+  `mm_messages_channel` reading `1 message · RichardWB5YOE: @[Half Live] ack, 5 hops to SE
+  Aurora`, plus its own message record (`id=584208371`, `category=msg`, `AUTO_CANCEL`), with
+  the keepalive still in place and the service still listed.
+- At the 30-minute mark (14:13:51) the picture was unchanged: `ForegroundService` still listed,
+  the keepalive and both `mm_messages_channel` records still there, `mWakefulness=Dozing`
+  throughout. The service and the drain therefore survive a full half hour of a screen-off
+  background, so the platform did not stop it and question 2 is answered for this handset in
+  this configuration. Question 3 (task removal) is unchanged: it needs the app swiped out of
+  the recents list, which is a separate sitting.
+- Not exercised: the 5-minute mark with an inbound message, because no traffic arrived in the
+  first five minutes. The 22-minute delivery covers the same path at a longer interval.
+
 ---
 
 ## 10. What the 2026-11-14 device session did, and what it could not finish
@@ -336,13 +359,65 @@ longer holds, and the frames the telemetry poller sent. The fourth of that kind
 was `MediaFetchService.foreignPictures`, the count of pictures that arrived in
 AEIC, and it is now a line in the received-pictures sheet.
 
+### The 2026-11-16 second pass
+
+| What was wrong | What it is now | Where |
+|---|---|---|
+| The review found Discover and Trace could transmit past the hour's airtime ceiling | `sendAwaitingReply` sends `gated: true`, and a frame that spends no airtime is never refused (a spent budget used to refuse local config writes too) | `lib/tools/mesh_tool.dart`, `meshcore_controller.dart`; `test/meshcore/airtime_send_test.dart`, `airtime_accounting_test.dart` |
+| A bot bound to a channel could answer its own replies: the own-key guard cannot fire on a channel (no key on a channel row) and the `[bot]` marker was tested against `Name: [bot] …` | The sender name is compared to our own advertised name, and the loop marker is read from the body after the prefix | `lib/bot/bot_controller.dart`, `bot_bridge.dart`; `test/bot/bot_controller_test.dart` |
+| The heat view's recorded backdrop was keyed without the text scale or the label colour, so an accessibility change never reached it | The signature covers `textScale`, `label` and the micro type role | `lib/screens/sns_cells_view.dart` |
+| A friendly ack could borrow another channel's RSSI and route | The RF-log capture carries the packet's channel hash and is matched on it, oldest first | `meshcore_controller.dart`; `test/meshcore/friendly_ack_send_test.dart` |
+| `CMD_SET_ADVERT_LATLON` was charged as airtime although it only writes a preference | Removed from `isOverTheAir` | `meshcore_controller.dart`; `airtime_accounting_test.dart` |
+| A stored movement threshold the current build does not offer (1 m) re-advertised every metre | Validated on load, falling back to interval-only | `lib/meshcore/auto_publish_controller.dart` |
+| The map warmed two zoom levels it might never need, ahead of the tiles on screen | Warm-up is the current zoom only; the parents/children fetchers are gone | `lib/screens/street_map_view.dart`, `lib/maps/maps_controller.dart` |
+| Hexagons were drawn over ground whose tiles had not arrived | A cell is drawn only where its own tile has been drawn, and the field's box is the viewport (or the nodes' box when none is on screen). No margin | same files; `test/maps/hex_field_test.dart` |
+| A node could be counted in a hexagon it was not drawn inside: the assignment rounded each axis independently | The cell is the one with the nearest centre (nine candidates), which is the lattice's own Voronoi rule | `lib/maps/hex_field.dart`; `test/maps/hex_field_test.dart` — *every node lands inside the hexagon it was counted in* |
+| SEELE's radar sweep was invisible: its accent is cream, so the 180° hue turn returned cream, and reduce-motion removed the hand entirely | A low-saturation skin takes its alert colour at full saturation, and the hand stays on the dial at a fixed angle when motion is reduced | `lib/theme/viz_palette.dart`, `lib/screens/grid_screen.dart` |
+| Reduced motion was only the app's own switch: the platform's "Remove animations" did nothing, ripples and page transitions still animated, the boot dial still spun, the chat still glided and the heat wave still travelled | The platform's flags are mirrored into `ThemeController`, the theme drops ink and page transitions, and every self-driven animation asks one helper | `lib/main.dart`, `lib/theme/theme_controller.dart`, `lib/theme/mm_skin.dart` (`reduceMotionNow`), chat, boot overlay, heat view |
+| Vector roads were the brightest thing on the map in every skin | The road ramp starts at the quiet rule colour and reaches a third of the way to the muted text colour at its loudest | `lib/maps/vector_basemap.dart` |
+| Check-in was reachable from both Tools and Settings -> Safety | One entry point: Safety | `lib/screens/tools/tools_hub_screen.dart`; `test/screens/tools_screens_test.dart` |
+| The channel editor was a tall `AlertDialog` with its actions in the system button slot | A scroll-controlled sheet with a drag handle and one `MmActionRow`, like every other editor | `lib/screens/channels_screen.dart` |
+| Channel keys could be derived by shaking the phone | Removed. The generate button uses `Random.secure()`, which is the platform CSPRNG; the accelerometer path and its widget are deleted | `lib/screens/channels_screen.dart`; `lib/cryptokit/dice_roll_entropy.dart` deleted |
+| A network could not be edited, could only use a preset's bandwidth/SF/CR, and two could share a name | The editor carries bandwidth, spreading factor, coding rate and transmit power (every value a preset already holds), edits in place keeping members, refuses a duplicate name, and refuses a "private" frequency that overlaps a public preset | `lib/screens/networks_screen.dart`, `lib/meshcore/mesh_network.dart`, `network_detail_screen.dart` |
+| 56 English UI strings ran past five words in chrome (buttons, menu rows, subtitles, snackbars) | Trimmed to the fact, with the Japanese following | `lib/l10n/app_en.arb`, `app_ja.arb` |
+
+Measured on the handset, 2026-11-16: a geofence created from the Geofences screen records
+"Entered Fence 1/2" in the crossings log and posts its own OS notification; the SEELE dashboard
+leads with the numeral and the status slab beneath it, as the original monolith did.
+
 ### Still open after this pass
 
 | Item | What closes it |
 |---|---|
-| The closed-app notification test at 5 and 30 minutes | The device steps in §9. The app-side defects are fixed, so this measures the platform |
-| Whether this handset's battery manager is the cause of a missed notification | The same sitting: the exemption row now says whether the app is optimised, so the test can name the cause |
+| Delivery after a **task removal** (swipe out of recents) | Swipe the app out and repeat §9's steps. Closed-app delivery itself is measured (§9, 2026-11-16) |
 | AEIC (M-02) | A port of about 4000 lines plus a ~1 GB model bundle. It is the one large piece of work left, and it is a wave of its own rather than a row |
 | A release APK | `android/key.properties` with a real keystore |
 | Landscape and tablet | A layout wave, decided against for now |
 | The radio rename surviving a power cycle | A firmware answer, not an app change |
+
+## 13. The 2026-11-16 pass
+
+Four defects, each one reported from the handset rather than found by a scan, plus the
+notification sitting that §9 left open. Every fix names the test that now holds it.
+
+| What the owner saw | What it was | Where it is fixed |
+|---|---|---|
+| Reacting to the same message with the same emoji sent another line | A reaction is a text line on the air, so a second tap was a second send and every other client counted the reactor once per tap. `reactTo` had no memory of what this app had already sent, and the folded reaction map cannot say who is who, because a channel reaction carries a name and a DM reaction carries nothing | `ChatMessage.ownReactions`, persisted as `or`, checked before any send; the picker marks an emoji this message already has from us. `test/meshcore/chat_reaction_test.dart` — *the same emoji on the same message sends once*, *what this app reacted with is remembered across a restart* |
+| The hexagons moved a hair after swiping up to the app switcher and coming back | The cell size came from ground metres under the camera, so metres-per-degree-longitude, a cosine of the box centre's latitude, was part of the lattice frame. Any change to the box rescaled that frame and slid every cell: measured at 1.4769e-4 of longitude, about 13 m, for a hundred-thousandth of a degree of change | The lattice is laid out in Web Mercator metres (`mercatorX/Y/Lon/Lat`, `groundPerProjectionMetre`) and a cell is sized from the zoom alone (`hexRadiusForZoomLevel`). A cell is now a regular hexagon on screen at every latitude. `test/maps/hex_field_test.dart` — *a resize cannot move the lattice* (identical centres and corners, bit for bit), *a hexagon is regular on the screen, at any latitude* (0, 39, 47.61, 60, −33) |
+| The message bubbles in the heat view left and arrived at a few frames a second, and the field never moved | The ticker returned for every frame inside the same second, so a toast rising and fading over 3.5 s advanced in one-second steps. There was no motion left to smooth after the CRT sweep was removed, so nothing showed it | The ticker repaints every frame. The backdrop — ground, lattice, heat fills, counts — is recorded into a `ui.Picture` once per signature and drawn as one call, the geometry is computed once per paint for both passes, and the lattice is one path rather than a draw per cell. `test/screens/heat_wave_test.dart` |
+| The heat view's hexagons were wider than they were tall | A pointy-top hexagon is `√3/2` as wide as it is tall, and both the column pitch and the hexagon's own half-width used the cell size, so each one sat in a square box: fifteen percent too wide, and row neighbours overlapped | `hexW = hexH · √3/2`, with the row pitch at `3/4` of the height. Same file |
+
+**The wave.** The field carries a band of green light crossing it top to bottom on an 8 s loop:
+`heatWaveY(nowMs, height, hexH)` is the whole of the motion, one path is built over the rows the
+band crosses, and a vertical gradient with `BlendMode.plus` fades its own edges. On the handset,
+two screenshots 0.4 s apart differ across a band of rows, which is what a frame-rate clock looks
+like; before the fix both frames were identical.
+
+**Also closed in this pass.** A poll landing in the middle of a contact sync split the feed's one
+line into two counts that did not match the CONTACTS row, because the run was only merged while
+the contact frame was the *last* event. The run is now found anywhere in the feed within a minute
+(`test/meshcore/recent_feed_coalesce_test.dart` — *a poll landing mid-sync does not split the one
+line*). The menu copy trim from the previous sitting is committed with it: menus name what they
+open, and the sentences that explained the design moved off the firmware page.
+
+Test count on 2026-11-16: 3168 passing, `flutter analyze` clean.

@@ -3,6 +3,8 @@
 import 'radio_lease.dart';
 import 'dart:async';
 
+import '../chat/composer_budget.dart';
+import '../chat/friendly_ack.dart';
 import '../chat/reactions.dart';
 import '../util/mesh_log.dart';
 import '../util/prefs.dart';
@@ -561,6 +563,16 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     final List<ChatMessage> hist = await ChatStore.load();
     if (hist.isEmpty) return;
     _messages.insertAll(0, hist);
+    // A reaction stored by a build that kept it as an ordinary row is folded
+    // into the message it names now, so an old reaction shows as a chip on its
+    // target instead of disappearing with the row.
+    for (final ChatMessage m in List<ChatMessage>.of(_messages)) {
+      if (!m.hidden) continue;
+      final ({String hash, String emoji, String? author, bool isOpen})? rx =
+          Reactions.parse(m.text.trim());
+      if (rx == null) continue;
+      _applyReaction(m.channelIdx < 0 ? 0 : m.channelIdx, m.peerPubKeyHex, rx);
+    }
     if (_messages.length > _messagesCap) {
       for (final ChatMessage m
           in _messages.getRange(0, _messages.length - _messagesCap)) {
@@ -886,6 +898,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
       longitude: fix.longitude,
       altitudeMeters: fix.altitudeMeters,
       source: OwnLocationSource.phoneFix,
+      fixAt: fix.fixAt,
     );
     // R25+1 — record into the trail. Phone fixes are a primary
     // source of ownLocation when the device GPS is off or stale.
@@ -1499,15 +1512,21 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   /// that inflated window is what refuses the reader's next message with
   /// "airtime budget".
   ///
-  /// The list is the codec's own transmitters: text, datagrams, adverts, the
-  /// position advert, telemetry/status/trace/control requests, raw sends and
-  /// the tools built on them. Anything not listed is treated as local, because a
-  /// wrongly charged frame takes airtime away from messages and a wrongly
-  /// uncharged one only understates a number.
+  /// The list is the codec's own transmitters: text, datagrams, adverts,
+  /// telemetry/status/trace/control requests, raw sends and the tools built on
+  /// them. Anything not listed is treated as local, because a wrongly charged
+  /// frame takes airtime away from messages and a wrongly uncharged one only
+  /// understates a number.
+  ///
+  /// `CMD_SET_ADVERT_LATLON` (0x0E) is **not** here. It sets the position the
+  /// radio will advertise next (`assets/docs/protocol.md`: "update the lat/lon
+  /// for this node, as used in the advertisement packets"); the advert itself
+  /// is `CMD_SEND_SELF_ADVERT`. Charging both meant every auto-publish spent two
+  /// frames of budget for one transmission, and the meter is what the reader
+  /// reads and what can refuse their next message.
   static const int _kCmdSendTextMessage = 0x02;
   static const int _kCmdSendChannelMessage = 0x03;
   static const int _kCmdSendSelfAdvert = 0x07;
-  static const int _kCmdSetAdvertLatLon = 0x0E;
   static const int _kCmdSendRawData = 0x19;
   static const int _kCmdSendStatusReq = 0x1B;
   static const int _kCmdSendTracePath = 0x24;
@@ -1523,7 +1542,6 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
         _kCmdSendChannelDatagram ||
         _kCmdSendSelfAdvert ||
         _kCmdSendTelemetryReq ||
-        _kCmdSetAdvertLatLon ||
         _kCmdSendStatusReq ||
         _kCmdSendTracePath ||
         _kCmdSendControlData ||
@@ -1537,7 +1555,11 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   Future<void> send(Uint8List frame, {bool gated = false}) async {
     final bool ota = frame.isNotEmpty && isOverTheAir(frame[0]);
     final Duration cost = ota ? airtimeEstimator.forBytes(frame.length) : Duration.zero;
-    if (gated && _airtimeCutoff && !_airtime.quote(cost).allowed) {
+    // A frame that spends no airtime is never refused for airtime: a spent
+    // budget used to refuse local commands too (`quote(0)` is not allowed once
+    // the hour is over), which turned the ceiling into "the app stops working".
+    if (gated && ota && cost > Duration.zero && _airtimeCutoff &&
+        !_airtime.quote(cost).allowed) {
       _airtimeRefusals++;
       notifyListeners();
       throw AirtimeRefused(needed: cost, budget: _airtime.budget);
@@ -2178,6 +2200,12 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   /// Kinds that describe a state rather than an occurrence. The radio reports
   /// its battery and its own info on a timer, and a node advertises every so
   /// often, so the same event arrives unchanged again and again.
+  /// How close together two contact frames have to be to be one table load.
+  ///
+  /// The radio streams its table over a few seconds; a minute is far longer than
+  /// that and far shorter than any gap between two deliberate loads.
+  static const Duration _contactSyncWindow = Duration(minutes: 1);
+
   static const Set<MeshEventKind> _stateKinds = <MeshEventKind>{
     MeshEventKind.battery,
     MeshEventKind.selfInfo,
@@ -2197,6 +2225,33 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   /// Messages and faults always append: two identical messages are two
   /// messages, and a repeated fault is a repeated fault.
   void _pushEvent(MeshEvent ev) {
+    // A contact sync is one event, not one per frame: the radio streams its
+    // table on connect, and a row for each entry buried every message the feed
+    // exists to show.
+    //
+    // The run is found anywhere in the feed rather than only at its end, because
+    // the radio does not pause its other polls while the table streams: a
+    // battery reading landing mid-sync split 350 contacts into "35 contacts" and
+    // "315 contacts" while the CONTACTS row said 350/350. A sync that starts
+    // more than [_contactSyncWindow] later is its own line, so a second table
+    // load is not added to the first.
+    if (ev.kind == MeshEventKind.contact) {
+      final int at = _events.lastIndexWhere(
+          (MeshEvent e) =>
+              e.kind == MeshEventKind.contact ||
+              e.kind == MeshEventKind.contactBatch,
+          );
+      if (at >= 0 &&
+          ev.at.difference(_events[at].at).abs() <= _contactSyncWindow) {
+        final int n = int.tryParse(_events[at].args['count'] ?? '') ?? 1;
+        _events[at] = MeshEvent(
+          kind: MeshEventKind.contactBatch,
+          args: <String, String>{'count': '${n + 1}'},
+          at: ev.at,
+        );
+        return;
+      }
+    }
     if (_stateKinds.contains(ev.kind)) {
       // The last row of this KIND, not the last row overall. The radio polls
       // battery and self-info on the same timer, so they alternate and two
@@ -3648,6 +3703,12 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   /// back from the mesh.
   Future<bool> reactTo(ChatMessage target, String emoji) async {
     if (!isReady) return false;
+    // A reaction is a gesture on a message, not a message of its own, so the
+    // same emoji on the same message is the same act however many times the row
+    // is tapped. Without this every tap put another line on the air, and the
+    // other clients counted the reactor once per tap. A different emoji is a
+    // different act and still sends.
+    if (target.ownReactions.contains(emoji)) return true;
     final bool dm = target.peerPubKeyHex != null;
     final String hash = Reactions.hashFor(
       timestampSeconds: target.at.millisecondsSinceEpoch ~/ 1000,
@@ -3677,6 +3738,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
         : await sendChannelTextTo(target.channelIdx, line, hidden: true) !=
             null;
     if (!sent) return false;
+    target.ownReactions.add(emoji);
     final List<String?> who = target.reactions.putIfAbsent(emoji, () => <String?>[]);
     if (!who.contains(own)) who.add(own);
     _persistChat();
@@ -3685,11 +3747,99 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     return true;
   }
 
+  /// The friendly-acknowledgement line for a received row.
+  ///
+  /// Composed, not sent: the answer is a message like any other, and a reader who
+  /// wants to add a word or drop a number should be able to. The chat puts this
+  /// in the composer (the same path Reply takes) and the reader sends it.
+  ///
+  /// The line is a plain text report in the format the other clients parse
+  /// (`ack: SNR 12.5 dB, RSSI -38 dBm, 3 hops via 4490, DF7C, 7F47`), carrying
+  /// what THIS radio measured when the row's packet arrived. It is a courtesy
+  /// rather than a protocol acknowledgement: MeshCore's ACK is a four-byte
+  /// checksum, channels have no acknowledgement at all, and a channel line's
+  /// sender name is unverified text.
+  ///
+  /// The route hangs off the RF-log capture of the same packet, so a row that
+  /// arrived without one reports the SNR and hop count it does have rather than
+  /// inventing a path.
+  String friendlyAckLineFor(ChatMessage target) {
+    final bool dm = target.peerPubKeyHex != null;
+    // A direct message already says who sent it, so it carries no mention; a
+    // channel line names the reader or it is not addressed to anyone.
+    final String? sender = dm ? null : parseChannelSenderName(target.text);
+    return friendlyAckLine(
+      sender: sender,
+      snrDb: target.snrDb,
+      rssiDbm: target.rssiDbm,
+      hopCount: target.hopCount,
+      pathHashes: target.pathHashes,
+      isFlood: target.isFlood,
+      // The radio writes `<name>: ` into the same budget, so the text budget is
+      // what is left after our own name.
+      maxBytes: ComposerBudget.forSender(selfInfo?.name).maxTextBytes,
+    );
+  }
+
   /// The body of a channel message: after the `Name: ` prefix, when there is
   /// one. A reaction line arrives wrapped in that prefix like any other line.
   static String _reactionBodyOf(String text) {
     final int i = text.indexOf(': ');
     return i > 0 && i < 40 ? text.substring(i + 2) : text;
+  }
+
+  /// A received packet as the radio's own RF log reported it.
+  ///
+  /// The channel-message push carries the SNR and the hop count but neither the
+  /// RSSI nor the path, so the only way a client can say how a message arrived is
+  /// to pair the message with the raw capture of the same packet. That is what
+  /// this ring is for, and it is bounded because a capture is worthless once the
+  /// moment has passed.
+  static const int _rxCaptureCap = 12;
+  static const Duration _rxCaptureWindow = Duration(seconds: 3);
+  final List<_RxCapture> _rxCaptures = <_RxCapture>[];
+
+  /// The channel hash a slot's PSK produces, which is what the packet carries.
+  ///
+  /// Null until the slot's key has been read from the radio: a capture is then
+  /// matched on the SNR alone, which is the weaker pairing and the reason this
+  /// is worth having.
+  int? _channelHashOf(int channelIdx) {
+    final List<int>? psk = _channelPsks[channelIdx];
+    if (psk == null || psk.isEmpty) return null;
+    return MeshcoreChannelCrypto.channelHashFromPsk(psk);
+  }
+
+  /// The capture for [snrDb], or the newest one when the SNRs cannot be matched.
+  ///
+  /// An exact SNR match is what makes the pairing unambiguous when two messages
+  /// land inside the window: the RF log and the message frame report the same
+  /// measurement of the same packet. A matched capture is consumed, because each
+  /// packet is logged once and two messages must not both claim it.
+  _RxCapture? _takeRxCapture(double? snrDb, int? channelHash) {
+    final DateTime now = DateTime.now();
+    _rxCaptures.removeWhere(
+        (_RxCapture c) => now.difference(c.at) > _rxCaptureWindow);
+    if (_rxCaptures.isEmpty) return null;
+    // Oldest first: the radio logs the packet it heard before it pushes the
+    // message for it, so the capture that belongs to a message is the earliest
+    // one still in the window that matches it. Newest-first scanning swapped
+    // two packets whose SNR happened to be identical.
+    bool sameChannel(_RxCapture c) =>
+        channelHash == null || c.channelHash == null ||
+        c.channelHash == channelHash;
+    for (int i = 0; i < _rxCaptures.length; i++) {
+      final _RxCapture c = _rxCaptures[i];
+      if (snrDb != null && (c.snrDb - snrDb).abs() < 0.001 && sameChannel(c)) {
+        _rxCaptures.removeAt(i);
+        return c;
+      }
+    }
+    if (snrDb == null) return null;
+    for (int i = 0; i < _rxCaptures.length; i++) {
+      if (sameChannel(_rxCaptures[i])) return _rxCaptures.removeAt(i);
+    }
+    return null;
   }
 
   /// Reactions heard for a message this window no longer holds.
@@ -3785,6 +3935,10 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
         notifyListeners();
         return;
       }
+      // The packet this row arrived in, when the radio's RF log caught it: the
+      // SNR and the hop count come with the message, the RSSI and the route only
+      // with the capture.
+      final _RxCapture? cap = _takeRxCapture(cm.snrDb, _channelHashOf(cm.channelIdx));
       final ChatMessage m = ChatMessage(
         channelIdx: cm.channelIdx,
         text: cm.text,
@@ -3792,6 +3946,11 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
         at: _inboundAt(cm.timestamp),
         snrDb: cm.snrDb,
         isFlood: cm.isFlood,
+        rssiDbm: cap?.rssiDbm,
+        // A flood's hop count is only in the capture: the message frame reports
+        // `0xFF` for "flood", not how far it travelled.
+        hopCount: cap?.hopCount ?? (cm.isFlood ? null : cm.pathLen),
+        pathHashes: cap?.pathHashes,
       );
       _addMessage(m);
       // A channel message carries no key, so the only handle on the sender is
@@ -5683,9 +5842,29 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     } else if (f is RfLogFrame) {
       // RF-log captures carry the raw OTA packet *with* SNR/RSSI —
       // the signal needed to judge "what's in my area".
-      final Advert? a = f.log.packet?.advert;
+      final OtaPacket? p = f.log.packet;
+      final Advert? a = p?.advert;
       if (a != null) {
         _upsertAdvert(a, snr: f.log.snrDb, rssi: f.log.rssi);
+      }
+      // A channel packet is kept for the message push that follows it, which is
+      // where the RSSI and the path come from.
+      final GrpTxtPayload? grp = p?.grpTxt;
+      if (p != null && grp != null) {
+        _rxCaptures.add(_RxCapture(
+          snrDb: f.log.snrDb,
+          rssiDbm: f.log.rssi,
+          hopCount: p.hopCount,
+          pathHashes: p.pathHashes,
+          // Recorded so a capture cannot be lent to a row on another channel:
+          // a `#cos` message must not carry the RSSI and route of a packet heard
+          // on `#public`.
+          channelHash: grp.channelHash,
+          at: DateTime.now(),
+        ));
+        while (_rxCaptures.length > _rxCaptureCap) {
+          _rxCaptures.removeAt(0);
+        }
       }
     }
   }
@@ -7240,4 +7419,30 @@ final class RadioCliUnavailable extends RadioCliResult {
 
   @override
   String toString() => 'RadioCliUnavailable("$detail")';
+}
+
+/// One raw packet as the radio's RF log reported it.
+///
+/// Decoded `PUSH_CODE_LOG_RX_DATA` (`0x88`): the measurements and the path of a
+/// packet this radio heard, kept only long enough to be paired with the
+/// channel-message push for the same packet.
+class _RxCapture {
+  const _RxCapture({
+    required this.snrDb,
+    required this.rssiDbm,
+    required this.hopCount,
+    required this.pathHashes,
+    required this.at,
+    this.channelHash,
+  });
+
+  final double snrDb;
+  final int rssiDbm;
+  final int hopCount;
+  final List<String> pathHashes;
+
+  /// The packet's own `GRP_TXT` channel hash, so a capture can only answer a
+  /// message on the channel it was heard on.
+  final int? channelHash;
+  final DateTime at;
 }

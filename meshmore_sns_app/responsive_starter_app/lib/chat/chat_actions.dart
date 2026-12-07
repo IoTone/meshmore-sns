@@ -15,12 +15,16 @@ import '../meshcore/discovered_node.dart';
 import '../meshcore/meshcore_controller.dart';
 import '../meshcore/message_heat.dart' show parseChannelSenderName;
 import '../theme/mm_skin.dart';
+import '../theme/mm_tokens.dart' show MmThemePreset;
+import 'friendly_ack.dart';
 import 'reactions.dart';
 import '../screens/delivery_status_icon.dart';
 // The conversation picker is a widget library rather than a screen, and a
 // forward is the same question a tool asks: which conversation?
 import '../screens/tools/tool_pickers.dart';
 import '../ui/mm_confirm.dart';
+import '../ui/mm_pixel_icon.dart';
+import '../ui/mm_shape.dart';
 import '../util/clock_model.dart';
 import '../util/mm_format.dart';
 import 'draft_store.dart';
@@ -47,6 +51,10 @@ enum ChatAction {
   /// React with an emoji. The sheet closes with [ChatAction.react] and the
   /// caller opens the palette, because a picker inside a menu is two scrolls.
   react,
+  /// Answer with this radio's own measurements of how the row arrived: the
+  /// de-facto `ack: SNR …` line. Not the protocol's ACK, which is a checksum on
+  /// the wire and has no chat form.
+  friendlyAck,
   replyMention,
   quote,
   copy,
@@ -155,6 +163,32 @@ Future<ChatAction?> showChatActions(BuildContext context, ChatMessage m) async {
                 : null,
             trailing: const Icon(Icons.chevron_right, size: 18),
           ),
+          // A friendly ack answers the other question a signal report answers:
+          // not "who are you talking to" but "how did that arrive". Offered only
+          // for a received row this radio actually measured, because the line
+          // states numbers and a number it does not have would be invented.
+          if (canFriendlyAck(
+              outgoing: m.outgoing,
+              snrDb: m.snrDb,
+              hopCount: m.hopCount,
+              pathHashes: m.pathHashes))
+            ListTile(
+              key: const ValueKey<String>('chat-action-friendly-ack'),
+              // DR Pop draws its chat rows as Mondrian blocks with a
+              // five-by-five invader sprite, so a Material glyph here reads as a
+              // different application. The pixel bars are the same signal drawn
+              // in that skin's own language.
+              leading: context.skin.preset == MmThemePreset.drPop
+                  ? PixelBarsIcon(
+                      color: Theme.of(ctx).colorScheme.onSurfaceVariant)
+                  : const Icon(Icons.wifi_tethering),
+              title: Text(l.actionFriendlyAck),
+              enabled: canCompose,
+              onTap: canCompose
+                  ? () => Navigator.pop(ctx, ChatAction.friendlyAck)
+                  : null,
+              trailing: const Icon(Icons.chevron_right, size: 18),
+            ),
           // Two answers, because they are different questions: address the
           // person (the MeshCore reply) or put their words in the box.
           ListTile(
@@ -351,13 +385,72 @@ Future<bool> confirmDeleteMessage(BuildContext context, ChatMessage m) {
 /// The reason shown under Retry: the catalogue's translated sentence when the
 /// row carries a cause, the older stored sentence otherwise (APP-N2).
 
+/// One emoji from the platform keyboard.
+///
+/// A reaction is one grapheme: a base emoji plus any modifiers, joined into a
+/// single cluster, because a bare codepoint would send half a flag or a skin
+/// tone with the wrong base. `characters` is Flutter's own grapheme splitter and
+/// is already a dependency of the framework.
+Future<String?> _pickTypedEmoji(
+    BuildContext context, AppLocalizations l, MmSkin skin) {
+  final TextEditingController ctl = TextEditingController();
+  return showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (BuildContext ctx) => Padding(
+      padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(ctx).bottom,
+          left: skin.space.screenEdge,
+          right: skin.space.screenEdge,
+          top: skin.space.rowGap),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(l.actionReact,
+              style: TextStyle(
+                  color: skin.color.fg,
+                  fontSize: skin.type.sizeBodyLg,
+                  fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          TextField(
+            key: const ValueKey<String>('react-typed'),
+            controller: ctl,
+            autofocus: true,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: skin.type.size(28)),
+            decoration: InputDecoration(labelText: l.reactionAnyEmoji),
+            onSubmitted: (String v) => Navigator.pop(
+                ctx, v.characters.isEmpty ? null : v.characters.first),
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(
+              key: const ValueKey<String>('react-typed-send'),
+              onPressed: () => Navigator.pop(ctx,
+                  ctl.text.characters.isEmpty ? null : ctl.text.characters.first),
+              child: Text(l.reactionSend),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  ).whenComplete(ctl.dispose);
+}
+
 /// Asks for one emoji from the fixed palette.
 ///
 /// A grid of eight rather than a full emoji picker: a reaction on a mesh is a
 /// gesture, the whole line has a byte budget, and eight is what fits a sheet on
 /// a 320 dp phone without a scroll. The same eight in both threads, so a reader
 /// learns them once.
-Future<String?> pickReaction(BuildContext context) async {
+Future<String?> pickReaction(
+  BuildContext context, {
+  Set<String> alreadySent = const <String>{},
+}) async {
   final AppLocalizations l = AppLocalizations.of(context);
   final MmSkin skin = context.skin;
   return showModalBottomSheet<String>(
@@ -388,17 +481,64 @@ Future<String?> pickReaction(BuildContext context) async {
                   InkWell(
                     key: ValueKey<String>('react-$emoji'),
                     onTap: () => Navigator.pop(ctx, emoji),
-                    child: SizedBox(
+                    borderRadius: mmRadius(context, 8),
+                    // An emoji this message already carries from this app is
+                    // marked, so the sheet says what a second tap would do
+                    // instead of offering it as though it were new. The tap is
+                    // not a no-op that does nothing visible: it is the same
+                    // reaction, and sending it again would count the reactor
+                    // twice on every other client.
+                    child: Container(
                       // The tap floor, not a smaller target: a reaction is a
                       // one-thumb gesture.
                       width: kMinInteractiveDimension,
                       height: kMinInteractiveDimension,
+                      // Decorated only when this app has already sent it, so an
+                      // unused emoji is a bare glyph rather than a boxed one.
+                      decoration: alreadySent.contains(emoji)
+                          ? ShapeDecoration(
+                              color: skin.color.surfaceAlt,
+                              shape: mmShapeBorder(skin.shape,
+                                  side: BorderSide(color: skin.color.line)),
+                            )
+                          : null,
                       child: Center(
                         child: Text(emoji,
                             style: TextStyle(fontSize: skin.type.size(24))),
                       ),
                     ),
                   ),
+                // Any emoji, from the platform's own keyboard.
+                //
+                // Flutter cannot ask Android for the emoji panel specifically
+                // (there is no such request in the text-input channel; the
+                // keyboard decides), so this opens a one-field sheet with the
+                // normal text keyboard and takes the first grapheme typed. That
+                // is the honest version of "the full picker": the reader gets
+                // every emoji their own keyboard has, and the reaction line puts
+                // it on the air in the same format as the fixed row.
+                InkWell(
+                  key: const ValueKey<String>('react-more'),
+                  onTap: () async {
+                    final String? typed = await _pickTypedEmoji(ctx, l, skin);
+                    if (typed != null && ctx.mounted) {
+                      Navigator.pop(ctx, typed);
+                    }
+                  },
+                  borderRadius: mmRadius(context, 8),
+                  child: Container(
+                    width: kMinInteractiveDimension,
+                    height: kMinInteractiveDimension,
+                    decoration: ShapeDecoration(
+                      shape: mmShapeBorder(skin.shape,
+                          side: BorderSide(color: skin.color.line)),
+                    ),
+                    child: Center(
+                      child: Icon(Icons.keyboard_outlined,
+                          size: skin.type.size(22), color: skin.color.fgMuted),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

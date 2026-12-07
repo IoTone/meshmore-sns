@@ -1,3 +1,5 @@
+import 'media/aeic_codec_service.dart';
+import 'media/aeic_installer.dart';
 import 'media/media_inbox.dart';
 import 'media/media_journal.dart';
 import 'media/media_fetch_service.dart';
@@ -325,6 +327,15 @@ Future<void> startApp() async {
             return cues;
           },
         ),
+        // The neural codec's model bundle: one installer for the process, so a
+        // download survives leaving App settings and no two screens can start
+        // one at once.
+        ChangeNotifierProvider<AeicInstaller>(
+          create: (_) => AeicInstaller()..refresh(),
+        ),
+        // The codec itself. One instance for the process: its sessions are
+        // gigabytes and two of them is how a phone runs out of memory.
+        Provider<AeicCodecService>(create: (_) => AeicCodecService()),
         ChangeNotifierProvider<DemoMode>.value(value: demo),
         ChangeNotifierProvider<MeshcoreController>.value(value: controller),
         // The pictures this session has announced and will serve on request.
@@ -715,9 +726,22 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         // instead of re-linearising it, and caps the product at the largest
         // scale the accessibility floor test builds.
         final MediaQueryData mq = MediaQuery.of(context);
+        // The platform's accessibility switches, mirrored into the controller so
+        // every view that already asks it for reduce-motion gets the platform's
+        // answer too. Pushed after the frame: a notifier cannot fire during a
+        // build, and `MediaQuery` can change while one is running.
+        final bool osReduceMotion = mq.disableAnimations;
+        if (osReduceMotion != tc.reduceMotion) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            tc.setOsReduceMotion(osReduceMotion);
+          });
+        }
         return MediaQuery(
           data: mq.copyWith(
             textScaler: MmTextScaler(os: mq.textScaler, user: tc.fontScale),
+            // Flutter's own widgets read this: scroll physics, implicit
+            // animations and the focus highlight all quieten for it.
+            disableAnimations: tc.reduceMotion,
           ),
           child: child ?? const SizedBox.shrink(),
         );

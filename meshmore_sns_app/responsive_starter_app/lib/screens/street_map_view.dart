@@ -325,6 +325,76 @@ class _StreetMapViewState extends State<StreetMapView> {
   List<Polygon<HexCell>> _hexPolygons = const <Polygon<HexCell>>[];
   String _hexKey = '';
 
+  /// The polygon list's own key: the field it describes and the skin it is
+  /// painted in. Readiness is deliberately *not* part of it — see
+  /// [_schedulePolygonRebuild].
+  String _hexPolyKey = '';
+
+  /// Set when a coalesced readiness tick has asked for a new polygon list.
+  ///
+  /// The list itself is rebuilt whole and thrown away whole: a polygon is a view
+  /// of one cell at one cell size, and holding them alive would keep geometry
+  /// that the next zoom step invalidates. What costs is building the list a dozen
+  /// times for a dozen tile arrivals, and that is what the tick prevents.
+  bool _hexPolyStale = true;
+
+  /// The readiness revision the field was last built for.
+  int _hexReadyRev = -1;
+
+  /// The camera zoom the field on screen was built for.
+  ///
+  /// The owner's rule, said three times and only now true: the moment the map
+  /// zooms, the cells that were measured at the old zoom are *not* the cells at
+  /// the new one, so they must stop being drawn at once — not when the new
+  /// lattice happens to be built. While the camera is moving this differs from
+  /// [_zoom] by more than [_kFieldZoomSettle], the field draws nothing, and the
+  /// rebuild is scheduled for the moment the camera stops.
+  double _fieldZoom = double.nan;
+
+  static const double _kFieldZoomSettle = 0.004;
+
+  /// True from the first frame of a camera gesture until it settles.
+  ///
+  /// The field is not drawn while this is set. A screen of field is ~1,600
+  /// polygons, and flutter_map builds and culls every one of them on every
+  /// camera frame: during a pinch that is the difference between a lattice that
+  /// tracks the map and one that lags it by a visible beat. Nothing is lost by
+  /// hiding it — the cells were measured for the zoom the reader is leaving.
+  bool _cameraMoving = false;
+
+  Timer? _fieldRebuild;
+  void _scheduleFieldRebuild() {
+    // Re-arm on every call: a gesture that keeps moving keeps pushing the
+    // rebuild out, and the field only comes back when the camera has stopped for
+    // the whole window.
+    _fieldRebuild?.cancel();
+    _fieldRebuild = Timer(const Duration(milliseconds: 140), () {
+      _fieldRebuild = null;
+      if (!mounted) return;
+      // Re-key the field so it is rebuilt at the zoom the camera settled on: the
+      // cells are a function of the zoom, and the tile readiness asked about is
+      // a function of the rounded zoom.
+      _hexKey = '';
+      _fieldZoom = _zoom;
+      _cameraMoving = false;
+      setState(() {});
+    });
+  }
+
+  Timer? _hexPolyTimer;
+
+  /// One rebuild per burst of tile arrivals.
+  void _schedulePolygonRebuild() {
+    if (_hexPolyTimer?.isActive ?? false) return;
+    _hexPolyTimer = Timer(const Duration(milliseconds: 120), () {
+      _hexPolyTimer = null;
+      if (!mounted) return;
+      if (_hexPolyStale) return; // a field rebuild is already queued
+      _hexPolyStale = true;
+      setState(() {});
+    });
+  }
+
   /// The hexagon's circumradius, in metres, for the current zoom: a cell that is
   /// legible as a shape at street zoom and does not become a mosaic at a city
   /// view. Unlike the squares this replaces, the *ground* area stays fixed while
@@ -414,19 +484,22 @@ class _StreetMapViewState extends State<StreetMapView> {
   /// fact to say out loud rather than a tile that has not arrived.
   bool _outsidePacks = false;
 
-  /// Warm the tiles the next gesture will need, and only those.
+  /// Warm the zoom the reader is on, and nothing else.
   ///
-  /// The scopes, in the order a reader meets them:
+  /// This used to warm three scopes: the ring around this viewport, the two
+  /// ancestor levels a zoom out would draw from, and the children of the middle
+  /// for a zoom in. Two thirds of that work was for a gesture that may never
+  /// come, and it was spent out of the same queue as the tiles the reader is
+  /// actually looking at — so the picture on screen arrived later so that a
+  /// hypothetical pinch could arrive sooner.
   ///
-  ///  * **this zoom, one tile beyond the viewport** — the pan that is about to
-  ///    happen, and never more than a screenful plus a ring;
-  ///  * **the next zoom in, for the middle of the viewport** — a zoom in lands
-  ///    on the centre, and fetching every child of a full screen is four times
-  ///    the screen for a fifth of the benefit;
-  ///  * **the zoom out levels up to two steps** — a zoom out draws from parents
-  ///    immediately instead of showing blank until the finer tiles fail.
+  /// The rule now is one zoom level: this viewport and one tile beyond it, at
+  /// the zoom on screen, first in the queue. A zoom out draws the ancestors it
+  /// already has on disk (`basemap.dart` upscales an ancestor while a tile
+  /// loads) and a zoom in shows the upscaled parent for a moment, which is what
+  /// the tile pyramid is for.
   ///
-  /// Everything here runs on one generation token: [MapsController.cancelPrefetch]
+  /// The whole warm-up runs on one generation token: [MapsController.cancelPrefetch]
   /// bumps it, and a loop from an older view stops at its next tile instead of
   /// finishing a list nobody is looking at.
   Future<void> _warmAround() async {
@@ -454,24 +527,8 @@ class _StreetMapViewState extends State<StreetMapView> {
         ring.add((z, x, y));
       }
     }
-    // One budget for the whole warm-up, not one per phase: three phases with
-    // their own limits enqueued more after a settle than the thing they replaced
-    // (46 against 36), which is the "queue gets bogged" report with a fresh coat
-    // of paint.
-    int left = kMaxWarmTiles;
-    final int gotRing =
-        await maps.prefetch(kOsmVector, ring, limit: left, generation: generation);
-    left -= gotRing;
-    if (left > 0) {
-      // R114 — parents, so a zoom out draws a coarser picture straight away.
-      left -= await maps.prefetchParents(kOsmVector, ring,
-          limit: math.min(left, 8), generation: generation);
-    }
-    if (left > 0) {
-      // Children of the middle, so a zoom in has detail rather than a blur.
-      await maps.prefetchChildren(kOsmVector, centreTiles(r),
-          limit: left, generation: generation);
-    }
+    await maps.prefetch(kOsmVector, ring,
+        limit: kMaxWarmTiles, generation: generation);
   }
 
   /// The self marker's bearing comes from the **phone's magnetometer**
@@ -678,6 +735,8 @@ class _StreetMapViewState extends State<StreetMapView> {
     // its list after the tab is gone is the literal reading of "it stays alive".
     _warmGenerationOf?.call();
     _bubbleTick?.cancel();
+    _hexPolyTimer?.cancel();
+    _fieldRebuild?.cancel();
     _warm?.cancel();
     _saveView?.cancel();
     _compass.removeListener(_onCompass);
@@ -1011,10 +1070,37 @@ class _StreetMapViewState extends State<StreetMapView> {
   /// caught.
   /// The box the field covers: the viewport, unless no node is in it.
   ///
-  /// A map whose fix has drifted can show a viewport with nothing in it, and then
-  /// the honest field is the one around the nodes the layer is a reading of —
-  /// otherwise the switch turns on and appears to do nothing at all. The check is
-  /// a plain containment test, so it costs one comparison per node.
+  /// A stable signature of the nodes the field describes.
+  ///
+  /// The memo key has to change when a node moves inside the box, and a list of
+  /// records does not hash by value. Cheap and ordered: a collision reuses one
+  /// field for one build, which the next node frame corrects.
+  String _densitySignature(List<DensityPoint> points) {
+    int h = 0;
+    for (final DensityPoint p in points) {
+      h = h * 31 + p.pubKey.hashCode;
+      h = h * 31 + p.lat.hashCode;
+      h = h * 31 + p.lon.hashCode;
+    }
+    return '$h';
+  }
+
+  /// The box the lattice is built over.
+  ///
+  /// The viewport, when a node is inside it: the field is then the shape of the
+  /// ground the reader is looking at, and it is drawn no further than the basemap
+  /// goes.
+  ///
+  /// The nodes' own box when the viewport holds none of them. Without that
+  /// fallback, switching the layer on over a map panned away from every node drew
+  /// a lattice of empty cells and nothing else, which reads as a switch that did
+  /// nothing; the layer's job is to show the mesh it describes.
+  ///
+  /// No margin either way. The field used to be built a third of a screen past
+  /// the viewport so that a pan landed on cells that already existed, but those
+  /// margin cells sit over ground whose tiles have not arrived, and a lattice
+  /// over the background colour reads as a rendering fault rather than as a
+  /// reading.
   GeoBox _fieldBox(List<DensityPoint> points) {
     final GeoBox? visible = _visibleBox();
     if (visible == null) return _nodeBox(points);
@@ -1026,24 +1112,31 @@ class _StreetMapViewState extends State<StreetMapView> {
     return any ? visible : _nodeBox(points);
   }
 
-  /// A cheap fingerprint of the points the field is built from.
+  /// The field box rounded outward to whole cells of the current radius.
   ///
-  /// Not a hash of the whole list: a rolling mix of each point's key and
-  /// position, which is enough to notice a node appearing, moving or leaving
-  /// and cheap enough to run on every build.
-  static int _densitySignature(List<DensityPoint> points) {
-    int h = 17;
-    for (final DensityPoint p in points) {
-      h = h * 31 + p.pubKey.hashCode;
-      h = h * 31 + p.lat.hashCode;
-      h = h * 31 + p.lon.hashCode;
-    }
-    return h;
+  /// Done in Mercator metres because that is the projection the lattice uses: a
+  /// snap in degrees would depend on the latitude and move cells as the map
+  /// travels north.
+  GeoBox _snapFieldBox(GeoBox box) {
+    final double r = _hexRadiusMetres;
+    if (r <= 0) return box;
+    final double step = r; // one cell edge, which is a lattice period
+    final double x0 = mercatorX(box.west);
+    final double x1 = mercatorX(box.east);
+    final double y0 = mercatorY(box.south);
+    final double y1 = mercatorY(box.north);
+    final double sx0 = (x0 / step).floorToDouble() * step;
+    final double sx1 = (x1 / step).ceilToDouble() * step;
+    final double sy0 = (y0 / step).floorToDouble() * step;
+    final double sy1 = (y1 / step).ceilToDouble() * step;
+    return GeoBox(
+      west: mercatorLon(sx0),
+      east: mercatorLon(sx1),
+      south: mercatorLat(sy0),
+      north: mercatorLat(sy1),
+    );
   }
 
-  /// A box around the nodes themselves, for the first frame — before the map has
-  /// been laid out there is no viewport yet, and a fixed box around a centre that
-  /// may be the world's origin put the field in the wrong hemisphere.
   GeoBox _nodeBox(List<DensityPoint> points) {
     double south = 90, west = 180, north = -90, east = -180;
     for (final DensityPoint p in points) {
@@ -1797,8 +1890,25 @@ class _StreetMapViewState extends State<StreetMapView> {
     }
     // One size for the hexagons and for the chip that names them: a constant
     // size on the glass, so the ground area is the only thing a zoom changes.
-    _hexRadiusMetres = hexRadiusForZoom(metresPerPixel: metresPerPixel);
-    _densityCellMetresShown = math.sqrt(3) * _hexRadiusMetres;
+    //
+    // The size is in the projection's metres, which is why it comes from the
+    // zoom rather than from the ground metres under the camera. A cell size
+    // taken from the ground scale carries the latitude, and the latitude is a
+    // property of the box: every resize or return from the app switcher moved
+    // the lattice by a fraction of a cell. Quantised as well, because a
+    // continuous radius changed the memo key on every frame of a pinch, so the
+    // lattice was rebuilt and re-anchored under the finger.
+    _hexRadiusMetres = hexRadiusForZoomLevel(_zoom);
+    if (_fieldZoom.isNaN) _fieldZoom = _zoom;
+    // The drawn radius in logical pixels, which is what the cap must be sized
+    // from: it is not `kHexRadiusPx` once quantisation has moved it.
+    final double drawnRadiusPx = _hexRadiusMetres / hexMetresPerPixel(_zoom);
+    // The chip speaks ground metres, so it converts back at the camera's own
+    // latitude: the cell is one size on the glass everywhere, which is a
+    // different ground size at every latitude.
+    _densityCellMetresShown = math.sqrt(3) *
+        _hexRadiusMetres *
+        groundPerProjectionMetre(start.centre.latitude);
     final List<DensityPoint> densityPoints = _showDensity
         ? <DensityPoint>[
             for (final DiscoveredNode n in mc.nodes)
@@ -1817,12 +1927,29 @@ class _StreetMapViewState extends State<StreetMapView> {
     // The field is memoised on the inputs that change the picture: the box, the
     // cell size, the nodes in it, and the skin (the fill and the edge come from
     // the palette). Everything else that rebuilds this screen reuses it.
-    final GeoBox fieldBox = _fieldBox(densityPoints);
+    // A hexagon is an overlay on the basemap, so one is drawn only where the
+    // basemap under it exists. The owner's rule: no raw hexagons over black.
+    // A cell over a tile that has not arrived is a lattice floating on the
+    // background colour, which reads as a rendering fault rather than as a
+    // reading of anything; a partly loaded view therefore shows the field over
+    // the part that is there and nothing over the part that is not.
+    final MapsController? mapsForReady =
+        Provider.of<MapsController?>(context, listen: false);
+    final int hexZoom = _zoom.round().clamp(0, kOsmVector.maxNativeZoom);
+    // The field's box is snapped to the cell lattice before it is used.
+    //
+    // It used to be the exact viewport, which meant every frame of a pan moved
+    // the box, changed the key and rebuilt the whole lattice — a thousand cells
+    // and a thousand polygons per frame, for a pan of two pixels. Snapping the
+    // edges outward to whole cells keeps the key still while the map slides
+    // inside the same cells, so a pan costs nothing until it crosses a cell
+    // boundary, and the cells that are drawn do not shift when it does.
+    final GeoBox fieldBox = _snapFieldBox(_fieldBox(densityPoints));
     final String hexKey = densityPoints.isEmpty
         ? ''
         : '${fieldBox.south},${fieldBox.west},${fieldBox.north},'
-            '${fieldBox.east}|$_hexRadiusMetres|${context.skin.preset.name}|'
-            '${_densitySignature(densityPoints)}';
+            '${fieldBox.east}|$_hexRadiusMetres|$hexZoom|'
+            '${context.skin.preset.name}|${_densitySignature(densityPoints)}';
     if (hexKey != _hexKey) {
       _hexKey = hexKey;
       _hexCache = densityPoints.isEmpty
@@ -1832,39 +1959,113 @@ class _StreetMapViewState extends State<StreetMapView> {
               box: fieldBox,
               circumradiusMetres: _hexRadiusMetres,
               includeEmpty: true,
-              // The bound is the viewport, computed from the same radius the
-              // cells are drawn at. It was a constant 800, which is about right
-              // for a phone and short on a tablet: `includeEmpty` emits the
-              // lattice in row order, so the cells a constant drops are the last
-              // rows, and the bottom of a large map simply had no field.
+              // The bound is the viewport at the radius the cells are actually
+              // drawn at: `includeEmpty` emits the lattice in row order, so a
+              // bound short of the viewport drops the last rows and the bottom of
+              // the map simply has no field.
+              // The snapped box is up to one cell wider on each side than the
+              // viewport, so the bound carries a row and a column more than the
+              // view itself needs. A bound short of the box drops the last rows,
+              // and the bottom of the map simply has no field.
               maxCells: hexCellsForViewport(
-                width: MediaQuery.sizeOf(context).width,
-                height: MediaQuery.sizeOf(context).height,
-              ),
+                    width: MediaQuery.sizeOf(context).width,
+                    height: MediaQuery.sizeOf(context).height,
+                    radiusPx: drawnRadiusPx,
+                  ) +
+                  hexCellsForViewport(
+                    width: MediaQuery.sizeOf(context).width,
+                    height: MediaQuery.sizeOf(context).height,
+                    radiusPx: drawnRadiusPx * 0.25,
+                  ) +
+                  8,
             );
+    }
+
+    // A cell is drawn only where its own tile has been drawn, so the field is
+    // the shape of the loaded map rather than a lattice over black. Filtered on
+    // every build because the readiness set grows while tiles stream in; the
+    // polygons are only rebuilt when that set has changed for this zoom.
+    final int readyRev = mapsForReady?.tilesReadyRevision ?? 0;
+    bool mappable(HexCell c) =>
+        mapsForReady == null ||
+        mapsForReady.tileReady(kOsmVector, hexZoom,
+            lonToTileX(c.centre.longitude, hexZoom),
+            latToTileY(c.centre.latitude, hexZoom));
+    // Any zoom at all clears the field on the next frame. A pinch that has not
+    // crossed a lattice step still changes what the cells mean on the glass, and
+    // the previous set was measured for a different one.
+    final bool zooming = !_fieldZoom.isNaN &&
+        (_zoom - _fieldZoom).abs() > _kFieldZoomSettle;
+    if (zooming) _scheduleFieldRebuild();
+    // Nothing is drawn while the camera is in motion: see [_cameraMoving].
+    final List<HexCell> hexes = (zooming || _cameraMoving)
+        ? const <HexCell>[]
+        : _hexCache.where(mappable).toList(growable: false);
+
+    // A tile arriving used to rebuild every polygon in the field, and a zoom
+    // streams a dozen tiles: the field re-shaped itself a dozen times after the
+    // map had already drawn, which is the "slow repopulate" the owner saw. Two
+    // things fix it.
+    //
+    // First, coalescing: a readiness change schedules one rebuild a fraction of a
+    // second later, so a burst of tile loads is one pass rather than twelve.
+    // Until it lands the previous polygons stay on screen, which is what a reader
+    // expects while the map fills in.
+    //
+    // Second, no rebuild here at all unless the *field* changed (its key) or the
+    // preset did: cells that were already built are reused by id, so a readiness
+    // change only adds the cells that just became drawable.
+    final String fieldKey = '$hexKey|${context.skin.preset.name}';
+    if (fieldKey != _hexPolyKey) {
+      _hexPolyKey = fieldKey;
+      _hexPolyStale = true;
+      // The old cells describe a lattice that no longer exists — a different
+      // radius, or a different set of cells. Nothing is drawn for them: the new
+      // field is built below in this same build, so what appears is the new
+      // lattice, and cells whose tile has not arrived appear when it does.
+      _hexPolygons = const <Polygon<HexCell>>[];
+      _hexPolyTimer?.cancel();
+      _hexPolyTimer = null;
+    }
+    if (readyRev != _hexReadyRev) {
+      _hexReadyRev = readyRev;
+      _schedulePolygonRebuild();
+    }
+    // One list per field, or per coalesced tick. Until then the previous list is
+    // what is drawn, which is exactly what the map looked like a moment ago.
+    if (_hexPolyStale) {
+      _hexPolyStale = false;
+      final Color accent = VizPalette.of(context.skin).accent;
+      final Color edge = cs.onSurface;
       _hexPolygons = <Polygon<HexCell>>[
-        for (final HexCell c in _hexCache)
+        for (final HexCell c in hexes)
           Polygon<HexCell>(
-            // The cell's own corners, drawn with the longitude scale the
-            // lattice laid it out with. Recomputing them per latitude made a
-            // wide view separate its columns by up to forty percent.
-            points: c.corners,
+            // The cell's own corners, drawn with the projection scale the
+            // lattice laid it out with.
+            //
+            // Clamped to the projection's limit: at a wide zoom a cell is
+            // hundreds of kilometres across, so one whose centre is near the
+            // pole reaches past 90 degrees and `LatLngBounds` asserts, which took
+            // the whole layer down.
+            points: <LatLng>[
+              for (final LatLng p in c.corners)
+                LatLng(p.latitude.clamp(-85.0, 85.0), p.longitude),
+            ],
             hitValue: c,
             // The fill carries the count and the ink; the *edge* is what makes
             // it a field. An accent-coloured lattice over a satellite photograph
             // disappeared into the vegetation it was measuring, so the line is
             // the skin's foreground — the one colour guaranteed to differ from
             // the ground it is drawn on — and the fill keeps the accent.
-            color: VizPalette.of(context.skin)
-                .accent
-                .withValues(alpha: hexAlpha(c.count)),
-            borderColor:
-                cs.onSurface.withValues(alpha: c.count == 0 ? 0.22 : 0.55),
+            // One palette lookup for the whole field, not one per cell: the
+            // palette is a map of a dozen colours and building it inside the
+            // loop made a thousand of them per rebuild.
+            color: accent.withValues(alpha: hexAlpha(c.count)),
+            borderColor: edge.withValues(alpha: c.count == 0 ? 0.22 : 0.55),
             borderStrokeWidth: c.count == 0 ? 0.7 : 1.1,
           ),
       ];
     }
-    final List<HexCell> hexes = _hexCache;
     // The tap handler reads this, and it is the same list the layer draws, so
     // the cell that opens is the cell that was tapped.
     _densityCells = hexes;
@@ -2006,8 +2207,29 @@ class _StreetMapViewState extends State<StreetMapView> {
                 // what the next launch should reopen at.
                 if (hasGesture) {
                   _userMoved = true;
+                  // Hide the field for the duration of the gesture and bring it
+                  // back when the camera stops. One `setState` per gesture, not
+                  // one per frame.
+                  if (!_cameraMoving) {
+                    _cameraMoving = true;
+                    _scheduleFieldRebuild();
+                  }
                   _userCentre = cam.center;
+                  // A zoom step changes the cell size, and the field is built for
+                  // one cell size at a time: the old cells describe a lattice that
+                  // no longer exists, so they must stop being drawn the moment the
+                  // step is crossed rather than at whatever rebuild happens next.
+                  //
+                  // This used to assign `_zoom` and nothing else, so a pinch moved
+                  // the map over a lattice anchored at the previous step and the
+                  // cells only caught up when a tile arrival happened to rebuild
+                  // the screen. Comparing the quantised radius means one rebuild
+                  // per √2 of zoom, not one per frame of the gesture.
+                  final double nextRadius = hexRadiusForZoomLevel(cam.zoom);
+                  final bool step = nextRadius != _hexRadiusMetres;
                   _zoom = cam.zoom;
+                  _hexRadiusMetres = nextRadius;
+                  if (step) setState(() {});
                   _rememberView();
                 }
                 _scheduleWarm(moved: true);
@@ -2359,10 +2581,17 @@ class _StreetMapViewState extends State<StreetMapView> {
                         ),
                       ),
                     ),
-                  // Self marker last so it sits on top.
+                  // Self marker last so it sits on top. Drawn at the fix, not at
+                  // the camera: `start.centre` is the ladder's answer for where
+                  // to look, which is a remembered view or the last place the
+                  // reader panned to. Putting the marker there said "you are
+                  // here" about the centre of the screen, wherever the reader had
+                  // scrolled, while every distance, the trail and the fences were
+                  // computed from the real fix.
                   if (hasFix)
                     Marker(
-                      point: start.centre,
+                      key: const ValueKey<String>('map-self-marker'),
+                      point: LatLng(selfLat!, selfLon!),
                       width: 56,
                       height: 56,
                       alignment: Alignment.center,
@@ -2529,40 +2758,13 @@ class _StreetMapViewState extends State<StreetMapView> {
               MapAttribution(vectorDrawn
                   ? kOsmVector.attribution
                   : shownSource.attribution),
-              // The wedge on the self marker is the one heading in the app,
-              // and it comes from the phone's magnetometer, not from the
-              // radio: a MeshCore node reports a position, never a facing. It
-              // is drawn only while a compass reading exists, so the legend
-              // for it appears only while there is an arrow to explain.
-              if (hasPersonalPosition)
-                ValueListenableBuilder<double?>(
-                  valueListenable: _heading,
-                  builder: (BuildContext _, double? heading, Widget? __) =>
-                      heading == null
-                          ? const SizedBox.shrink()
-                          : Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Icon(Icons.navigation,
-                          size: context.skin.type.sizeMicro,
-                          color: cs.onSurfaceVariant),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          l.mapCompassLegend,
-                          key: const ValueKey<String>('map-compass-legend'),
-                          softWrap: true,
-                          style: TextStyle(
-                              color: cs.onSurfaceVariant,
-                              fontSize: context.skin.type.sizeMicro),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                ),
+              // The wedge on the self marker is the one heading in the app, and
+              // it comes from the phone's magnetometer, not from the radio: a
+              // MeshCore node reports a position, never a facing. It used to
+              // carry a legend line ("The arrow is this phone's compass"), which
+              // the owner removed: a compass needle needs no caption, and the line
+              // was a permanent piece of text under a map that is already busy.
+
               // R114 — a pack has a zoom range. Outside it, offline, the map is
               // showing coarser tiles on purpose, and saying so once is the
               // difference between "working as designed" and "broken".

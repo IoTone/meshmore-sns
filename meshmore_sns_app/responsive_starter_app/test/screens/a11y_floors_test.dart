@@ -278,6 +278,7 @@ void main() {
     '/settings/tools/discover',
     '/settings/tools/soak',
     '/settings/tools/range',
+    '/settings/chat',
     '/settings/voice',
     '/settings/location',
     '/settings/geofences',
