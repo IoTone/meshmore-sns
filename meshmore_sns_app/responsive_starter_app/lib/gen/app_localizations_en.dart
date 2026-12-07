@@ -18,35 +18,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabDashboard => 'Dashboard';
 
   @override
-  String get dashboardPinsTitle => 'Pinned';
-
-  @override
-  String get dashboardPinsEdit => 'Edit pins';
-
-  @override
-  String get dashboardPinsDone => 'Done';
-
-  @override
-  String get dashboardPinsMoveUp => 'Move up';
-
-  @override
-  String get dashboardPinsMoveDown => 'Move down';
-
-  @override
-  String get dashboardPinAdd => 'Pin to dashboard';
-
-  @override
-  String get dashboardPinRemove => 'Remove from dashboard';
-
-  @override
-  String get pinCoverageNone => 'No pings yet';
-
-  @override
-  String pinCoverageAnswered(int answered, int tried) {
-    return '$answered of $tried answered';
-  }
-
-  @override
   String get tabChat => 'Chat';
 
   @override
@@ -1092,23 +1063,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String globeFooter(int n) {
-    return 'Showing $n nodes with a known location';
-  }
-
-  @override
-  String get globeOverlayArcs => 'arcs';
-
-  @override
-  String get globeOverlayRegion => 'region';
-
-  @override
-  String get globeOverlayLabels => 'labels';
-
-  @override
-  String get globeAltitude => 'ALT';
-
-  @override
   String get globePaused => 'PAUSED';
 
   @override
@@ -1191,7 +1145,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get locMaster => 'Auto-publish';
 
   @override
-  String get locMasterOn => 'On — while the app is open';
+  String get locMasterOn =>
+      'On — announces your position to every node in range';
 
   @override
   String get locMasterOff => 'Off';
@@ -1229,7 +1184,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get locPublishNow => 'Publish now';
 
   @override
-  String get locPublishNowSub => 'One-shot manual push to verify the loop.';
+  String get locPublishNowSub => 'Send your position once, now.';
 
   @override
   String locLastPublished(String lat, String lon, String time, String trigger) {
@@ -1241,7 +1196,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get locBeaconSub =>
-      'Every 60 s, send your position. Uses airtime and battery.';
+      'Every 60 s, announce your position to every node in range. Uses airtime and battery.';
 
   @override
   String get locBatteryHint =>
@@ -5120,13 +5075,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coverageCountsTitle => 'Coverage';
 
   @override
-  String get fieldExportSummaryLine => 'Trail and field record';
-
-  @override
   String get diagnosticsRadioHealth => 'Radio health';
-
-  @override
-  String get radioHealthSummaryLine => 'Battery, noise floor, last packet';
 
   @override
   String get coverageBeforeStart =>
@@ -5845,4 +5794,54 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sosUseDefaults => 'Use defaults';
+
+  @override
+  String wxMicroclimateFromChat(Object ago) {
+    return 'Read from this channel\'s messages; newest $ago.';
+  }
+
+  @override
+  String get wxMicroclimateFromChatNoMessages =>
+      'Nothing yet: this reads what people write in this channel.';
+
+  @override
+  String get elevationAskNodes => 'Ask nodes for altitude';
+
+  @override
+  String get elevationAsking => 'Asking…';
+
+  @override
+  String get elevationNotADistance =>
+      'Dots line up side to side, not by distance.';
+
+  @override
+  String fabricNewestCell(Object ago) {
+    return 'newest cell $ago';
+  }
+
+  @override
+  String get fabricNothingYet =>
+      'nothing recorded yet — cells fill as you hear the mesh';
+
+  @override
+  String fabricAgoDays(Object d) {
+    return '${d}d ago';
+  }
+
+  @override
+  String get meshbookEmptyDetail =>
+      'Messages on this channel fill it; the window is the last 24 hours.';
+
+  @override
+  String get locTriggerManual => 'you asked';
+
+  @override
+  String get locTriggerPeriodic => 'on the timer';
+
+  @override
+  String get locTriggerMovement => 'you moved';
+
+  @override
+  String get pingLostMeaning =>
+      'Lost means no answer inside the time the radio estimated for the reply. A node that ignores requests, or one that is asleep, looks the same.';
 }

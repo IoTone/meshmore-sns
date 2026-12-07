@@ -116,60 +116,6 @@ abstract class AppLocalizations {
   /// **'Dashboard'**
   String get tabDashboard;
 
-  /// No description provided for @dashboardPinsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Pinned'**
-  String get dashboardPinsTitle;
-
-  /// No description provided for @dashboardPinsEdit.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit pins'**
-  String get dashboardPinsEdit;
-
-  /// No description provided for @dashboardPinsDone.
-  ///
-  /// In en, this message translates to:
-  /// **'Done'**
-  String get dashboardPinsDone;
-
-  /// No description provided for @dashboardPinsMoveUp.
-  ///
-  /// In en, this message translates to:
-  /// **'Move up'**
-  String get dashboardPinsMoveUp;
-
-  /// No description provided for @dashboardPinsMoveDown.
-  ///
-  /// In en, this message translates to:
-  /// **'Move down'**
-  String get dashboardPinsMoveDown;
-
-  /// No description provided for @dashboardPinAdd.
-  ///
-  /// In en, this message translates to:
-  /// **'Pin to dashboard'**
-  String get dashboardPinAdd;
-
-  /// No description provided for @dashboardPinRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove from dashboard'**
-  String get dashboardPinRemove;
-
-  /// No description provided for @pinCoverageNone.
-  ///
-  /// In en, this message translates to:
-  /// **'No pings yet'**
-  String get pinCoverageNone;
-
-  /// No description provided for @pinCoverageAnswered.
-  ///
-  /// In en, this message translates to:
-  /// **'{answered} of {tried} answered'**
-  String pinCoverageAnswered(int answered, int tried);
-
   /// No description provided for @tabChat.
   ///
   /// In en, this message translates to:
@@ -1982,36 +1928,6 @@ abstract class AppLocalizations {
   /// **'{label} loaded — Apply when a device is connected.'**
   String deviceRegionLoadedOffline(String label);
 
-  /// No description provided for @globeFooter.
-  ///
-  /// In en, this message translates to:
-  /// **'Showing {n} nodes with a known location'**
-  String globeFooter(int n);
-
-  /// No description provided for @globeOverlayArcs.
-  ///
-  /// In en, this message translates to:
-  /// **'arcs'**
-  String get globeOverlayArcs;
-
-  /// No description provided for @globeOverlayRegion.
-  ///
-  /// In en, this message translates to:
-  /// **'region'**
-  String get globeOverlayRegion;
-
-  /// No description provided for @globeOverlayLabels.
-  ///
-  /// In en, this message translates to:
-  /// **'labels'**
-  String get globeOverlayLabels;
-
-  /// No description provided for @globeAltitude.
-  ///
-  /// In en, this message translates to:
-  /// **'ALT'**
-  String get globeAltitude;
-
   /// No description provided for @globePaused.
   ///
   /// In en, this message translates to:
@@ -2153,7 +2069,7 @@ abstract class AppLocalizations {
   /// No description provided for @locMasterOn.
   ///
   /// In en, this message translates to:
-  /// **'On — while the app is open'**
+  /// **'On — announces your position to every node in range'**
   String get locMasterOn;
 
   /// No description provided for @locMasterOff.
@@ -2213,7 +2129,7 @@ abstract class AppLocalizations {
   /// No description provided for @locPublishNowSub.
   ///
   /// In en, this message translates to:
-  /// **'One-shot manual push to verify the loop.'**
+  /// **'Send your position once, now.'**
   String get locPublishNowSub;
 
   /// No description provided for @locLastPublished.
@@ -2231,7 +2147,7 @@ abstract class AppLocalizations {
   /// No description provided for @locBeaconSub.
   ///
   /// In en, this message translates to:
-  /// **'Every 60 s, send your position. Uses airtime and battery.'**
+  /// **'Every 60 s, announce your position to every node in range. Uses airtime and battery.'**
   String get locBeaconSub;
 
   /// No description provided for @locBatteryHint.
@@ -8674,23 +8590,11 @@ abstract class AppLocalizations {
   /// **'Coverage'**
   String get coverageCountsTitle;
 
-  /// No description provided for @fieldExportSummaryLine.
-  ///
-  /// In en, this message translates to:
-  /// **'Trail and field record'**
-  String get fieldExportSummaryLine;
-
   /// No description provided for @diagnosticsRadioHealth.
   ///
   /// In en, this message translates to:
   /// **'Radio health'**
   String get diagnosticsRadioHealth;
-
-  /// No description provided for @radioHealthSummaryLine.
-  ///
-  /// In en, this message translates to:
-  /// **'Battery, noise floor, last packet'**
-  String get radioHealthSummaryLine;
 
   /// No description provided for @coverageBeforeStart.
   ///
@@ -9825,6 +9729,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use defaults'**
   String get sosUseDefaults;
+
+  /// No description provided for @wxMicroclimateFromChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Read from this channel\'s messages; newest {ago}.'**
+  String wxMicroclimateFromChat(Object ago);
+
+  /// No description provided for @wxMicroclimateFromChatNoMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing yet: this reads what people write in this channel.'**
+  String get wxMicroclimateFromChatNoMessages;
+
+  /// No description provided for @elevationAskNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask nodes for altitude'**
+  String get elevationAskNodes;
+
+  /// No description provided for @elevationAsking.
+  ///
+  /// In en, this message translates to:
+  /// **'Asking…'**
+  String get elevationAsking;
+
+  /// No description provided for @elevationNotADistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Dots line up side to side, not by distance.'**
+  String get elevationNotADistance;
+
+  /// No description provided for @fabricNewestCell.
+  ///
+  /// In en, this message translates to:
+  /// **'newest cell {ago}'**
+  String fabricNewestCell(Object ago);
+
+  /// No description provided for @fabricNothingYet.
+  ///
+  /// In en, this message translates to:
+  /// **'nothing recorded yet — cells fill as you hear the mesh'**
+  String get fabricNothingYet;
+
+  /// No description provided for @fabricAgoDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{d}d ago'**
+  String fabricAgoDays(Object d);
+
+  /// No description provided for @meshbookEmptyDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages on this channel fill it; the window is the last 24 hours.'**
+  String get meshbookEmptyDetail;
+
+  /// No description provided for @locTriggerManual.
+  ///
+  /// In en, this message translates to:
+  /// **'you asked'**
+  String get locTriggerManual;
+
+  /// No description provided for @locTriggerPeriodic.
+  ///
+  /// In en, this message translates to:
+  /// **'on the timer'**
+  String get locTriggerPeriodic;
+
+  /// No description provided for @locTriggerMovement.
+  ///
+  /// In en, this message translates to:
+  /// **'you moved'**
+  String get locTriggerMovement;
+
+  /// No description provided for @pingLostMeaning.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost means no answer inside the time the radio estimated for the reply. A node that ignores requests, or one that is asleep, looks the same.'**
+  String get pingLostMeaning;
 }
 
 class _AppLocalizationsDelegate

@@ -3,15 +3,6 @@
   "appName": "Meshmore SNS",
   "appSubtitle": "ラジオでつながるメッシュ通信",
   "tabDashboard": "ダッシュボード",
-  "dashboardPinsTitle": "ピン留め",
-  "dashboardPinsEdit": "ピンを編集",
-  "dashboardPinsDone": "完了",
-  "dashboardPinsMoveUp": "上へ移動",
-  "dashboardPinsMoveDown": "下へ移動",
-  "dashboardPinAdd": "ダッシュボードにピン留め",
-  "dashboardPinRemove": "ダッシュボードから外す",
-  "pinCoverageNone": "まだ送信していません",
-  "pinCoverageAnswered": "{answered} / {tried} 応答",
   "tabChat": "チャット",
   "tabNodes": "ノード",
   "tabMap": "地図",
@@ -506,11 +497,6 @@
       }
     }
   },
-  "globeFooter": "位置が分かる {n} 件のノードを表示",
-  "globeOverlayArcs": "アーク",
-  "globeOverlayRegion": "地域",
-  "globeOverlayLabels": "ラベル",
-  "globeAltitude": "高度",
   "globePaused": "一時停止",
   "voiceOfflineBadge": "オフライン",
   "dashboardLocationRefresh": "デバイスから位置を更新",
@@ -572,7 +558,7 @@
   "locTileSubtitle": "スマートフォンの位置をラジオに送ります",
   "deviceGpsIntervalWhy": "このファームウェアがセンサーの読み取り間隔を決めるため、アプリからは変更できません。",
   "locMaster": "自動公開",
-  "locMasterOn": "オン — スマートフォン GPS 使用中",
+  "locMasterOn": "オン — 現在地を範囲内のすべてのノードに知らせます",
   "locMasterOff": "オフ",
   "locInterval": "定期間隔",
   "locMovement": "スマートブロードキャスト (移動検知)",
@@ -610,7 +596,7 @@
     }
   },
   "locPublishNow": "今すぐ公開",
-  "locPublishNowSub": "ループ動作の確認用に手動で 1 回送信。",
+  "locPublishNowSub": "現在地を一度だけ送ります。",
   "locLastPublished": "最終: {lat}, {lon}  ·  {time}  ·  {trigger}",
   "@locLastPublished": {
     "placeholders": {
@@ -629,7 +615,7 @@
     }
   },
   "locBeacon": "定期位置ビーコン",
-  "locBeaconSub": "60 秒ごとに位置を送ります。通信時間と電池を使います。",
+  "locBeaconSub": "60秒ごとに現在地を範囲内のすべてのノードに知らせます。通信時間と電池を使います。",
   "locBatteryHint": "GPS を流し続けると反応は速くなりますが、電池を多く使います。",
   "@globeFooter": {
     "placeholders": {
@@ -2335,9 +2321,7 @@
   "geofenceExplainerShort": "到着・出発を知らせる円",
   "coverageTitle": "カバレッジ",
   "coverageCountsTitle": "カバレッジ",
-  "fieldExportSummaryLine": "軌跡とフィールド記録",
   "diagnosticsRadioHealth": "無線の状態",
-  "radioHealthSummaryLine": "バッテリー・ノイズフロア・直近パケット",
   "coverageBeforeStart": "現在地と、応答した相手を記録します。端末内にのみ保存され、アプリを閉じると記録は終わります。",
   "coverageStart": "記録を開始",
   "coverageStop": "記録を停止",
@@ -2567,5 +2551,18 @@
   "diagnosticsPositionNone": "なし",
   "sosWordsOptional": "任意 — 空にすると既定の文言で送信します。",
   "sosHoldSummary": "長押しで、上の文言を名前と位置とともに {channel} へ送信します。",
-  "sosUseDefaults": "既定に戻す"
+  "sosUseDefaults": "既定に戻す",
+  "wxMicroclimateFromChatNoMessages": "まだありません。このチャンネルに書かれた内容から読み取ります。",
+  "wxMicroclimateFromChat": "このチャンネルの発言から読み取りました。最新は{ago}。",
+  "elevationAskNodes": "各ノードに高度を問い合わせる",
+  "elevationAsking": "問い合わせ中…",
+  "elevationNotADistance": "点は横並びで、距離の順ではありません。",
+  "fabricNewestCell": "最新のセルは{ago}",
+  "fabricNothingYet": "まだ記録はありません。メッシュを受信するとセルが埋まります。",
+  "fabricAgoDays": "{d}日前",
+  "meshbookEmptyDetail": "このチャンネルの発言が記録されます。対象は直近24時間です。",
+  "locTriggerManual": "手動",
+  "locTriggerPeriodic": "タイマー",
+  "locTriggerMovement": "移動",
+  "pingLostMeaning": "「応答なし」は、無線機が見積もった応答時間内に返事がなかったという意味です。要求を無視するノードも、休眠中のノードも同じに見えます。"
 }

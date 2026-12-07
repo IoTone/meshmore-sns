@@ -18,35 +18,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tabDashboard => 'ダッシュボード';
 
   @override
-  String get dashboardPinsTitle => 'ピン留め';
-
-  @override
-  String get dashboardPinsEdit => 'ピンを編集';
-
-  @override
-  String get dashboardPinsDone => '完了';
-
-  @override
-  String get dashboardPinsMoveUp => '上へ移動';
-
-  @override
-  String get dashboardPinsMoveDown => '下へ移動';
-
-  @override
-  String get dashboardPinAdd => 'ダッシュボードにピン留め';
-
-  @override
-  String get dashboardPinRemove => 'ダッシュボードから外す';
-
-  @override
-  String get pinCoverageNone => 'まだ送信していません';
-
-  @override
-  String pinCoverageAnswered(int answered, int tried) {
-    return '$answered / $tried 応答';
-  }
-
-  @override
   String get tabChat => 'チャット';
 
   @override
@@ -1034,23 +1005,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String globeFooter(int n) {
-    return '位置が分かる $n 件のノードを表示';
-  }
-
-  @override
-  String get globeOverlayArcs => 'アーク';
-
-  @override
-  String get globeOverlayRegion => '地域';
-
-  @override
-  String get globeOverlayLabels => 'ラベル';
-
-  @override
-  String get globeAltitude => '高度';
-
-  @override
   String get globePaused => '一時停止';
 
   @override
@@ -1132,7 +1086,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get locMaster => '自動公開';
 
   @override
-  String get locMasterOn => 'オン — スマートフォン GPS 使用中';
+  String get locMasterOn => 'オン — 現在地を範囲内のすべてのノードに知らせます';
 
   @override
   String get locMasterOff => 'オフ';
@@ -1170,7 +1124,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get locPublishNow => '今すぐ公開';
 
   @override
-  String get locPublishNowSub => 'ループ動作の確認用に手動で 1 回送信。';
+  String get locPublishNowSub => '現在地を一度だけ送ります。';
 
   @override
   String locLastPublished(String lat, String lon, String time, String trigger) {
@@ -1181,7 +1135,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get locBeacon => '定期位置ビーコン';
 
   @override
-  String get locBeaconSub => '60 秒ごとに位置を送ります。通信時間と電池を使います。';
+  String get locBeaconSub => '60秒ごとに現在地を範囲内のすべてのノードに知らせます。通信時間と電池を使います。';
 
   @override
   String get locBatteryHint => 'GPS を流し続けると反応は速くなりますが、電池を多く使います。';
@@ -4923,13 +4877,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get coverageCountsTitle => 'カバレッジ';
 
   @override
-  String get fieldExportSummaryLine => '軌跡とフィールド記録';
-
-  @override
   String get diagnosticsRadioHealth => '無線の状態';
-
-  @override
-  String get radioHealthSummaryLine => 'バッテリー・ノイズフロア・直近パケット';
 
   @override
   String get coverageBeforeStart =>
@@ -5618,4 +5566,51 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sosUseDefaults => '既定に戻す';
+
+  @override
+  String wxMicroclimateFromChat(Object ago) {
+    return 'このチャンネルの発言から読み取りました。最新は$ago。';
+  }
+
+  @override
+  String get wxMicroclimateFromChatNoMessages =>
+      'まだありません。このチャンネルに書かれた内容から読み取ります。';
+
+  @override
+  String get elevationAskNodes => '各ノードに高度を問い合わせる';
+
+  @override
+  String get elevationAsking => '問い合わせ中…';
+
+  @override
+  String get elevationNotADistance => '点は横並びで、距離の順ではありません。';
+
+  @override
+  String fabricNewestCell(Object ago) {
+    return '最新のセルは$ago';
+  }
+
+  @override
+  String get fabricNothingYet => 'まだ記録はありません。メッシュを受信するとセルが埋まります。';
+
+  @override
+  String fabricAgoDays(Object d) {
+    return '$d日前';
+  }
+
+  @override
+  String get meshbookEmptyDetail => 'このチャンネルの発言が記録されます。対象は直近24時間です。';
+
+  @override
+  String get locTriggerManual => '手動';
+
+  @override
+  String get locTriggerPeriodic => 'タイマー';
+
+  @override
+  String get locTriggerMovement => '移動';
+
+  @override
+  String get pingLostMeaning =>
+      '「応答なし」は、無線機が見積もった応答時間内に返事がなかったという意味です。要求を無視するノードも、休眠中のノードも同じに見えます。';
 }
