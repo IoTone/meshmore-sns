@@ -36,6 +36,7 @@ final class GeofenceController extends ChangeNotifier with SafeNotifier {
     required MeshcoreController mc,
     DateTime Function()? clock,
     this.autoTick = true,
+    this.onRaised,
   })  : _mc = mc,
         _clock = clock ?? DateTime.now;
 
@@ -45,15 +46,26 @@ final class GeofenceController extends ChangeNotifier with SafeNotifier {
   /// False in tests that sample by hand; a real timer would race assertions.
   final bool autoTick;
 
+  /// Told about the crossings this sample raised, so something outside this
+  /// class can make them heard.
+  ///
+  /// Until this existed a fence crossing was recorded and nothing else: the
+  /// only reader of `alerts` was the fence screen itself, which meant a fence
+  /// fired exactly when nobody was looking at it and stayed silent. A fence is
+  /// an alert, and an alert that waits for the screen is not one.
+  final void Function(List<GeofenceAlert> raised)? onRaised;
+
   Timer? _ticker;
 
   final List<StoredGeofence> _fences = <StoredGeofence>[];
   final Map<String, GeofenceWatch> _watches = <String, GeofenceWatch>{};
   final List<GeofenceAlert> _alerts = <GeofenceAlert>[];
 
-  /// Alerts kept for the screen. A walk that crosses three fences produces
-  /// three lines; the cap only stops a stuck GPS from growing a list forever.
-  static const int alertCapacity = 50;
+  /// Alerts kept for the screen and in the log. A walk that crosses three
+  /// fences produces three lines, and the store keeps the last
+  /// [GeofenceStore.alertCapacity] across restarts so the morning after has an
+  /// answer.
+  static const int alertCapacity = GeofenceStore.alertCapacity;
 
   List<StoredGeofence> get fences => List<StoredGeofence>.unmodifiable(_fences);
 
@@ -65,6 +77,25 @@ final class GeofenceController extends ChangeNotifier with SafeNotifier {
     _fences
       ..clear()
       ..addAll(await GeofenceStore.load());
+    _alerts
+      ..clear()
+      ..addAll(<GeofenceAlert>[
+        for (final StoredGeofenceAlert a in await GeofenceStore.loadAlerts())
+          GeofenceAlert(
+            // The fence a crossing belongs to may have been deleted since. The
+            // label travels with the alert, so the log keeps its meaning and the
+            // row simply has no fence to open.
+            fence: StoredGeofence(
+              id: a.fenceId,
+              label: a.label,
+              latitude: 0,
+              longitude: 0,
+              radiusMeters: 0,
+            ),
+            event: a.entered ? GeofenceEvent.entered : GeofenceEvent.left,
+            at: a.at,
+          ),
+      ]);
     _rebuildWatches();
     notifyListeners();
   }
@@ -111,6 +142,13 @@ final class GeofenceController extends ChangeNotifier with SafeNotifier {
       _alerts.removeRange(0, _alerts.length - alertCapacity);
     }
     notifyListeners();
+    // Written after the listeners so the screen updates at once and the disk
+    // catches up behind it. A crossing is evidence, so it is persisted rather
+    // than kept in a list that dies with the process.
+    unawaited(_saveAlerts());
+    // After the listeners, so the screen is already showing the new line by the
+    // time the cue plays for it.
+    onRaised?.call(raised);
     return raised;
   }
 
@@ -135,11 +173,76 @@ final class GeofenceController extends ChangeNotifier with SafeNotifier {
     notifyListeners();
   }
 
+  /// Change a fence's name or its radius, keeping everything else.
+  ///
+  /// The id is the fence: it is what its crossings are filed under and what the
+  /// map's label opens, so an edit rewrites the record in place rather than
+  /// deleting one fence and adding another. A rename therefore keeps its history,
+  /// and a resize keeps the watch's own state (see [GeofenceWatch.rebase]).
+  ///
+  /// Moving a fence is deliberately not part of this. A centre is where the
+  /// reader drew it, and "move" needs a gesture on the map that does not exist
+  /// yet; a sheet that silently moved a fence would be worse than the delete and
+  /// redraw it takes today.
+  Future<void> updateFence({
+    required String id,
+    String? label,
+    double? radiusMeters,
+  }) async {
+    final int at = _fences.indexWhere((StoredGeofence f) => f.id == id);
+    if (at < 0) return;
+    final StoredGeofence old = _fences[at];
+    final double radius = radiusMeters ?? old.radiusMeters;
+    if (!radius.isFinite || radius <= 0) return;
+    final String wanted = (label ?? old.label).trim();
+    final StoredGeofence next = StoredGeofence(
+      id: old.id,
+      label: wanted.isEmpty ? old.label : wanted,
+      latitude: old.latitude,
+      longitude: old.longitude,
+      radiusMeters: radius,
+    );
+    if (next.label == old.label && next.radiusMeters == old.radiusMeters) return;
+    _fences[at] = next;
+    _watches[id]?.rebase(next.toEngine());
+    await GeofenceStore.save(_fences);
+    notifyListeners();
+  }
+
+  /// Forget every crossing, on disk and in memory.
+  ///
+  /// A log you cannot clear is a log you did not agree to. Deleting a fence
+  /// clears its own crossings; this is the other door, for the history of
+  /// fences that are still there.
+  Future<void> clearAlerts() async {
+    if (_alerts.isEmpty) return;
+    _alerts.clear();
+    notifyListeners();
+    await _saveAlerts();
+  }
+
+  /// The crossing log as the store keeps it.
+  Future<void> _saveAlerts() => GeofenceStore.saveAlerts(<StoredGeofenceAlert>[
+        for (final GeofenceAlert a in _alerts)
+          StoredGeofenceAlert(
+            fenceId: a.fence.id,
+            label: a.fence.label,
+            entered: a.isEntry,
+            at: a.at,
+          ),
+      ]);
+
   Future<void> removeFence(String id) async {
     _fences.removeWhere((StoredGeofence f) => f.id == id);
     _watches.remove(id);
+    // Deleting a fence deletes its crossings too, and the persisted log with
+    // them. That is the promise the fence screen already made and a test holds
+    // it: a history you cannot delete from the surface that owns it is a history
+    // that outlives your consent. The log's own cap and the "clear" action are
+    // the other two ways it ends.
     _alerts.removeWhere((GeofenceAlert a) => a.fence.id == id);
     await GeofenceStore.save(_fences);
+    await _saveAlerts();
     notifyListeners();
   }
 

@@ -11,6 +11,10 @@ import 'package:meshmore_sns_app/l10n/locale_controller.dart';
 import 'package:meshmore_sns_app/meshcore/meshcore_controller.dart';
 import 'package:meshmore_sns_app/screens/dashboard_screen.dart';
 import 'package:meshmore_sns_app/screens/dashboards/dashboard_host.dart';
+import 'package:meshmore_sns_app/screens/dashboards/air_dashboard.dart';
+import 'package:meshmore_sns_app/screens/dashboards/daybreak_dashboard.dart';
+import 'package:meshmore_sns_app/screens/dashboards/forest_dashboard.dart';
+import 'package:meshmore_sns_app/screens/dashboards/umber_dashboard.dart';
 import 'package:meshmore_sns_app/screens/dashboards/nerv_dashboard.dart';
 import 'package:meshmore_sns_app/screens/dashboards/studio_dashboard.dart';
 import 'package:meshmore_sns_app/screens/dashboards/my_pubkey_line.dart';
@@ -114,16 +118,41 @@ void main() {
     // The icon-only Bluetooth button is named for screen readers.
     expect(find.byTooltip('Device'), findsOneWidget);
 
-    // A preset with no layout of its own inherits the default one, and the
-    // host's key holds either way. Air is the light ground with no bundle of
-    // its own, so it is the case that proves the fallback still works after
-    // the Studio Light preset (which had one) was removed.
+    // Every preset has a layout of its own now, so the fallback arm is proved
+    // by the switch's own default rather than by a preset: the host's key holds
+    // under every preset, which is the invariant that matters here.
+    for (final MmThemePreset p in MmThemePreset.values) {
+      await tc.setPreset(p);
+      // `pump`, not `pumpAndSettle`: AG-HUD's gauge and the Hyperlocal radar
+      // sweep forever, so settling is not a thing this loop can do.
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(dashboardKey), findsOneWidget, reason: '$p');
+    }
+
+    // Forest has its own layout now: the depth bar is its signature.
+    await tc.setPreset(MmThemePreset.forest);
+    await t.pumpAndSettle();
+    expect(find.byType(ForestDashboard), findsOneWidget);
+    expect(find.byType(DashboardScreen), findsNothing);
+
+    // Umber has its own layout now: the gauge cluster is its signature.
+    await tc.setPreset(MmThemePreset.umber);
+    await t.pumpAndSettle();
+    expect(find.byType(UmberDashboard), findsOneWidget);
+    expect(find.byType(DashboardScreen), findsNothing);
+
+    // Daybreak has its own layout now: the leading accent bar is its signature.
+    await tc.setPreset(MmThemePreset.daybreak);
+    await t.pumpAndSettle();
+    expect(find.byType(DaybreakDashboard), findsOneWidget);
+    expect(find.byType(DashboardScreen), findsNothing);
+
+    // Air has its own layout now: a white page cannot carry an instrument.
     await tc.setPreset(MmThemePreset.air);
     await t.pumpAndSettle();
-    expect(find.byKey(dashboardKey), findsOneWidget);
-    expect(find.byType(DashboardScreen), findsOneWidget,
-        reason: 'a preset without a layout inherits the monolith');
-    expect(find.byType(StudioDashboard), findsNothing);
+    expect(find.byType(AirDashboard), findsOneWidget);
+    expect(find.byType(DashboardScreen), findsNothing);
 
     // Back to SEELE -> the monolith, still under the host's key.
     await tc.setPreset(MmThemePreset.seele);
@@ -245,6 +274,12 @@ void main() {
     expect(hasTile[MmThemePreset.studio], isTrue,
         reason: 'the new skin must show location');
     expect(hasTile[MmThemePreset.seele], isTrue);
+    // The loop above leaves the last preset selected, and the assertion below is
+    // about Studio, so select it again rather than relying on the loop's order.
+    // It used to pass by accident: the last preset fell back to the monolith,
+    // which has the tile, and now it has a layout of its own.
+    await tc.setPreset(MmThemePreset.studio);
+    await t.pump();
     expect(find.textContaining('38.92'), findsWidgets,
         reason: 'under Studio the tile carries the fix, not a placeholder');
     mc.dispose();

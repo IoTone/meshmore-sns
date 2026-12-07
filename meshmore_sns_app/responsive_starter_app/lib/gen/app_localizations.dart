@@ -326,6 +326,24 @@ abstract class AppLocalizations {
   /// **'RADIO'**
   String get dashboardRadio;
 
+  /// No description provided for @dashForestCanopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Canopy'**
+  String get dashForestCanopy;
+
+  /// No description provided for @dashForestNoRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'No learned routes yet. The radio has not been told how to reach anyone.'**
+  String get dashForestNoRoutes;
+
+  /// No description provided for @dashForestContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts'**
+  String get dashForestContacts;
+
   /// No description provided for @dashNervLink.
   ///
   /// In en, this message translates to:
@@ -1481,7 +1499,7 @@ abstract class AppLocalizations {
   /// No description provided for @nodesSearchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search by name, shortId, or pubkey…'**
+  /// **'name, short ID, or pub key…'**
   String get nodesSearchHint;
 
   /// No description provided for @nodesFilterStarred.
@@ -7546,6 +7564,18 @@ abstract class AppLocalizations {
   /// **'Hidden here after a refutation from a known key'**
   String get placeHiddenByRefutation;
 
+  /// No description provided for @placeFenceThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Fence this place'**
+  String get placeFenceThis;
+
+  /// No description provided for @placeFenceMade.
+  ///
+  /// In en, this message translates to:
+  /// **'Fenced. {n} in your list.'**
+  String placeFenceMade(Object n);
+
   /// No description provided for @placeDirections.
   ///
   /// In en, this message translates to:
@@ -7579,7 +7609,7 @@ abstract class AppLocalizations {
   /// No description provided for @placeHistoryTitle.
   ///
   /// In en, this message translates to:
-  /// **'Places'**
+  /// **'Places you saved'**
   String get placeHistoryTitle;
 
   /// No description provided for @placeHistoryEmpty.
@@ -8494,6 +8524,24 @@ abstract class AppLocalizations {
   /// **'Asking the mesh for the photo…'**
   String get placePhotoFetching;
 
+  /// No description provided for @geofenceCreateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw a fence here'**
+  String get geofenceCreateTitle;
+
+  /// No description provided for @geofenceNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get geofenceNameLabel;
+
+  /// No description provided for @actionSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get actionSave;
+
   /// No description provided for @geofenceTitle.
   ///
   /// In en, this message translates to:
@@ -8559,6 +8607,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete fence'**
   String get geofenceDelete;
+
+  /// No description provided for @geofenceSaveAsPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as a place'**
+  String get geofenceSaveAsPlace;
+
+  /// No description provided for @geofenceClearLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear log'**
+  String get geofenceClearLog;
 
   /// No description provided for @geofenceEventsSection.
   ///
@@ -9139,7 +9199,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapReportPlace.
   ///
   /// In en, this message translates to:
-  /// **'Tag a place'**
+  /// **'Save a place here'**
   String get mapReportPlace;
 
   /// No description provided for @settingsAppGroupRadio.
@@ -10804,12 +10864,6 @@ abstract class AppLocalizations {
   /// **'Auto'**
   String get gridRangeAuto;
 
-  /// No description provided for @mapCoverageShow.
-  ///
-  /// In en, this message translates to:
-  /// **'Coverage shading'**
-  String get mapCoverageShow;
-
   /// No description provided for @heatEmpty.
   ///
   /// In en, this message translates to:
@@ -10876,12 +10930,6 @@ abstract class AppLocalizations {
   /// **'Nodes per square'**
   String get mapKeyDensity;
 
-  /// No description provided for @mapKeyCoverage.
-  ///
-  /// In en, this message translates to:
-  /// **'Reception, from adverts you heard'**
-  String get mapKeyCoverage;
-
   /// No description provided for @mapKeyGeofence.
   ///
   /// In en, this message translates to:
@@ -10921,7 +10969,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapDensityCellArea.
   ///
   /// In en, this message translates to:
-  /// **'{size} across, so every cell covers the same ground area.'**
+  /// **'{size} across, so a cell is the same size on screen at every zoom.'**
   String mapDensityCellArea(String size);
 
   /// No description provided for @mapDensityCellOpen.

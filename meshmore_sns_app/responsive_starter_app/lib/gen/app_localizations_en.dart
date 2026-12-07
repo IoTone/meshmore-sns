@@ -156,6 +156,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dashboardRadio => 'RADIO';
 
   @override
+  String get dashForestCanopy => 'Canopy';
+
+  @override
+  String get dashForestNoRoutes =>
+      'No learned routes yet. The radio has not been told how to reach anyone.';
+
+  @override
+  String get dashForestContacts => 'Contacts';
+
+  @override
   String get dashNervLink => 'Link';
 
   @override
@@ -805,7 +815,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nodesZeroHopAdvertSent => 'Sent to radios in direct range only.';
 
   @override
-  String get nodesSearchHint => 'Search by name, shortId, or pubkey…';
+  String get nodesSearchHint => 'name, short ID, or pub key…';
 
   @override
   String get nodesFilterStarred => 'Starred';
@@ -4434,6 +4444,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Hidden here after a refutation from a known key';
 
   @override
+  String get placeFenceThis => 'Fence this place';
+
+  @override
+  String placeFenceMade(Object n) {
+    return 'Fenced. $n in your list.';
+  }
+
+  @override
   String get placeDirections => 'Directions';
 
   @override
@@ -4449,7 +4467,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get placeShareFailed => 'No app took the address.';
 
   @override
-  String get placeHistoryTitle => 'Places';
+  String get placeHistoryTitle => 'Places you saved';
 
   @override
   String get placeHistoryEmpty =>
@@ -5037,6 +5055,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get placePhotoFetching => 'Asking the mesh for the photo…';
 
   @override
+  String get geofenceCreateTitle => 'Draw a fence here';
+
+  @override
+  String get geofenceNameLabel => 'Name';
+
+  @override
+  String get actionSave => 'Save';
+
+  @override
   String get geofenceTitle => 'Geofences';
 
   @override
@@ -5072,6 +5099,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get geofenceDelete => 'Delete fence';
+
+  @override
+  String get geofenceSaveAsPlace => 'Save as a place';
+
+  @override
+  String get geofenceClearLog => 'Clear log';
 
   @override
   String get geofenceEventsSection => 'Recent crossings';
@@ -5465,7 +5498,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mapReportPlace => 'Tag a place';
+  String get mapReportPlace => 'Save a place here';
 
   @override
   String get settingsAppGroupRadio => 'Connection & background';
@@ -6461,9 +6494,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gridRangeAuto => 'Auto';
 
   @override
-  String get mapCoverageShow => 'Coverage shading';
-
-  @override
   String get heatEmpty => 'No chatter overheard here in the last hour.';
 
   @override
@@ -6498,9 +6528,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapKeyDensity => 'Nodes per square';
 
   @override
-  String get mapKeyCoverage => 'Reception, from adverts you heard';
-
-  @override
   String get mapKeyGeofence => 'A fence you set';
 
   @override
@@ -6530,7 +6557,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String mapDensityCellArea(String size) {
-    return '$size across, so every cell covers the same ground area.';
+    return '$size across, so a cell is the same size on screen at every zoom.';
   }
 
   @override

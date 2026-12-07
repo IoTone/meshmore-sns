@@ -136,6 +136,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dashboardRadio => 'ラジオ';
 
   @override
+  String get dashForestCanopy => '樹冠';
+
+  @override
+  String get dashForestNoRoutes => 'まだ経路が学習されていません。無線機は誰への経路も知りません。';
+
+  @override
+  String get dashForestContacts => '連絡先';
+
+  @override
   String get dashNervLink => 'リンク';
 
   @override
@@ -767,7 +776,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nodesZeroHopAdvertSent => '直接届く範囲のラジオにだけ送りました。';
 
   @override
-  String get nodesSearchHint => '名前 / shortId / 公開鍵で検索…';
+  String get nodesSearchHint => '名前 / short ID / 公開鍵…';
 
   @override
   String get nodesFilterStarred => 'お気に入り';
@@ -4264,6 +4273,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get placeHiddenByRefutation => '既知の鍵からの否定によりここでは非表示';
 
   @override
+  String get placeFenceThis => 'この場所を囲む';
+
+  @override
+  String placeFenceMade(Object n) {
+    return '作成しました。一覧に $n 件あります。';
+  }
+
+  @override
   String get placeDirections => '経路';
 
   @override
@@ -4279,7 +4296,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get placeShareFailed => '住所を引き受けるアプリがありません。';
 
   @override
-  String get placeHistoryTitle => '場所';
+  String get placeHistoryTitle => '保存した場所';
 
   @override
   String get placeHistoryEmpty => 'まだ場所はありません。地図を長押しするとタグ付けできます。';
@@ -4836,6 +4853,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get placePhotoFetching => 'メッシュに写真を問い合わせています…';
 
   @override
+  String get geofenceCreateTitle => 'ここにフェンスを描く';
+
+  @override
+  String get geofenceNameLabel => '名前';
+
+  @override
+  String get actionSave => '保存';
+
+  @override
   String get geofenceTitle => 'ジオフェンス';
 
   @override
@@ -4870,6 +4896,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get geofenceDelete => 'フェンスを削除';
+
+  @override
+  String get geofenceSaveAsPlace => '場所として保存';
+
+  @override
+  String get geofenceClearLog => '履歴を消去';
 
   @override
   String get geofenceEventsSection => '最近の出入り';
@@ -5243,7 +5275,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get mapReportPlace => '場所をタグ付け';
+  String get mapReportPlace => 'ここに場所を保存';
 
   @override
   String get settingsAppGroupRadio => '接続とバックグラウンド';
@@ -6202,9 +6234,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gridRangeAuto => '自動';
 
   @override
-  String get mapCoverageShow => 'カバレッジ表示';
-
-  @override
   String get heatEmpty => 'この1時間、この範囲で交信は聞こえていません。';
 
   @override
@@ -6238,9 +6267,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mapKeyDensity => '区画あたりのノード数';
 
   @override
-  String get mapKeyCoverage => '受信できたアドバートからの受信状況';
-
-  @override
   String get mapKeyGeofence => '設定したフェンス';
 
   @override
@@ -6270,7 +6296,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String mapDensityCellArea(String size) {
-    return '$size ごと。どのセルも同じ面積です。';
+    return '$size ごと。どのズームでも画面上の大きさは同じです。';
   }
 
   @override

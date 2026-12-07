@@ -16,9 +16,10 @@ import '../gen/app_localizations.dart';
 import '../field/relationship.dart';
 import '../meshcore/own_location.dart';
 import '../geofence/geofence_controller.dart';
+import '../geofence/geofence_create_sheet.dart';
+import '../maps/geofence_render.dart';
 import '../geofence/geofence_store.dart';
 import '../maps/basemap.dart';
-import '../maps/coverage_quilt.dart';
 import '../maps/density_overlay.dart';
 import '../maps/hex_field.dart';
 import '../maps/message_bubble.dart';
@@ -31,6 +32,7 @@ import '../perms/location_service.dart';
 import '../perms/permissions_service.dart';
 import '../maps/event_layer.dart';
 import '../maps/map_source.dart';
+import '../maps/map_view_state.dart';
 import '../maps/maps_controller.dart';
 import '../maps/tile_math.dart';
 import '../maps/vector_basemap.dart';
@@ -211,7 +213,14 @@ class _StreetMapViewState extends State<StreetMapView> {
   /// left, and a layer nobody can see on the tab that replaced it would make
   /// that removal a loss. The toggle exists because it is an overlay on a map
   /// whose labels matter underneath it.
-  bool _showCoverage = true;
+  // The coverage quilt used to live here, on by default. It is gone from the
+  // map: what it recorded was our own position trail plus every peer's
+  // advertised position, which is a breadcrumb route and a duplicate of the
+  // pins, not where reception happened. Shading a map with that reads as a
+  // survey it never made, and it was the loudest thing on the map at every
+  // zoom. The record itself is untouched and still has its own screen at
+  // `/settings/coverage`, which is where a survey belongs: a page that states
+  // what it counted.
 
   /// The equal-area density overlay, off by default: it is a reading about the
   /// mesh, not a record of it, so it is something to ask for rather than
@@ -230,6 +239,18 @@ class _StreetMapViewState extends State<StreetMapView> {
   /// Rebuilt with the layer, because the set depends on where the nodes are.
   List<HexCell> _densityCells = const <HexCell>[];
 
+  /// The field and its polygons, and the inputs they were built from.
+  ///
+  /// The field is the most expensive thing this screen computes: a lattice over
+  /// the viewport, a cell per hexagon, and six corners per cell. It used to be
+  /// rebuilt on every build, and the map rebuilds for reasons that have nothing
+  /// to do with the field — a message bubble fading, a skin change, a poll, a
+  /// geofence sample. Memoising it on the inputs that actually change the
+  /// picture is what keeps a rebuild cheap enough to be harmless.
+  List<HexCell> _hexCache = const <HexCell>[];
+  List<Polygon<HexCell>> _hexPolygons = const <Polygon<HexCell>>[];
+  String _hexKey = '';
+
   /// The hexagon's circumradius, in metres, for the current zoom: a cell that is
   /// legible as a shape at street zoom and does not become a mosaic at a city
   /// view. Unlike the squares this replaces, the *ground* area stays fixed while
@@ -240,6 +261,10 @@ class _StreetMapViewState extends State<StreetMapView> {
   /// The view the user left, read once at startup. It is step three of the
   /// ladder, which is the "centred on them" that matters most in practice.
   SavedMapView? _saved;
+
+  /// The short-term memory: where the camera was a moment ago, so a tab switch
+  /// comes back to it. Null in a harness that does not provide one.
+  MapViewState? _viewState;
 
   /// True once the user pans or zooms the map. A position that arrives after
   /// that must not move the camera out from under their finger.
@@ -275,6 +300,9 @@ class _StreetMapViewState extends State<StreetMapView> {
     _saveView = Timer(const Duration(milliseconds: 700), () {
       if (!mounted) return;
       final MapCamera cam = _map.camera;
+      // Two memories, two lifetimes: the holder answers a tab switch, the
+      // preference answers a cold start. See `MapViewState`.
+      _viewState?.remember(centre: cam.center, zoom: cam.zoom);
       unawaited(MapViewPrefs.save(SavedMapView(
         latitude: cam.center.latitude,
         longitude: cam.center.longitude,
@@ -453,10 +481,30 @@ class _StreetMapViewState extends State<StreetMapView> {
   @override
   void initState() {
     super.initState();
+    // The session's own memory, read before the disk preference so a basemap
+    // picked a moment ago is not overwritten by the one from last week.
+    //
+    // The lookup tries the non-nullable registration first: `Provider.of<X?>`
+    // does not match a provider registered as `X`, and the app registers the
+    // real thing. Reading only the nullable spelling returned null in the app
+    // while passing in a harness that happened to use the nullable one.
+    _viewState = _findViewState(context);
+    _viewState?.addListener(_onViewStateRequest);
+    // A request made while no map was mounted is still waiting: the reader
+    // asked, left the screen, and arrived here. One frame after the first
+    // render is when the camera exists and can be moved.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onViewStateRequest());
+    final String? sessionSource = _viewState?.sourceId;
+    if (sessionSource != null) {
+      _sourceId = sessionSource;
+      _rasterOverride = sessionSource;
+    }
     // R90 — the basemap is remembered across launches. It was session-only,
     // which meant every restart quietly reverted a deliberate choice.
     BasemapPrefs.load().then((String? id) {
       if (!mounted || id == null) return;
+      // A basemap chosen this session wins over the one on disk.
+      if (_viewState?.sourceId != null) return;
       setState(() {
         _sourceId = id;
         _rasterOverride = id;
@@ -504,6 +552,38 @@ class _StreetMapViewState extends State<StreetMapView> {
     _heading.value = h;
   }
 
+  /// The app-scoped view memory, however it was registered.
+  static MapViewState? _findViewState(BuildContext context) {
+    try {
+      return Provider.of<MapViewState>(context, listen: false);
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  /// Someone outside the map asked to look at a place.
+  ///
+  /// A request, not a memory: another screen named a camera and this is the
+  /// first map that can obey it. It is taken once, so a later pan is not undone
+  /// by a request that was already answered.
+  void _onViewStateRequest() {
+    final ({LatLng centre, double zoom})? asked = _viewState?.takeRequest();
+    if (asked == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        _map.move(asked.centre, asked.zoom);
+      } catch (_) {
+        // The map has not rendered yet; it will, and a request that arrived
+        // during that frame is one frame early rather than lost.
+      }
+      // A request is a deliberate move, so the position ladder must not pull
+      // the camera back to the reader's own fix on the next sample.
+      _userMoved = true;
+      _rememberView();
+    });
+  }
+
   @override
   void dispose() {
     // Leaving the map stops the warm-up: an in-flight loop that keeps walking
@@ -513,6 +593,7 @@ class _StreetMapViewState extends State<StreetMapView> {
     _warm?.cancel();
     _saveView?.cancel();
     _compass.removeListener(_onCompass);
+    _viewState?.removeListener(_onViewStateRequest);
     _heading.dispose();
     if (_ownsCompass) _compass.dispose();
     super.dispose();
@@ -525,6 +606,96 @@ class _StreetMapViewState extends State<StreetMapView> {
   /// inside a cell and the square was never the thing that was opened. Asking
   /// which square contains the tapped point has no such ordering problem, and
   /// a tap on empty map outside every square still does nothing.
+  /// What a long-press on the map makes: a place, or a fence.
+  ///
+  /// One extra tap on the place path, and the reason is that a fence had no
+  /// map gesture at all: it could only be created from Settings, three taps
+  /// away, by typing a radius. A chooser is the smallest thing that gives the
+  /// fence a gesture without taking the place's away.
+  Future<void> _createHere(BuildContext context, LatLng point) async {
+    final AppLocalizations l = AppLocalizations.of(context);
+    // Captured before the first await: the sheet's own context is gone by the
+    // time the fence is saved, and this State is the thing that outlives it.
+    final GeofenceController? fences =
+        Provider.of<GeofenceController?>(context, listen: false);
+    final String? choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext sheet) => SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            ListTile(
+              key: const ValueKey<String>('map-create-place'),
+              leading: const Icon(Icons.push_pin_outlined),
+              title: Text(l.mapReportPlace),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.pop(sheet, 'place'),
+            ),
+            ListTile(
+              key: const ValueKey<String>('map-create-fence'),
+              leading: const Icon(Icons.radio_button_unchecked),
+              title: Text(l.geofenceCreateTitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.pop(sheet, 'fence'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'place') {
+      await _createPlace(this.context, point);
+      return;
+    }
+    // The State's own context, not the parameter: the parameter is the caller's
+    // and the analyzer is right that it cannot be trusted across the await.
+    final ({String label, double radiusMeters})? made =
+        await showModalBottomSheet<({String label, double radiusMeters})>(
+      context: this.context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (BuildContext _) => GeofenceCreateSheet(
+        latitude: point.latitude,
+        longitude: point.longitude,
+      ),
+    );
+    if (made == null || !mounted || fences == null) return;
+    await fences.addFence(
+      label: made.label.isEmpty
+          ? l.geofenceDefaultName(fences.fences.length + 1)
+          : made.label,
+      latitude: point.latitude,
+      longitude: point.longitude,
+      radiusMeters: made.radiusMeters,
+    );
+  }
+
+  /// One fence, drawn as an area with a boundary rather than as a line.
+  ///
+  /// The hysteresis band is not drawn as a second ring: a reader needs one
+  /// boundary, not a geometry lesson, and the band is already what the engine
+  /// enforces. Drawing it was two nearly-identical circles that read as one
+  /// blurred line and made the fence look like a rendering fault.
+  CircleMarker _fenceCircle(
+    StoredGeofence f, {
+    required bool inside,
+    required Color alert,
+  }) {
+    final GeofenceRender paint =
+        GeofenceRender.of(alert: alert, inside: inside);
+    return CircleMarker(
+      key: ValueKey<String>('fence-ring-\${f.id}'),
+      point: LatLng(f.latitude, f.longitude),
+      radius: f.radiusMeters,
+      useRadiusInMeter: true,
+      color: paint.fill,
+      borderColor: paint.ring,
+      borderStrokeWidth: paint.ringWidth,
+    );
+  }
+
   void _onMapTap(TapPosition _, LatLng point) {
     if (!_showDensity) return;
     for (final HexCell cell in _densityCells) {
@@ -558,6 +729,21 @@ class _StreetMapViewState extends State<StreetMapView> {
         p.lon >= visible.west &&
         p.lon <= visible.east);
     return any ? visible : _nodeBox(points);
+  }
+
+  /// A cheap fingerprint of the points the field is built from.
+  ///
+  /// Not a hash of the whole list: a rolling mix of each point's key and
+  /// position, which is enough to notice a node appearing, moving or leaving
+  /// and cheap enough to run on every build.
+  static int _densitySignature(List<DensityPoint> points) {
+    int h = 17;
+    for (final DensityPoint p in points) {
+      h = h * 31 + p.pubKey.hashCode;
+      h = h * 31 + p.lat.hashCode;
+      h = h * 31 + p.lon.hashCode;
+    }
+    return h;
   }
 
   /// A box around the nodes themselves, for the first frame — before the map has
@@ -748,6 +934,7 @@ class _StreetMapViewState extends State<StreetMapView> {
         _rasterOverride = id;
       }
     });
+    _viewState?.rememberSource(_rasterOverride ?? kOsmVector.id);
     BasemapPrefs.save(_rasterOverride);
   }
 
@@ -838,15 +1025,6 @@ class _StreetMapViewState extends State<StreetMapView> {
               row(
                   Container(
                     width: 20,
-                    height: 12,
-                    decoration: BoxDecoration(
-                        color: cs.secondary.withValues(alpha: 0.35),
-                        border: Border.all(color: cs.secondary)),
-                  ),
-                  l.mapKeyCoverage),
-              row(
-                  Container(
-                    width: 20,
                     height: 20,
                     decoration: BoxDecoration(
                         shape: BoxShape.circle,
@@ -871,7 +1049,6 @@ class _StreetMapViewState extends State<StreetMapView> {
   /// control can say so at a glance.
   bool _anyOverlayShown(MapsController? maps) =>
       _showDensity ||
-      _showCoverage ||
       (maps?.layers.any((EventLayer e) => e.visible) ?? false);
 
   /// Everything the map shows, in one sheet.
@@ -927,17 +1104,6 @@ class _StreetMapViewState extends State<StreetMapView> {
                       : null,
                   onChanged: (bool v) {
                     setSheet(() => _showDensity = v);
-                    setState(() {});
-                  },
-                ),
-                SwitchListTile(
-                  key: const ValueKey<String>('map-coverage-toggle'),
-                  value: _showCoverage,
-                  title: Text(l.mapCoverageShow,
-                      style: TextStyle(
-                          color: skin.color.fg, fontSize: skin.type.sizeBody)),
-                  onChanged: (bool v) {
-                    setSheet(() => _showCoverage = v);
                     setState(() {});
                   },
                 ),
@@ -1073,8 +1239,33 @@ class _StreetMapViewState extends State<StreetMapView> {
     final MapsController? maps = Provider.of<MapsController?>(context);
     // Fences are drawn when the app provides them; a harness that builds this
     // view on its own simply has none.
+    //
+    // **Read without listening, and subscribe to a signature instead.**
+    // `GeofenceController` ticks once a second and calls `notifyListeners()` on
+    // every sample, so watching it here rebuilt this entire view — the hex
+    // field, a polygon per cell, the vector layer and its tile provider — once
+    // a second, for ever, whether or not a fence existed. That is the
+    // out-of-memory and the "isn't responding" report: a full-screen rebuild
+    // per second that allocates thousands of objects and never lets the heap
+    // settle.
+    //
+    // The map draws exactly two things from the controller: the fences, and
+    // whether the reader is inside each one. So it selects that, and a sample
+    // that changes neither rebuilds nothing.
     final GeofenceController? geofences =
-        Provider.of<GeofenceController?>(context);
+        Provider.of<GeofenceController?>(context, listen: false);
+    context.select<GeofenceController?, String>((GeofenceController? g) {
+      if (g == null) return '';
+      final StringBuffer b = StringBuffer();
+      for (final StoredGeofence f in g.fences) {
+        b
+          ..write(f.id)
+          ..write(f.label)
+          ..write(f.radiusMeters)
+          ..write(g.isInside(f.id) ? '1' : '0');
+      }
+      return b.toString();
+    });
     final List<StoredGeofence> fences =
         geofences?.fences ?? const <StoredGeofence>[];
     final List<MapSource> sources = maps?.sources ?? kBuiltInSources;
@@ -1117,6 +1308,7 @@ class _StreetMapViewState extends State<StreetMapView> {
       phone: mc.phoneLocationFix,
       radio: mc.selfInfo,
       last: _saved,
+      fresh: _viewState?.freshView,
     );
     final bool hasPersonalPosition = start.source == MapCentreSource.phone ||
         start.source == MapCentreSource.radio;
@@ -1163,24 +1355,58 @@ class _StreetMapViewState extends State<StreetMapView> {
           ]
         : const <DensityPoint>[];
     // The field, not a scatter of boxes: `hexField` returns every hexagon that
-    // holds a node, each the same ground area within a zoom band, and the shade
+    // holds a node, each the same size on the glass, and the shade
     // comes from the count. The lattice is anchored to the visible box's own
     // north-west corner, so panning moves the field with the ground instead of
     // re-anchoring it on the operator's fix (which made the old squares step as
     // they walked).
     // ignore: avoid_print
 
-    final List<HexCell> hexes = densityPoints.isEmpty
-        ? const <HexCell>[]
-        : hexField(
-            points: densityPoints,
-            box: _fieldBox(densityPoints),
-            circumradiusMetres: _hexRadiusMetres,
-            includeEmpty: true,
-            // A 48 px hexagon tiles a phone screen into about four hundred, so
-            // the bound is the viewport rather than a budget for a scatter.
-            maxCells: 800,
-          );
+    // The field is memoised on the inputs that change the picture: the box, the
+    // cell size, the nodes in it, and the skin (the fill and the edge come from
+    // the palette). Everything else that rebuilds this screen reuses it.
+    final GeoBox fieldBox = _fieldBox(densityPoints);
+    final String hexKey = densityPoints.isEmpty
+        ? ''
+        : '${fieldBox.south},${fieldBox.west},${fieldBox.north},'
+            '${fieldBox.east}|$_hexRadiusMetres|${context.skin.preset.name}|'
+            '${_densitySignature(densityPoints)}';
+    if (hexKey != _hexKey) {
+      _hexKey = hexKey;
+      _hexCache = densityPoints.isEmpty
+          ? const <HexCell>[]
+          : hexField(
+              points: densityPoints,
+              box: fieldBox,
+              circumradiusMetres: _hexRadiusMetres,
+              includeEmpty: true,
+              // A 48 px hexagon tiles a phone screen into about four hundred,
+              // so the bound is the viewport rather than a budget for a scatter.
+              maxCells: 800,
+            );
+      _hexPolygons = <Polygon<HexCell>>[
+        for (final HexCell c in _hexCache)
+          Polygon<HexCell>(
+            // The cell's own corners, drawn with the longitude scale the
+            // lattice laid it out with. Recomputing them per latitude made a
+            // wide view separate its columns by up to forty percent.
+            points: c.corners,
+            hitValue: c,
+            // The fill carries the count and the ink; the *edge* is what makes
+            // it a field. An accent-coloured lattice over a satellite photograph
+            // disappeared into the vegetation it was measuring, so the line is
+            // the skin's foreground — the one colour guaranteed to differ from
+            // the ground it is drawn on — and the fill keeps the accent.
+            color: VizPalette.of(context.skin)
+                .accent
+                .withValues(alpha: hexAlpha(c.count)),
+            borderColor:
+                cs.onSurface.withValues(alpha: c.count == 0 ? 0.22 : 0.55),
+            borderStrokeWidth: c.count == 0 ? 0.7 : 1.1,
+          ),
+      ];
+    }
+    final List<HexCell> hexes = _hexCache;
     // The tap handler reads this, and it is the same list the layer draws, so
     // the cell that opens is the cell that was tapped.
     _densityCells = hexes;
@@ -1268,11 +1494,6 @@ class _StreetMapViewState extends State<StreetMapView> {
     // with no position is left out rather than pinned to our own fix: a bubble
     // at the wrong place is a worse answer than no bubble.
     final DateTime now = DateTime.now();
-    // One copy of the coverage record for the whole build. The getter returns an
-    // unmodifiable copy, so reading it twice per build copies a mesh-sized map
-    // twice.
-    final Map<String, int> coverage = mc.coverageCells;
-
     final List<MessageBubbleMark> bubbles = <MessageBubbleMark>[
       for (final MapEntry<String, DateTime> e in mc.recentSpeakers.entries)
         if (now.difference(e.value) <= MeshcoreController.recentSpeakerWindow)
@@ -1331,8 +1552,13 @@ class _StreetMapViewState extends State<StreetMapView> {
               // precision rather than the snapped default that belongs to
               // "here" (meshmore-places-spec.md §9).
               onTap: _onMapTap,
+              // Long-press is the map's one "make something here" gesture, and
+              // it already made a place. A fence is the other thing a reader
+              // draws on a map, so the gesture now asks which, rather than
+              // taking a second gesture that would fight the pan and the
+              // shell's horizontal page drag.
               onLongPress: (TapPosition _, LatLng point) =>
-                  _createPlace(context, point),
+                  _createHere(context, point),
               // R115 — the vector map is painted from this skin's tokens, so
               // the underlay has to be this skin's ground: a tile that has not
               // arrived yet must read as land in this skin, not as Studio's
@@ -1365,14 +1591,6 @@ class _StreetMapViewState extends State<StreetMapView> {
               // unmodifiable map on every call, and this read it twice per
               // rebuild — on a mesh that has heard a few thousand adverts that is
               // two full map copies for one layer.
-              if (coverage.isNotEmpty && _showCoverage)
-                PolygonLayer(
-                  polygons: coveragePolygons(
-                    cells: coverage,
-                    nowUnix: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-                    color: cs.secondary,
-                  ),
-                ),
               // The equal-area density grid: node counts in kilometre
               // squares, so the map can answer "how many per square km" the
               // way the radar cannot. Under the pins and the reach circles,
@@ -1381,29 +1599,11 @@ class _StreetMapViewState extends State<StreetMapView> {
               if (hexes.isNotEmpty && _densityCellsDrawn)
                 PolygonLayer<HexCell>(
                   // A continuous field rather than a scatter of boxes: every
-                  // hexagon is the same ground area at every zoom, and its shade
-                  // is its count. The skin's viz accent, not the theme's primary:
-                  // a cell drawn in primary over this skin's own basemap was
-                  // invisible on the phone.
-                  polygons: <Polygon<HexCell>>[
-                    for (final HexCell c in hexes)
-                      Polygon<HexCell>(
-                        points: hexCorners(c.centre, _hexRadiusMetres),
-                        hitValue: c,
-                        // The fill carries the count and the ink; the *edge* is
-                        // what makes it a field. An accent-coloured lattice over
-                        // a satellite photograph disappeared into the vegetation
-                        // it was measuring, so the line is the skin's foreground
-                        // — the one colour guaranteed to differ from the ground
-                        // it is drawn on — and the fill keeps the accent.
-                        color: VizPalette.of(context.skin)
-                            .accent
-                            .withValues(alpha: hexAlpha(c.count)),
-                        borderColor: cs.onSurface
-                            .withValues(alpha: c.count == 0 ? 0.22 : 0.55),
-                        borderStrokeWidth: c.count == 0 ? 0.7 : 1.1,
-                      ),
-                  ],
+                  // hexagon is the same size on the glass at every zoom, its
+                  // ground area is what the chip states, and its shade is its
+                  // count. Built once per change of the field, not once per
+                  // build: see [_hexPolygons].
+                  polygons: _hexPolygons,
                 ),
               // R61 — event maps (festival streets, courses, camps).
               const EventLayersOverlay(),
@@ -1432,28 +1632,22 @@ class _StreetMapViewState extends State<StreetMapView> {
                         borderColor: cs.tertiary.withValues(alpha: .75),
                         borderStrokeWidth: 1.4,
                       ),
-                  // A fence is drawn as its radius plus the margin band the
-                  // hysteresis actually uses: an entry is at 95 % of this
-                  // circle, a leave at 105 %, so the pair of rings is the
-                  // fence's real extent rather than a decoration.
-                  for (final StoredGeofence f in fences) ...<CircleMarker>[
-                    CircleMarker(
-                      point: LatLng(f.latitude, f.longitude),
-                      radius: f.radiusMeters,
-                      useRadiusInMeter: true,
-                      color: Colors.transparent,
-                      borderColor: cs.secondary.withValues(alpha: .85),
-                      borderStrokeWidth: 1.6,
+                  // A fence is a boundary that fires, so it is the loudest
+                  // thing on the map rather than the quietest. It was two
+                  // 1.6 px rings in the secondary colour with no fill, which
+                  // is invisible over a busy basemap: the one element that is
+                  // supposed to shout could not be seen at all.
+                  //
+                  // The fill makes the boundary an area, and the state
+                  // (`isInside`) is what changes it: standing inside a fence
+                  // is the thing the reader needs to know at a glance, and the
+                  // controller already computed it with nobody listening.
+                  for (final StoredGeofence f in fences)
+                    _fenceCircle(
+                      f,
+                      inside: geofences?.isInside(f.id) ?? false,
+                      alert: context.skin.color.alert,
                     ),
-                    CircleMarker(
-                      point: LatLng(f.latitude, f.longitude),
-                      radius: f.radiusMeters * 1.05,
-                      useRadiusInMeter: true,
-                      color: Colors.transparent,
-                      borderColor: cs.secondary.withValues(alpha: .35),
-                      borderStrokeWidth: 1.0,
-                    ),
-                  ],
                   // Reach estimates, drawn only where the screen can show
                   // them (see `peerReachRings` above).
                   ...peerReachRings,
@@ -1510,6 +1704,56 @@ class _StreetMapViewState extends State<StreetMapView> {
                 ),
               ),
               // Peer markers.
+              // Fence names above the pins, because a fence is a boundary the
+              // reader drew and a pin is a node that arrived: if the two
+              // collide, the reader's own label wins.
+              if (fences.isNotEmpty)
+                MarkerLayer(
+                  markers: <Marker>[
+                    for (final StoredGeofence f in fences)
+                      Marker(
+                        key: ValueKey<String>('fence-label-${f.id}'),
+                        point: LatLng(f.latitude, f.longitude),
+                        width: 140,
+                        height: 28,
+                        alignment: Alignment.center,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          // The label names one fence, so it opens that fence
+                          // rather than the list it shares with nineteen others.
+                          onTap: () => context
+                              .push('/settings/geofences?id=${f.id}'),
+                          child: IgnorePointer(
+                            child: Text(
+                              f.label,
+                              key: ValueKey<String>('fence-name-${f.id}'),
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: context.skin.color.alert,
+                                fontSize: context.skin.type.sizeSm,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: .5,
+                                // A halo in the skin's own ground, not a
+                                // black one: on a paper theme a dark halo
+                                // behind dark text is a smudge, and the point
+                                // of the halo is to separate the label from
+                                // whatever the basemap put under it.
+                                shadows: <Shadow>[
+                                  Shadow(
+                                    blurRadius: 3,
+                                    color: context.skin.color.base
+                                        .withValues(alpha: .85),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               MarkerLayer(
                 markers: <Marker>[
                   for (final DiscoveredNode n in withLoc)

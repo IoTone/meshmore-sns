@@ -105,8 +105,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('map-density-toggle')),
         findsOneWidget);
+    // No coverage switch: the quilt is off the map for good. What it shaded was
+    // our own trail plus the peers' own positions, and the record keeps its own
+    // screen at /settings/coverage.
     expect(find.byKey(const ValueKey<String>('map-coverage-toggle')),
-        findsOneWidget);
+        findsNothing);
 
     // The sheet is already open (above); switching the layer on is one tap, and
     // the sheet is dismissed afterwards so the map itself can be tapped.
@@ -172,9 +175,10 @@ void main() {
     // ignore: avoid_print
     print('PROBE after-tap texts=${t.widgetList<Text>(find.byType(Text)).map((Text x) => x.data).where((String? d) => d != null).take(14).toList()}');
     await t.pumpAndSettle();
-    expect(find.textContaining('so every cell covers'),
+    expect(find.textContaining('the same size on screen'),
         findsOneWidget,
-        reason: 'the sheet says what a square covers, at the size drawn');
+        reason: 'the sheet says what the cell is at the size drawn, and it is a '
+            'screen size now rather than a fixed ground area');
     semantics.dispose();
     await _drain(t, mc);
   });
