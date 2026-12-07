@@ -753,20 +753,42 @@ class _StatusRail extends StatelessWidget {
         spacing: 16,
         runSpacing: 6,
         children: <Widget>[
-          for (final ({String k, String v}) c in cells)
-            RichText(
-              text: TextSpan(
-                style: TextStyle(
-                    fontFamily: skin.type.monoFamily, fontSize: skin.type.sizeBody),
-                children: <TextSpan>[
-                  TextSpan(
-                      text: '${c.k} ',
+          // A table, not a sentence. These were `'label value'` in one
+          // RichText with a single space between them, so every figure sat one
+          // space after its own label and the column of values was ragged. A
+          // table with an intrinsic label column and a flexible value column
+          // puts every value on the panel's right edge, which is the rule the
+          // other dashboards follow, and it needs no width of its own.
+          Table(
+            columnWidths: const <int, TableColumnWidth>{
+              0: IntrinsicColumnWidth(),
+              1: FlexColumnWidth(),
+            },
+            children: <TableRow>[
+              for (final ({String k, String v}) c in cells)
+                TableRow(children: <Widget>[
+                  Padding(
+                    padding: EdgeInsets.only(right: skin.space.rowGap),
+                    child: Text(
+                      c.k,
                       style: TextStyle(
-                          color: skin.color.fgMuted, fontSize: skin.type.sizeMicro)),
-                  TextSpan(text: c.v, style: TextStyle(color: skin.color.fg)),
-                ],
-              ),
-            ),
+                          fontFamily: skin.type.wordsMono,
+                          color: skin.color.fgMuted,
+                          fontSize: skin.type.sizeMicro,
+                          letterSpacing: 1),
+                    ),
+                  ),
+                  Text(
+                    c.v,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                        fontFamily: skin.type.monoFamily,
+                        color: skin.color.fg,
+                        fontSize: skin.type.sizeBody),
+                  ),
+                ]),
+            ],
+          ),
           // Own pubkey — needed by anyone who wants to add you as a
           // contact before their DMs can route.
           MyPubkeyLine(

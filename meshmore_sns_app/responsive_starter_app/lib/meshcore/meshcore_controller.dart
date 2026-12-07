@@ -3,6 +3,7 @@
 import 'radio_lease.dart';
 import 'dart:async';
 
+import '../chat/reactions.dart';
 import '../util/mesh_log.dart';
 import '../util/prefs.dart';
 import 'dart:convert';
@@ -1330,7 +1331,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
 
   /// Whether a frame of [bytes] would fit inside the current window.
   bool canSpendAirtime(int bytes) =>
-      _airtime.quote(_airtimeEstimator.forBytes(bytes)).allowed;
+      _airtime.quote(airtimeEstimator.forBytes(bytes)).allowed;
 
   /// Changes the policy and persists it. The meter keeps its history: what has
   /// already been spent is a fact about the hour, not about the policy.
@@ -1343,7 +1344,12 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
 
   /// The exact time-on-air estimate for the radio that reports it, or the
   /// documented flat figure until the first self-info arrives.
-  AirtimeEstimator get _airtimeEstimator {
+  ///
+  /// Public because the media path needs it too: the photo composer was built
+  /// with the flat 4 ms/byte figure, which is calibrated to the USA/Canada
+  /// preset and understates a slow preset by an order of magnitude, so the cost
+  /// line a reader saw before spending the airtime was wrong.
+  AirtimeEstimator get airtimeEstimator {
     final SelfInfo? si = selfInfo;
     if (si != null) {
       final AirtimeEstimator? exact = loraEstimator(
@@ -1488,7 +1494,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
 
   Future<void> send(Uint8List frame, {bool gated = false}) async {
     final bool ota = frame.isNotEmpty && isOverTheAir(frame[0]);
-    final Duration cost = ota ? _airtimeEstimator.forBytes(frame.length) : Duration.zero;
+    final Duration cost = ota ? airtimeEstimator.forBytes(frame.length) : Duration.zero;
     if (gated && !_airtime.quote(cost).allowed) {
       _airtimeRefusals++;
       notifyListeners();
@@ -1595,6 +1601,67 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
             ));
     _channelDataTail = result.then<void>((_) {}, onError: (Object _) {});
     return result;
+  }
+
+  /// Send a raw record to one contact over a known path (`0x19`).
+  ///
+  /// This is the only frame that cannot be flooded: the firmware requires a
+  /// path and answers `ERR_CODE_UNSUPPORTED_CMD` for a flood
+  /// (`MyMesh.cpp:1519-1533`). That is exactly what a picture needs, because a
+  /// photo must never be broadcast to a channel. A caller with no path has no
+  /// way to send, which is the honest answer rather than a flood.
+  ///
+  /// Serialised with the channel datagrams: the radio's answer carries no tag,
+  /// so two in flight could not be told apart.
+  Future<ChannelDataSendResult> sendRawData({
+    required List<int> path,
+    required List<int> payload,
+  }) {
+    final Future<ChannelDataSendResult> result =
+        _channelDataTail.then((_) => _sendRawData(path: path, payload: payload));
+    _channelDataTail = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  Future<ChannelDataSendResult> _sendRawData({
+    required List<int> path,
+    required List<int> payload,
+  }) async {
+    if (!isReady) {
+      return const ChannelDataSendResult(ChannelDataSendStatus.notReady);
+    }
+    final Uint8List frame;
+    try {
+      frame = MeshcoreFrameCodec.sendRawData(path: path, payload: payload);
+    } on ChannelDataException catch (e) {
+      return ChannelDataSendResult(
+        ChannelDataSendStatus.refusedLocally,
+        refusal: e.refusal,
+      );
+    }
+    final Completer<MeshcoreInbound> answer = Completer<MeshcoreInbound>();
+    _channelDataAnswer = answer;
+    _registerMarker(_channelDataMarker, CommandAnswer.ok);
+    try {
+      await send(frame, gated: true);
+      final MeshcoreInbound reply = await answer.future
+          .timeout(_channelDataTimeoutOverride ?? _channelDataTimeout);
+      if (reply is OkFrame) {
+        return const ChannelDataSendResult(ChannelDataSendStatus.accepted);
+      }
+      return ChannelDataSendResult(
+        ChannelDataSendStatus.refusedByRadio,
+        errorCode: reply is ErrorFrame ? reply.code : null,
+      );
+    } on TimeoutException {
+      return const ChannelDataSendResult(ChannelDataSendStatus.noAnswer);
+    } catch (_) {
+      // A throw from the link is the link being gone, which the caller reads
+      // the same way as no answer: the record may or may not have gone out.
+      return const ChannelDataSendResult(ChannelDataSendStatus.noAnswer);
+    } finally {
+      _channelDataAnswer = null;
+    }
   }
 
   Future<ChannelDataSendResult> _sendChannelData({
@@ -3423,6 +3490,97 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     }
   }
 
+  /// Reacts to one message with [emoji], in MeshCore One's format.
+  ///
+  /// A channel reaction names the sender, because a channel line carries no key
+  /// and the hash is salted with it. A direct reaction does not, because the
+  /// envelope already says who sent it. The row is updated locally as well, so
+  /// the reactor sees the reaction without waiting for its own line to come
+  /// back from the mesh.
+  Future<bool> reactTo(ChatMessage target, String emoji) async {
+    if (!isReady) return false;
+    final bool dm = target.peerPubKeyHex != null;
+    final String hash = Reactions.hashFor(
+      timestampSeconds: target.at.millisecondsSinceEpoch ~/ 1000,
+      text: target.text,
+    );
+    final String? own = selfInfo?.name;
+    final String line = dm
+        ? Reactions.encodeDirect(emoji: emoji, hash: hash)
+        : Reactions.encodeChannel(
+            // The name in the line is the **target message's sender**, not the
+            // reactor: MeshCore One puts it there because a channel line carries
+            // no key and the reader needs to know which author's message the
+            // hash was taken over. Writing the reactor's own name made every
+            // reaction this app sent unmatchable by the clients that follow the
+            // convention.
+            senderName: _senderNameOf(target) ?? own ?? '?',
+            emoji: emoji,
+            hash: hash,
+          );
+    final bool sent = dm
+        ? await sendDirectText(target.peerPubKeyHex!, line) != null
+        : await sendChannelTextTo(target.channelIdx, line) != null;
+    if (!sent) return false;
+    final List<String?> who = target.reactions.putIfAbsent(emoji, () => <String?>[]);
+    if (!who.contains(own)) who.add(own);
+    _persistChat();
+    _invalidateMessagesCache(target.channelIdx);
+    notifyListeners();
+    return true;
+  }
+
+  /// Reactions heard for a message this window no longer holds.
+  int _reactionsWithoutTarget = 0;
+  int get reactionsWithoutTarget => _reactionsWithoutTarget;
+
+  /// Folds a reaction into the message it names.
+  ///
+  /// Returns false when nothing in this channel matches the hash, which is the
+  /// common case for a client that did not hold the original message: the line
+  /// is then kept as an ordinary message rather than swallowed.
+  bool _applyReaction(
+    int channelIdx,
+    String? peerHex,
+    ({String hash, String emoji, String? senderName, bool isOpen}) rx,
+  ) {
+    for (int i = _messages.length - 1; i >= 0; i--) {
+      final ChatMessage m = _messages[i];
+      if (m.channelIdx != channelIdx) continue;
+      if ((m.peerPubKeyHex ?? '') != (peerHex ?? '')) continue;
+      final String hash = Reactions.hashFor(
+        timestampSeconds: m.at.millisecondsSinceEpoch ~/ 1000,
+        text: m.text,
+      );
+      if (hash != rx.hash) continue;
+      // The hash names the text and the second. In a channel the sender is
+      // carried beside it, so two people who typed the same words at the same
+      // second are told apart here rather than colliding.
+      if (peerHex == null &&
+          rx.senderName != null &&
+          rx.senderName != _senderNameOf(m)) {
+        continue;
+      }
+      final List<String?> who = m.reactions.putIfAbsent(rx.emoji, () => <String?>[]);
+      final String? tag = rx.senderName;
+      if (!who.contains(tag)) who.add(tag);
+      _persistChat();
+      _invalidateMessagesCache(m.channelIdx);
+      return true;
+    }
+    return false;
+  }
+
+  /// The name this app shows for a channel message's sender, which is the salt
+  /// MeshCore One's hash uses.
+  ///
+  /// A channel message carries no key, so the only handle on the sender is the
+  /// name its own text starts with (`Name: body`), which is exactly what the
+  /// chat row displays. Our own rows are salted with our own name, because that
+  /// is what the other clients will read off the line we send.
+  String? _senderNameOf(ChatMessage m) =>
+      m.outgoing ? selfInfo?.name : parseChannelSenderName(m.text);
+
   void _ingestChat(MeshcoreInbound f) {
     if (f is ChannelMessageFrame) {
       final ChannelMessage cm = f.message;
@@ -3438,6 +3596,25 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
       if (!_channels.containsKey(cm.channelIdx)) {
         _channels[cm.channelIdx] = 'CH ${cm.channelIdx}';
         _invalidateChannelsCache();
+      }
+      // A reaction names another message by hash, and is folded into it rather
+      // than appended: a thread of one-emoji lines is not what a reader wants.
+      // The hash is salted with the sender's name in a channel, which is what
+      // the line itself carries (`@[name]emoji\nhash`).
+      final ({String hash, String emoji, String? senderName, bool isOpen})? rx =
+          Reactions.parse(cm.text);
+      if (rx != null && _applyReaction(cm.channelIdx, null, rx)) {
+        notifyListeners();
+        return;
+      }
+      if (rx != null) {
+        // A reaction whose target is not in this window is not a message: the
+        // line is an emoji and a hash, and showing it as chat text is what a
+        // stock client does and what makes a thread unreadable. It is counted
+        // instead, so the loss is visible in Diagnostics rather than silent.
+        _reactionsWithoutTarget++;
+        notifyListeners();
+        return;
       }
       final ChatMessage m = ChatMessage(
         channelIdx: cm.channelIdx,
@@ -3753,10 +3930,25 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   Stream<ChannelDatagram> get channelDatagramStream =>
       _channelDatagramStream.stream;
 
+  /// Every raw-custom packet the radio hears (`PUSH_CODE_RAW_DATA`, 0x84).
+  ///
+  /// This is the carrier for a picture fetched by request: the firmware refuses
+  /// to flood a raw record, so anything on this stream came to us on a path and
+  /// was addressed to us. It carries no sender identity, which is why the fetch
+  /// plane names the requester in its request rather than the sender.
+  Stream<Uint8List> get incomingRawData => _rawDataStream.stream;
+  final StreamController<Uint8List> _rawDataStream =
+      StreamController<Uint8List>.broadcast();
+
   /// Datagrams whose type this build does not interpret. They are still
   /// delivered; the count exists so diagnostics can show that a payload
   /// arrived and was not understood, instead of the two cases looking alike.
   int get channelDatagramsUnrecognised => _channelDatagramsUnrecognised;
+
+  void _publishRawData(MeshcoreInbound f) {
+    if (f is! RawDataFrame) return;
+    if (!_rawDataStream.isClosed) _rawDataStream.add(f.payload);
+  }
 
   void _ingestChannelData(MeshcoreInbound f) {
     if (f is! ChannelDataFrame) return;
@@ -3868,6 +4060,19 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   /// "in range" is correct even when SET_DEVICE_TIME was rejected.
   int _deviceClockOffsetSec = 0;
 
+  /// The radio's own clock as it last reported it, or null before it answers.
+  int? _lastDeviceUnix;
+
+  /// Whether the radio's clock has never been set.
+  ///
+  /// A MeshCore radio with no battery-backed clock boots to a fixed early date,
+  /// and every time it reports is then wrong. This is the signal the dashboard's
+  /// degraded banner needs and did not have: it hardcoded "clock is fine", so a
+  /// radio whose clock never moved reported times nobody could trust and said
+  /// nothing about it.
+  bool get radioClockUnset =>
+      _lastDeviceUnix != null && _lastDeviceUnix! < 946684800;
+
   void _requestDeviceTime() {
     unawaited(
         send(MeshcoreFrameCodec.getDeviceTime()).catchError((_) {}));
@@ -3882,6 +4087,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   void _trackDeviceClock(MeshcoreInbound f) {
     if (f is! CurrentTimeFrame || f.unixSeconds <= 0) return;
     final int phoneNow = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    _lastDeviceUnix = f.unixSeconds;
     _deviceClockOffsetSec = phoneNow - f.unixSeconds;
     // The device is a couple of seconds behind: offer the phone's clock. A
     // device that is ahead is left alone, because the firmware would refuse.
@@ -6602,6 +6808,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
       _ingestNode,
       _ingestChat,
       _ingestChannelData,
+      _publishRawData,
       _trackMessageHeat,
       _trackDelivery,
       _logEvent,

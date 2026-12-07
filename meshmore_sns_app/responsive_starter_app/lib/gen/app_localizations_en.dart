@@ -644,6 +644,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Opens the issue tracker with the app and radio details filled in. Nothing is sent unless you send it there.';
 
   @override
+  String get creditsTitle => 'Credits';
+
+  @override
+  String get creditsIntro =>
+      'Everything this app is built out of, in one list. Each row names the component, its licence and where it comes from.';
+
+  @override
   String get aboutLicensesButton => 'Open-source licenses & attributions';
 
   @override
@@ -5065,6 +5072,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'A check-in needs a connected radio and the radio\'s name.';
 
   @override
+  String photoAnnounceLoad(Object n) {
+    return 'Load · $n packets';
+  }
+
+  @override
+  String get photoAnnouncePreviewOnly => 'Preview only';
+
+  @override
+  String get photoAnnounceLoaded => 'Loaded';
+
+  @override
+  String get photoAnnounceTitle => 'Photo';
+
+  @override
   String get mediaComposerTitle => 'Send a photo';
 
   @override
@@ -5131,6 +5152,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mediaClose => 'Close';
+
+  @override
+  String get mediaFullPictureOnChannel =>
+      'A picture is announced with one small preview and then sent to one person who asks for it. It is never broadcast to a channel.';
 
   @override
   String get mediaOffOnPublic =>
@@ -5761,6 +5786,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppGroupSound => 'Reading and sound';
 
   @override
+  String get settingsPhotoColorTitle => 'Send photos in colour';
+
+  @override
+  String get settingsPhotoColorSub =>
+      'Off sends a grey picture, which is about a third of the data.';
+
+  @override
   String get settingsAppGroupData => 'Data';
 
   @override
@@ -5878,7 +5910,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gridCompassCalibrating =>
-      'Turn the phone right round once to calibrate.';
+      'Flip the phone end over end a few times to calibrate.';
 
   @override
   String get gridCompassLowAccuracy =>
@@ -6746,7 +6778,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapKeyHeading => 'Which way the phone points';
 
   @override
-  String get mapKeyReach => 'Estimated reach of a peer';
+  String get mapKeyReach => 'How far away we heard a peer';
 
   @override
   String get mapKeyDensity => 'Nodes per cell';
@@ -6827,6 +6859,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get actionQuote => 'Quote this message';
+
+  @override
+  String get actionReact => 'React';
 
   @override
   String get actionReplyNoName => 'Reply';

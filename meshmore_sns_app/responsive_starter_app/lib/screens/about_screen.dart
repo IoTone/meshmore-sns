@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -112,14 +113,21 @@ class AboutScreen extends StatelessWidget {
                 style: TextStyle(
                     color: skin.color.fgMuted,
                     fontStyle: FontStyle.italic)),
-            // No "Terms & Conditions" line until U5 actually builds a terms
-            // page: the string said "wired in U5" and was visibly a note to
-            // self on a shipped About page (seen on the device).
+            // The terms and privacy text lives here, beside what the app is,
+            // because that is where a reader looks for it. It was on App
+            // settings, which is a page for things you change.
             SizedBox(height: skin.space.screenEdge),
             // R10 — the only route a defect has to a person who can fix it:
             // there is no crash reporter and no analytics. The issue is
             // assembled on the phone, redacted, and sent only if the user sends
             // it in the tracker.
+            MmAction(
+              key: const ValueKey<String>('about-terms'),
+              icon: Icons.privacy_tip_outlined,
+              label: l.termsSettingsRow,
+              onPressed: () => context.push('/settings/terms'),
+            ),
+            SizedBox(height: skin.space.rowGap),
             MmAction(
               icon: Icons.bug_report_outlined,
               label: l.aboutReportProblem,
@@ -143,17 +151,14 @@ class AboutScreen extends StatelessWidget {
                   : null,
             ),
             SizedBox(height: skin.space.rowGap),
+            // The app's own credits screen, not Flutter's licence page: that
+            // page groups by package and knows nothing about the native
+            // libraries, the fonts or the map data, which are the components
+            // with real obligations.
             MmAction(
               icon: Icons.description_outlined,
               label: l.aboutLicensesButton,
-              onPressed: () => showLicensePage(
-                context: context,
-                applicationName: l.appName,
-                applicationVersion: l.aboutVersion(app.getAppVersion()),
-                // The licence is the legal line now that the copyright notice
-                // is gone; the page still carries the attributions below.
-                applicationLegalese: l.aboutLicense,
-              ),
+              onPressed: () => context.push('/settings/credits'),
             ),
             SizedBox(height: skin.space.rowGap),
             Text(l.aboutAttributions,

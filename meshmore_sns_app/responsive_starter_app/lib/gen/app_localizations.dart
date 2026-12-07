@@ -1196,6 +1196,18 @@ abstract class AppLocalizations {
   /// **'Opens the issue tracker with the app and radio details filled in. Nothing is sent unless you send it there.'**
   String get aboutReportProblemSub;
 
+  /// No description provided for @creditsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Credits'**
+  String get creditsTitle;
+
+  /// No description provided for @creditsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything this app is built out of, in one list. Each row names the component, its licence and where it comes from.'**
+  String get creditsIntro;
+
   /// No description provided for @aboutLicensesButton.
   ///
   /// In en, this message translates to:
@@ -8542,6 +8554,30 @@ abstract class AppLocalizations {
   /// **'A check-in needs a connected radio and the radio\'s name.'**
   String get checkinNeedsRadio;
 
+  /// No description provided for @photoAnnounceLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Load · {n} packets'**
+  String photoAnnounceLoad(Object n);
+
+  /// No description provided for @photoAnnouncePreviewOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview only'**
+  String get photoAnnouncePreviewOnly;
+
+  /// No description provided for @photoAnnounceLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Loaded'**
+  String get photoAnnounceLoaded;
+
+  /// No description provided for @photoAnnounceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get photoAnnounceTitle;
+
   /// No description provided for @mediaComposerTitle.
   ///
   /// In en, this message translates to:
@@ -8649,6 +8685,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close'**
   String get mediaClose;
+
+  /// No description provided for @mediaFullPictureOnChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'A picture is announced with one small preview and then sent to one person who asks for it. It is never broadcast to a channel.'**
+  String get mediaFullPictureOnChannel;
 
   /// No description provided for @mediaOffOnPublic.
   ///
@@ -9628,6 +9670,18 @@ abstract class AppLocalizations {
   /// **'Reading and sound'**
   String get settingsAppGroupSound;
 
+  /// No description provided for @settingsPhotoColorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send photos in colour'**
+  String get settingsPhotoColorTitle;
+
+  /// No description provided for @settingsPhotoColorSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Off sends a grey picture, which is about a third of the data.'**
+  String get settingsPhotoColorSub;
+
   /// No description provided for @settingsAppGroupData.
   ///
   /// In en, this message translates to:
@@ -9847,7 +9901,7 @@ abstract class AppLocalizations {
   /// No description provided for @gridCompassCalibrating.
   ///
   /// In en, this message translates to:
-  /// **'Turn the phone right round once to calibrate.'**
+  /// **'Flip the phone end over end a few times to calibrate.'**
   String get gridCompassCalibrating;
 
   /// No description provided for @gridCompassLowAccuracy.
@@ -11275,7 +11329,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapKeyReach.
   ///
   /// In en, this message translates to:
-  /// **'Estimated reach of a peer'**
+  /// **'How far away we heard a peer'**
   String get mapKeyReach;
 
   /// No description provided for @mapKeyDensity.
@@ -11373,6 +11427,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Quote this message'**
   String get actionQuote;
+
+  /// No description provided for @actionReact.
+  ///
+  /// In en, this message translates to:
+  /// **'React'**
+  String get actionReact;
 
   /// No description provided for @actionReplyNoName.
   ///

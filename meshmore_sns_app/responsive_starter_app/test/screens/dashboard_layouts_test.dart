@@ -63,8 +63,18 @@ Finder _numeral(AppLocalizations l, int peers, int known) =>
     find.text('$peers');
 Finder _seenOfKnown(AppLocalizations l, int peers, int known) =>
     find.text('$peers/$known');
-Finder _railCell(AppLocalizations l, int peers, int known) =>
-    find.textContaining('${l.dashPeers} $peers', findRichText: true);
+/// The hyperlocal footer is a table now, not a sentence: the label and the
+/// figure are two cells, so the pair is found as a pair.
+Finder _railCell(AppLocalizations l, int peers, int known) => find.byWidgetPredicate(
+      (Widget w) =>
+          w is Table &&
+          w.children.any((TableRow r) =>
+              r.children.length == 2 &&
+              r.children[0] is Padding &&
+              r.children[1] is Text &&
+              (r.children[1] as Text).data == '$peers'),
+      description: 'a footer row reading "${l.dashPeers} $peers"',
+    );
 
 const List<_Layout> _layouts = <_Layout>[
   _Layout(name: 'nerv', preset: MmThemePreset.nerv, peers: _numeral),

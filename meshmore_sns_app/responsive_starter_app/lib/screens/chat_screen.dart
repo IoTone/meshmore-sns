@@ -27,6 +27,10 @@ import '../cue/cue_service.dart';
 import '../gen/app_localizations.dart';
 import '../media/media_codec.dart';
 import '../media/media_composer.dart';
+import '../media/media_fetch_service.dart';
+import '../media/media_offer.dart';
+import '../media/media_photo.dart';
+import '../media/mp1.dart';
 import '../media/media_inbox.dart';
 import '../media/media_transfer.dart';
 import '../media/photo_inbox.dart';
@@ -38,7 +42,6 @@ import '../voice/voice_inbox.dart';
 import '../voice/voice_notes_sheet.dart';
 import 'channel_create_sheet.dart';
 import '../voice/voice_playback.dart';
-import '../meshcore/airtime.dart';
 import '../meshcore/block_filter.dart';
 import '../meshcore/block_store.dart';
 import '../meshcore/chat_message.dart';
@@ -60,6 +63,8 @@ import '../theme/mm_skin.dart';
 import '../theme/mm_tokens.dart';
 import '../tts/tts_controller.dart';
 import '../ui/mm_components.dart';
+import '../util/provider_lookup.dart';
+import '../ui/mp1_preview.dart';
 import '../ui/mm_scaffold.dart';
 import '../util/clock_model.dart';
 import '../util/share.dart';
@@ -108,10 +113,16 @@ class _ChatScreenState extends State<ChatScreen>
   bool _nearWarned = false;
 
   /// The media path for this tab: one codec, one estimate, one receiver.
-  /// Built once so a photo send does not reload the native library per tap.
-  final MediaTransferService _media = MediaTransferService(
+  ///
+  /// `late final` so the estimate can be the radio's own: this was built with
+  /// the flat 4 ms/byte figure, which is calibrated to the USA/Canada preset and
+  /// understates a slow preset by an order of magnitude, so the cost line a
+  /// reader saw before spending the airtime was wrong by that factor. The
+  /// estimator is read once, on the first send, by which time the radio has
+  /// reported its parameters in any normal session.
+  late final MediaTransferService _media = MediaTransferService(
     codec: const AvifMediaCodec(),
-    estimator: const AirtimeEstimator(),
+    estimator: context.read<MeshcoreController>().airtimeEstimator,
     clock: DateTime.now,
   );
 
@@ -693,6 +704,10 @@ class _ChatScreenState extends State<ChatScreen>
       case ChatAction.copy:
         await copyMessageToClipboard(context, m);
         break;
+      case ChatAction.react:
+        final String? emoji = await pickReaction(context);
+        if (emoji != null && mounted) await mc.reactTo(m, emoji);
+        break;
       case ChatAction.forward:
         await forwardMessage(context, mc, m);
         break;
@@ -1177,6 +1192,10 @@ class _ChatScreenState extends State<ChatScreen>
           HistoryUnreadableNotice(onRestore: () => _restoreFromExport(mc)),
           HistoryRetentionNotice(dropped: dropped),
 
+          // Photos announced on this channel that nobody has asked for yet.
+          // One preview, one line, one action: the pixels are a tap away and
+          // they will arrive as a direct record, never as a flood.
+          _PhotoAnnouncementStrip(channelIdx: mc.activeChannel),
           // Message list (active channel) + R29 jump-to-newest pill.
           Expanded(
             child: Stack(
@@ -1368,11 +1387,18 @@ class _ChatScreenState extends State<ChatScreen>
                       kNoMediaPhotoSource,
                   channelPsk: m.channelPsk(m.activeChannel),
                   byteBudget: MediaSendSize.standard.budgetBytes,
+                  // The preview carries MeshPix's data type, so a MeshPix user
+                  // sees our announcement and we see theirs.
                   sendBlob: (Uint8List blob) => m.sendChannelData(
                     channelIdx: m.activeChannel,
-                    dataType: kChannelDataTypeDev,
+                    dataType: kMp1DataType,
                     blob: blob,
                   ),
+                  // The app provides one store for the session. A harness that
+                  // pumps this screen without it still gets a working sheet:
+                  // the offers simply live as long as the composer.
+                  offers: readOrNull<MediaOfferStore>(context) ??
+                      MediaOfferStore(),
                 )
             : null,
         icon: const Icon(Icons.add_photo_alternate_outlined),
@@ -1503,12 +1529,14 @@ class _MessageRowState extends State<_MessageRow> {
     // does not rebuild the list.
     final String? suggested = context.select<MeshcoreController, String?>(
         (MeshcoreController mc) => mc.placeSuggestionFor(m));
-    if (suggested == null) return row;
+    final Widget? chips = m.reactions.isEmpty ? null : _ReactionChips(m.reactions);
+    if (suggested == null && chips == null) return row;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         row,
-        PlaceSuggestionLine(message: m, name: suggested),
+        if (chips != null) chips,
+        if (suggested != null) PlaceSuggestionLine(message: m, name: suggested),
       ],
     );
   }
@@ -1705,6 +1733,18 @@ class _MessageRowState extends State<_MessageRow> {
                 : _compactSince(AppLocalizations.of(context), sinceLast!),
           );
 
+    // The action button sits in the free space beside the field, on the same
+    // side as the name tag for an incoming message and on the far side for our
+    // own. Long-press still works; this is the visible, accessible path.
+    final Widget actions = IconButton(
+      tooltip: AppLocalizations.of(context).chatMessageActions,
+      iconSize: 16,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      onPressed: _revealThenAct,
+      icon: Icon(Icons.more_vert, color: skin.color.fgMuted),
+    );
+
     final List<Widget> cells = <Widget>[
       Flexible(
         child: ConstrainedBox(
@@ -1713,6 +1753,8 @@ class _MessageRowState extends State<_MessageRow> {
           child: field,
         ),
       ),
+      const SizedBox(width: 4),
+      actions,
       if (tag != null) ...<Widget>[const SizedBox(width: 6), tag],
     ];
 
@@ -1760,15 +1802,37 @@ class _MessageRowState extends State<_MessageRow> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                if (sender != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: Text(sender,
-                        style: TextStyle(
-                            color: senderColor,
-                            fontSize: skin.type.sizeSm,
-                            fontWeight: FontWeight.w700)),
-                  ),
+                // A visible way to act. The log mode has had this button since
+                // R20; the bubble and block modes were long-press only, which
+                // leaves three of eleven presets with no discoverable action and
+                // no accessible alternative to the gesture.
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (sender != null)
+                      Flexible(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: Text(sender,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: senderColor,
+                                  fontSize: skin.type.sizeSm,
+                                  fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    IconButton(
+                      tooltip: AppLocalizations.of(context).chatMessageActions,
+                      iconSize: 16,
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
+                      onPressed: _revealThenAct,
+                      icon: Icon(Icons.more_vert, color: metaColor),
+                    ),
+                  ],
+                ),
                 Text(body,
                     style: TextStyle(
                         color: bodyColor,
@@ -2089,3 +2153,121 @@ class _UnreadBadge extends StatelessWidget {
 
 /// The passphrase a thread export travels with. The store's own key never
 /// leaves the Keystore, so a file that must open years later carries its own.
+
+/// The previews this session heard on one channel, newest first.
+///
+/// A picture on a mesh is announced, not sent: the sender spends one datagram
+/// on a 24x24 palette preview and keeps the pixels for whoever asks. That makes
+/// this strip the door to every photo on the channel, and the only thing that
+/// has to be on screen for the model to work.
+class _PhotoAnnouncementStrip extends StatelessWidget {
+  const _PhotoAnnouncementStrip({required this.channelIdx});
+
+  final int channelIdx;
+
+  @override
+  Widget build(BuildContext context) {
+    final MediaFetchService? fetch = watchOrNull<MediaFetchService>(context);
+    if (fetch == null) return const SizedBox.shrink();
+    final List<PhotoAnnouncement> here = fetch.announcements
+        .where((PhotoAnnouncement a) => a.channelIdx == channelIdx)
+        .toList()
+        .reversed
+        .toList();
+    if (here.isEmpty) return const SizedBox.shrink();
+    final AppLocalizations l = AppLocalizations.of(context);
+    final MmSkin skin = context.skin;
+    return SizedBox(
+      // Two 56 dp thumbnails plus the gap the row is built around.
+      height: skin.space.step(9) * 2 + skin.space.rowGap,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.symmetric(horizontal: skin.space.rowInset),
+        itemCount: here.length,
+        separatorBuilder: (_, __) => SizedBox(width: skin.space.rowGap),
+        itemBuilder: (BuildContext c, int i) {
+          final PhotoAnnouncement a = here[i];
+          return InkWell(
+            key: ValueKey<String>('photo-announce-${a.id}'),
+            onTap: () => fetch.request(id: a.id, channelIdx: channelIdx),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                // Once the pixels arrive the thumbnail is the picture, not the
+                // palette preview.
+                if (fetch.loaded[a.id] case final MediaPhoto photo)
+                  RgbaThumbnail(photo: photo, size: 56)
+                else
+                  Mp1PreviewImage(image: a.image, size: 56),
+                SizedBox(width: skin.space.rowGap),
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(l.photoAnnounceTitle,
+                        style: TextStyle(
+                            color: skin.color.fg,
+                            fontSize: skin.type.sizeBody)),
+                    Text(
+                      fetch.loaded.containsKey(a.id)
+                          ? l.photoAnnounceLoaded
+                          : a.upgradeChunks == 0
+                              ? l.photoAnnouncePreviewOnly
+                              : l.photoAnnounceLoad(a.upgradeChunks),
+                      style: TextStyle(
+                          color: skin.color.fgMuted,
+                          fontSize: skin.type.sizeSm),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The reactions on one message, under the row it belongs to.
+///
+/// A count rather than a list of names: on a 320 dp row three names is not a
+/// chip, it is a paragraph, and the sheet that opens on tap is where the names
+/// belong. The sender is null for MeshCore Open's shorthand, which carries no
+/// identity, so the count is all the information there is.
+class _ReactionChips extends StatelessWidget {
+  const _ReactionChips(this.reactions);
+
+  final Map<String, List<String?>> reactions;
+
+  @override
+  Widget build(BuildContext context) {
+    final MmSkin skin = context.skin;
+    return Padding(
+      padding: EdgeInsets.only(left: skin.space.rowInset, top: skin.space.rowGap),
+      child: Wrap(
+        spacing: skin.space.rowGap,
+        runSpacing: skin.space.insideText,
+        children: <Widget>[
+          for (final MapEntry<String, List<String?>> e in reactions.entries)
+            Container(
+              key: ValueKey<String>('reaction-${e.key}'),
+              padding: EdgeInsets.symmetric(
+                  horizontal: skin.space.labelToControl,
+                  vertical: skin.space.insideText),
+              decoration: ShapeDecoration(
+                color: skin.color.surfaceAlt,
+                shape: mmShapeBorder(skin.shape,
+                    side: BorderSide(color: skin.color.line)),
+              ),
+              child: Text(
+                e.value.length > 1 ? '${e.key} ${e.value.length}' : e.key,
+                style: TextStyle(
+                    color: skin.color.fg, fontSize: skin.type.sizeBody),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

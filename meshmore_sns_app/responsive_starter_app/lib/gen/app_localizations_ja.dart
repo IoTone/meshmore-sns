@@ -614,6 +614,13 @@ class AppLocalizationsJa extends AppLocalizations {
       'アプリとラジオの情報を入れた状態で課題トラッカーを開きます。そこで送信するまで何も送られません。';
 
   @override
+  String get creditsTitle => 'クレジット';
+
+  @override
+  String get creditsIntro =>
+      'このアプリを構成するすべてのものを1つの一覧にしています。各行にコンポーネント名、ライセンス、出典を記載しています。';
+
+  @override
   String get aboutLicensesButton => 'オープンソースライセンスと権利表示';
 
   @override
@@ -4863,6 +4870,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get checkinNeedsRadio => 'チェックインには無線の接続と無線の名前が必要です。';
 
   @override
+  String photoAnnounceLoad(Object n) {
+    return '受信 · $n パケット';
+  }
+
+  @override
+  String get photoAnnouncePreviewOnly => 'プレビューのみ';
+
+  @override
+  String get photoAnnounceLoaded => '受信済み';
+
+  @override
+  String get photoAnnounceTitle => '写真';
+
+  @override
   String get mediaComposerTitle => '写真を送る';
 
   @override
@@ -4925,6 +4946,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mediaClose => '閉じる';
+
+  @override
+  String get mediaFullPictureOnChannel =>
+      '写真は小さなプレビューで通知され、希望した1人にのみ送信されます。チャンネルにブロードキャストされることはありません。';
 
   @override
   String get mediaOffOnPublic =>
@@ -5514,6 +5539,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAppGroupSound => '表示と音';
 
   @override
+  String get settingsPhotoColorTitle => '写真をカラーで送る';
+
+  @override
+  String get settingsPhotoColorSub => 'オフにするとグレースケールで送信し、データ量は約3分の1になります。';
+
+  @override
   String get settingsAppGroupData => 'データ';
 
   @override
@@ -5630,7 +5661,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nodeDetailAltitudeNotReported => '報告されません';
 
   @override
-  String get gridCompassCalibrating => '較正のため、端末を一度ぐるりと回してください。';
+  String get gridCompassCalibrating => '較正のため、端末を何度か裏返してください。';
 
   @override
   String get gridCompassLowAccuracy => '端末の方位精度が低い状態です。一度ぐるりと回してください。';
@@ -6461,7 +6492,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mapKeyHeading => '端末が向いている方向';
 
   @override
-  String get mapKeyReach => '相手の推定到達距離';
+  String get mapKeyReach => 'ピアを聞き取れた距離';
 
   @override
   String get mapKeyDensity => 'セルあたりのノード数';
@@ -6541,6 +6572,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get actionQuote => 'このメッセージを引用';
+
+  @override
+  String get actionReact => 'リアクション';
 
   @override
   String get actionReplyNoName => '返信';
