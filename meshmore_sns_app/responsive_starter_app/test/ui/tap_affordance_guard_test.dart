@@ -61,13 +61,21 @@ void main() {
     'lib/screens/diagnostics_screen.dart': 3,
     'lib/screens/fabric_survey_view.dart': 0,
     // One dialog action row: the full-legend close button.
-    'lib/screens/grid_screen.dart': 1,
+    // Two now: the existing one, and the connect action the "not connected"
+    // strip carries (a state that offers no way out is a dead end).
+    'lib/screens/grid_screen.dart': 2,
     'lib/screens/first_run_intro_screen.dart': 1,
     'lib/screens/maps/maps_screen.dart': 6,
     'lib/screens/meshbook_view.dart': 0,
     'lib/screens/network_detail_screen.dart': 2,
     'lib/screens/node_detail_sheet.dart': 4,
-    'lib/screens/nodes_screen.dart': 1,
+    // Two now: the existing one, and the connect action on the offline status
+    // line (a line that says "not connected" and does nothing is the dead end a
+    // reader meets first in the app).
+    'lib/screens/nodes_screen.dart': 2,
+    // The connect action on the tools' offline notice: one notice widget, so one
+    // site, and a tool that says "not connected" now says where to fix it.
+    'lib/screens/tools/tool_widgets.dart': 1,
     'lib/screens/pair_radio_screen.dart': 1,
     'lib/screens/sos_screen.dart': 1,
     'lib/screens/terms_screen.dart': 1,

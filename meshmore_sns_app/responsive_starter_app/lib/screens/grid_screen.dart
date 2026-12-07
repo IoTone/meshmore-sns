@@ -5,7 +5,7 @@ import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../gen/app_localizations.dart';
@@ -27,8 +27,8 @@ import 'grid_notice.dart';
 import 'grid_prefs_store.dart';
 import '../maps/compass.dart';
 import '../maps/radar_scale.dart';
-import '../maps/cardinal_click.dart';
 import '../theme/viz_palette.dart';
+import '../util/mm_format.dart';
 import 'weather_view.dart';
 import '../ui/mm_shape.dart';
 import 'package:meshcore/meshcore.dart';
@@ -395,30 +395,10 @@ class _GridScreenState extends State<GridScreen>
     super.dispose();
   }
 
-  /// A haptic click at each quarter turn, and nothing else.
-  ///
-  /// The dial answers "which way am I facing" for the eyes; a phone held at an
-  /// angle hides its own screen, so the owner asked for the same fact as a tick
-  /// under the thumb. It fires at the marks, not at a wobble — see
-  /// [CardinalClick] for why those are different questions.
-  final CardinalClick _cardinal = CardinalClick();
-
-  void _onHeading() {
-    final double? h = _compass.heading;
-    if (h == null) {
-      _cardinal.reset();
-      return;
-    }
-    // The dial still turns while this tab is off screen (the shared compass is
-    // one instance), but the click is for the person looking at it.
-    if (!(widget.isCurrent ?? true)) {
-      _cardinal.reset();
-      return;
-    }
-    if (_cardinal.update(h)) {
-      unawaited(HapticFeedback.selectionClick());
-    }
-  }
+  /// The compass listener exists for the redraw; the quarter-turn click lives in
+  /// `CompassHeading`, which is the one instance every dial shares, so a phone
+  /// turned on the dashboard or the map clicks there too.
+  void _onHeading() {}
 
   void _refreshSnapshot() {
     if (!mounted) return;
@@ -724,11 +704,10 @@ class _GridScreenState extends State<GridScreen>
     return radarRingStepMeters(km * 1000) * 3 / 1000;
   }
 
-  /// Pretty distance label for a scale stop (e.g. "25 m" / "5 km").
-  String _rangeValue(double km) {
-    if (km < 1) return '${(km * 1000).round()} m';
-    return '${km.toStringAsFixed(0)} km';
-  }
+  /// Pretty distance label for a scale stop (e.g. "25 m" / "5 km"), in the
+  /// reader's units.
+  String _rangeValue(double km) =>
+      MmFormat.step(km * 1000, prefs: context.formatPrefs);
 
   /// Cheap "did the live node list change" check for the
   /// auto-track-until-interaction path. We compare by length first
@@ -964,12 +943,16 @@ class _GridScreenState extends State<GridScreen>
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                ready && _plotsNodes
-                    ? l.gridStatusCounts(
-                        visible.length, mc.known.length, mc.favorites.length)
-                    : ready
-                        ? ''
-                        : l.gridStatusOffline,
+                // Offline is the strip's sentence below, with its action on it.
+                // Printing it twice on one screen — once muted here and once in
+                // the strip — was two ways of saying the same thing in the same
+                // column.
+                !ready
+                    ? ''
+                    : _plotsNodes
+                        ? l.gridStatusCounts(
+                            visible.length, mc.known.length, mc.favorites.length)
+                        : '',
                 style: TextStyle(
                     color: cs.onSurfaceVariant,
                     fontSize: context.skin.type.sizeBody),
@@ -979,7 +962,12 @@ class _GridScreenState extends State<GridScreen>
           // The radar says it in its own centre; every other view gets
           // the strip.
           if (!ready && _viewMode != _GridViewMode.radial)
-            _NotConnectedStrip(cs: cs, label: l.gridNotConnected),
+            _NotConnectedStrip(
+              cs: cs,
+              label: l.gridNotConnected,
+              action: l.chatConnectRadio,
+              onAction: () => context.push('/connect'),
+            ),
           // The picker drives mode; the body renders the chosen mode's widget
           // under its Swipe ⇄ Pan state (R109).
           Expanded(
@@ -1108,6 +1096,8 @@ class _GridScreenState extends State<GridScreen>
                                             // one of the marks it sweeps over.
                                             sweepColor: VizPalette.sweepFor(
                                                 context.skin),
+                                            format:
+                                                context.formatPrefs,
                                             subtle: cs.onSurface
                                                 .withValues(alpha: .12),
                                             ringStroke: cs.outline
@@ -1229,9 +1219,8 @@ class _GridLegend extends StatelessWidget {
             ],
           ),
         );
-    final String scaleValueDisplay = scaleKm < 1
-        ? '${(scaleKm * 1000).round()} m'
-        : '${scaleKm.toStringAsFixed(0)} km';
+    final String scaleValueDisplay =
+        MmFormat.step(scaleKm * 1000, prefs: context.formatPrefs);
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
@@ -1278,10 +1267,20 @@ class _GridLegend extends StatelessWidget {
 /// "Not Connected to Mesh" — centred on the empty radar, a strip atop
 /// every other view. Text + icon, never colour alone (R13).
 class _NotConnectedStrip extends StatelessWidget {
-  const _NotConnectedStrip({required this.cs, required this.label});
+  const _NotConnectedStrip({
+    required this.cs,
+    required this.label,
+    this.action,
+    this.onAction,
+  });
 
   final ColorScheme cs;
   final String label;
+
+  /// The way out, on the strip. A state that says "not connected" and offers
+  /// nothing is a dead end in the middle of a screen.
+  final String? action;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -1297,21 +1296,38 @@ class _NotConnectedStrip extends StatelessWidget {
         borderRadius: mmRadius(context, 8),
         border: Border.all(color: cs.error.withValues(alpha: .6)),
       ),
-      child: Row(
+      // The action sits on its own line rather than beside the label: at 320 dp
+      // with the text at 200 % the two together overflowed by 214 px, and a
+      // banner that clips its own way out is worse than a taller one.
+      child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(Icons.link_off, size: 18, color: cs.error),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              label,
-              style: TextStyle(
-                  color: cs.onSurface,
-                  fontSize: context.skin.type.sizeBodyLg,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1),
-            ),
+          Row(
+            children: <Widget>[
+              Icon(Icons.link_off, size: 18, color: cs.error),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                      color: cs.onSurface,
+                      fontSize: context.skin.type.sizeBodyLg,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1),
+                ),
+              ),
+            ],
           ),
+          if (action != null && onAction != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                key: const ValueKey<String>('grid-not-connected-connect'),
+                onPressed: onAction,
+                child: Text(action!),
+              ),
+            ),
         ],
       ),
     );
@@ -1332,6 +1348,7 @@ class _GridPainter extends CustomPainter {
     required this.sweep,
     required this.reduceMotion,
     required this.sweepColor,
+    required this.format,
     required this.accent,
     required this.subtle,
     required this.ringStroke,
@@ -1363,6 +1380,10 @@ class _GridPainter extends CustomPainter {
   /// The sweep's own colour: the hue opposite this skin's accent, so the hand of
   /// the clock is never mistaken for a node.
   final Color sweepColor;
+
+  /// The reader's units, so a ring label says miles where the reader reads miles.
+  final FormatPrefs? format;
+
   final Color accent;
   final Color subtle;
   final Color ringStroke;
@@ -1510,7 +1531,8 @@ class _GridPainter extends CustomPainter {
     // typical fleets.
     for (final double f in ringFracs) {
       // The rim is three whole steps, so each label lands on one.
-      final String label = radarDistanceLabel(scaleKm * f * 1000);
+      final String label =
+          radarDistanceLabel(scaleKm * f * 1000, prefs: format);
       final TextPainter tp = TextPainter(
         text: TextSpan(
           text: label,
@@ -1526,38 +1548,21 @@ class _GridPainter extends CustomPainter {
         Offset(center.dx + maxR * f - tp.width - 4, center.dy - tp.height - 2),
       );
     }
-    // North, as a red marker that moves with the dial.
+    // North, as a red marker that moves with the dial — the arrow alone.
     //
     // The radar plots every peer by *real* bearing, so with a heading the dial
-    // turns and north is no longer the top. A letter painted at 12 o'clock then
-    // lies: it would keep saying north while the dial said otherwise. The
-    // triangle is drawn at the bearing north actually sits at, and stays at the
-    // top only in the north-up fallback, where it is telling the truth.
+    // turns and north is no longer the top. The triangle is drawn at the bearing
+    // north actually sits at, and stays at the top only in the north-up
+    // fallback, where it is telling the truth.
+    //
+    // It carried an "N" outside the rim, and that letter was doing harm twice:
+    // it sat on the same bearing as the arrow and collided with it at most
+    // headings, and because it was painted upright it read as a label lying on
+    // the rim rather than a direction. A triangle is unmistakable in every
+    // rotation, and the dial's ticks already say which way is which.
     final double northAt = CompassHeading.northMarkerDegrees(headingDegrees);
     paintNorthMarker(canvas, center, maxR,
         markerDegrees: northAt, color: northMarker);
-    final TextPainter north = TextPainter(
-      text: TextSpan(
-        text: 'N',
-        style: TextStyle(
-            color: northMarker,
-            fontSize: type.sizeMicro * textScale,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1,
-            fontFamily: type.monoFamily),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final double na = northAt * math.pi / 180;
-    final double labelR = maxR + 4;
-    north.paint(
-      canvas,
-      Offset(
-        center.dx + labelR * math.sin(na) - north.width / 2,
-        center.dy - labelR * math.cos(na) - north.height / 2,
-      ),
-    );
-
     // Cross-hair guides (faint).
     final Paint cross = Paint()
       ..style = PaintingStyle.stroke
@@ -1683,6 +1688,7 @@ class _GridPainter extends CustomPainter {
       old.tick != tick ||
       old.reduceMotion != reduceMotion ||
       old.sweepColor != sweepColor ||
+      old.format != format ||
       old.rippleAt != rippleAt ||
       old.scaleKm != scaleKm ||
       old.type != type ||

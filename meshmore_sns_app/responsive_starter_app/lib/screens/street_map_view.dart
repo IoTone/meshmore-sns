@@ -23,6 +23,7 @@ import '../maps/density_overlay.dart';
 import '../maps/hex_field.dart';
 import '../maps/message_bubble.dart';
 import '../theme/viz_palette.dart';
+import '../util/mm_format.dart';
 import '../maps/basemap_prefs.dart';
 import '../maps/compass.dart';
 import '../maps/map_centre.dart';
@@ -382,7 +383,6 @@ class _StreetMapViewState extends State<StreetMapView> {
     setState(() => _outsidePacks = outside);
   }
 
-  double? _headingDeg;
 
   /// The app's one compass when there is one above us, so the arrow and both
   /// radars answer from the same filter; its own only when shown alone.
@@ -483,16 +483,25 @@ class _StreetMapViewState extends State<StreetMapView> {
     _compass.start();
   }
 
+  /// The phone's bearing, kept out of `setState` on purpose.
+  ///
+  /// A compass sample arrives several times a second while the phone turns, and
+  /// rebuilding this screen for one of them rebuilt every marker, every reach
+  /// ring, the density field and the coverage quilt — the whole map, to move one
+  /// arrow. The notifier rebuilds the arrow and the legend that reads it, and
+  /// nothing else.
+  final ValueNotifier<double?> _heading = ValueNotifier<double?>(null);
+
   void _onCompass() {
     final double? h = _compass.heading;
     if (!mounted) return;
+    final double? current = _heading.value;
     if (h == null) {
-      if (_headingDeg == null) return;
-      setState(() => _headingDeg = null);
+      if (current != null) _heading.value = null;
       return;
     }
-    if (_headingDeg != null && (h - _headingDeg!).abs() < 1.0) return;
-    setState(() => _headingDeg = h);
+    if (current != null && (h - current).abs() < 1.0) return;
+    _heading.value = h;
   }
 
   @override
@@ -504,6 +513,7 @@ class _StreetMapViewState extends State<StreetMapView> {
     _warm?.cancel();
     _saveView?.cancel();
     _compass.removeListener(_onCompass);
+    _heading.dispose();
     if (_ownsCompass) _compass.dispose();
     super.dispose();
   }
@@ -909,8 +919,8 @@ class _StreetMapViewState extends State<StreetMapView> {
                           color: skin.color.fg, fontSize: skin.type.sizeBody)),
                   subtitle: _showDensity
                       ? Text(
-                          l.mapDensityCellSize(
-                              densityCellLabel(_densityCellMetresShown)),
+                          l.mapDensityCellSize(densityCellLabel(
+                              _densityCellMetresShown, prefs: c.formatPrefs)),
                           style: TextStyle(
                               color: skin.color.fgMuted,
                               fontSize: skin.type.sizeSm))
@@ -1126,21 +1136,13 @@ class _StreetMapViewState extends State<StreetMapView> {
     // that does nothing on the tab whose whole point is that it always draws.
     // The cell size follows the zoom, so a reading is legible at every scale
     // rather than only at the one zoom 250 m happened to suit.
-    final double densityCellMetres = densityCellMetresFor(
-      metresPerPixel: StreetMapView.metersPerPixel(
-          _zoom, hasFix ? start.centre.latitude : 39),
-    );
-    // The chip states the cell it is actually drawing. The hexagon's width is
-    // √3·R across the flats, which is the distance a reader can compare with the
-    // blocks under it.
-    _densityCellMetresShown = math.sqrt(3) * _hexRadiusMetres;
+    final double metresPerPixel = StreetMapView.metersPerPixel(
+        _zoom, hasFix ? start.centre.latitude : 39);
     // Fill and number appear and disappear together, or a filled square with no
     // number reads as a large node pin. Hysteresis: appear at the readable size,
     // leave only once comfortably below it, so a pinch on the boundary does not
     // make the whole overlay blink.
-    final double cellPx = densityCellMetres /
-        StreetMapView.metersPerPixel(
-            _zoom, hasFix ? start.centre.latitude : 39);
+    final double cellPx = _densityCellMetresShown / metresPerPixel;
     final bool wantCells = _densityCellsDrawn
         ? cellPx >= kDensityLabelMinPx - 6
         : cellPx >= kDensityLabelMinPx;
@@ -1149,16 +1151,10 @@ class _StreetMapViewState extends State<StreetMapView> {
         if (mounted) setState(() => _densityCellsDrawn = wantCells);
       });
     }
-    // The hexagon radius follows the zoom in bands, so the ground area is a
-    // constant inside each band rather than creeping with every pinch.
-    final double pxPerMetre = 1 /
-        StreetMapView.metersPerPixel(
-            _zoom, hasFix ? start.centre.latitude : 39);
-    _hexRadiusMetres = hexRadiusForViewport(
-      metresPerPixel: 1 / pxPerMetre,
-      viewportWidthPx: MediaQuery.sizeOf(context).width,
-      viewportHeightPx: MediaQuery.sizeOf(context).height * 0.6,
-    );
+    // One size for the hexagons and for the chip that names them: a constant
+    // size on the glass, so the ground area is the only thing a zoom changes.
+    _hexRadiusMetres = hexRadiusForZoom(metresPerPixel: metresPerPixel);
+    _densityCellMetresShown = math.sqrt(3) * _hexRadiusMetres;
     final List<DensityPoint> densityPoints = _showDensity
         ? <DensityPoint>[
             for (final DiscoveredNode n in mc.nodes)
@@ -1213,10 +1209,28 @@ class _StreetMapViewState extends State<StreetMapView> {
       });
     }
 
+    // Peers inside the viewport, with a margin. flutter_map culls a marker's
+    // child when it is off screen, but it is handed the whole list: on a mesh
+    // with hundreds of located nodes that is a Marker object, a reach-ring
+    // estimate (a haversine and a link-budget calculation) and a hit area for
+    // every node in the fabric, every time the map builds. The margin is a fifth
+    // of the view, so a pan brings the next cells in before they are needed.
+    final GeoBox? cull = _visibleBox();
+    // Always cull when there is a box: the box is read from the camera on this
+    // build, so it describes the view even mid-gesture.
+    final bool cullable = cull != null;
+    final double padLat = cull == null ? 0 : (cull.north - cull.south) * 0.2;
+    final double padLon = cull == null ? 0 : (cull.east - cull.west) * 0.2;
     final List<DiscoveredNode> source = widget.filteredNodes ?? mc.nodes;
     final List<DiscoveredNode> withLoc = <DiscoveredNode>[
       for (final DiscoveredNode n in source)
-        if (n.hasLocation) n
+        if (n.hasLocation)
+          if (!cullable ||
+              (n.latitude! >= cull.south - padLat &&
+                  n.latitude! <= cull.north + padLat &&
+                  n.longitude! >= cull.west - padLon &&
+                  n.longitude! <= cull.east + padLon))
+            n
     ];
 
     final SelfInfo? si = mc.selfInfo;
@@ -1547,14 +1561,18 @@ class _StreetMapViewState extends State<StreetMapView> {
                       width: 56,
                       height: 56,
                       alignment: Alignment.center,
-                      child: _SelfGlyph(
-                        colour: cs.primary,
-                        // The ring is a skin token, not white: on the light
-                        // skin a white ring around a pale dot disappears.
-                        ring: context.skin.color.fg,
-                        // The self bearing is the phone's magnetometer, the
-                        // one heading in the app a radio never supplies.
-                        headingDeg: _headingDeg,
+                      // Only this subtree rebuilds on a compass sample: the
+                      // marker's arrow, not the map, the pins or the overlays.
+                      child: ValueListenableBuilder<double?>(
+                        valueListenable: _heading,
+                        builder: (BuildContext _, double? heading, Widget? __) =>
+                            _SelfGlyph(
+                          colour: cs.primary,
+                          // The ring is a skin token, not white: on the light
+                          // skin a white ring around a pale dot disappears.
+                          ring: context.skin.color.fg,
+                          headingDeg: heading,
+                        ),
                       ),
                     ),
                 ],
@@ -1626,10 +1644,15 @@ class _StreetMapViewState extends State<StreetMapView> {
         // R70 — the credit line shares this bottom column with the banner
         // so the banner can never cover it (it did: R69 stacked the
         // banner over the bottom-left attribution).
+        // The inset is read here, not written: the map is the one screen that
+        // does not sit inside `MmScaffold` (it is full-bleed and wants no
+        // ground colour), so nothing else lifts its bottom column clear of the
+        // navigation area. The attribution is a licence obligation and it was
+        // being cut in half by the gesture handle.
         Positioned(
           left: 0,
           right: 0,
-          bottom: 0,
+          bottom: MediaQuery.paddingOf(context).bottom,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1645,8 +1668,13 @@ class _StreetMapViewState extends State<StreetMapView> {
               // radio: a MeshCore node reports a position, never a facing. It
               // is drawn only while a compass reading exists, so the legend
               // for it appears only while there is an arrow to explain.
-              if (_headingDeg != null && hasPersonalPosition)
-                Padding(
+              if (hasPersonalPosition)
+                ValueListenableBuilder<double?>(
+                  valueListenable: _heading,
+                  builder: (BuildContext _, double? heading, Widget? __) =>
+                      heading == null
+                          ? const SizedBox.shrink()
+                          : Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1667,6 +1695,7 @@ class _StreetMapViewState extends State<StreetMapView> {
                       ),
                     ],
                   ),
+                ),
                 ),
               // R114 — a pack has a zoom range. Outside it, offline, the map is
               // showing coarser tiles on purpose, and saying so once is the
@@ -1735,7 +1764,10 @@ class _StreetMapViewState extends State<StreetMapView> {
         if (hexes.isNotEmpty)
           Positioned(
             left: StreetMapView.controlsInset,
-            bottom: 92,
+            // 92 dp above the navigation area, not above the glass: the chip
+            // floats over the map, which is full-bleed, so the inset is added
+            // rather than inherited.
+            bottom: 92 + MediaQuery.paddingOf(context).bottom,
             child: IgnorePointer(
               child: Container(
                 key: const ValueKey<String>('map-density-size'),
@@ -1746,7 +1778,9 @@ class _StreetMapViewState extends State<StreetMapView> {
                   border: Border.all(color: cs.outline),
                 ),
                 child: Text(
-                  l.mapDensityCellSize(densityCellLabel(densityCellMetres)),
+                  l.mapDensityCellSize(densityCellLabel(
+                      _densityCellMetresShown,
+                      prefs: context.formatPrefs)),
                   style: TextStyle(
                       color: cs.onSurface,
                       fontSize: context.skin.type.sizeMicro),
@@ -1784,9 +1818,11 @@ class _StreetMapViewState extends State<StreetMapView> {
                   constraints: const BoxConstraints(
                       minWidth: StreetMapView.controlCell,
                       minHeight: StreetMapView.controlCell),
+                  // Layers, not a sparkle: this control is the map's layer
+                  // panel, and the icon every map app uses for one is a stack.
                   icon: Icon(_anyOverlayShown(maps)
-                      ? Icons.auto_awesome
-                      : Icons.auto_awesome_outlined),
+                      ? Icons.layers
+                      : Icons.layers_outlined),
                   onPressed: () => _showOverlays(context, l, maps, sources),
                 ),
                 IconButton(

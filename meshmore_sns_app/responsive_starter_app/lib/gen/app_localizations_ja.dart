@@ -246,12 +246,34 @@ class AppLocalizationsJa extends AppLocalizations {
   String get linkChipOffline => 'オフライン';
 
   @override
+  String get linkChipConnect => '無線機に接続';
+
+  @override
   String linkChipSemantics(String state) {
     return 'ラジオ: $state';
   }
 
   @override
   String get actionConnect => '接続する';
+
+  @override
+  String get actionBlock => 'このキーをブロック';
+
+  @override
+  String get blockConfirmTitle => 'このキーをブロックしますか？';
+
+  @override
+  String get blockConfirmBody =>
+      'この端末で、そのキーからのメッセージ・通知・地点を表示しなくなります。無線機は今も受信・中継しており、メッシュ上の誰もブロックを知りません。';
+
+  @override
+  String get blockConfirmGo => 'ブロック';
+
+  @override
+  String get blockDone => 'ブロックしました。この端末はそのキーの送信を表示しません。';
+
+  @override
+  String get blockFull => 'ブロック一覧がいっぱいです。先に1件解除してください。';
 
   @override
   String get actionRetry => '再試行';
@@ -444,13 +466,13 @@ class AppLocalizationsJa extends AppLocalizations {
       'バックグラウンドでの接続を維持できませんでした。アプリを開いて再接続してください。';
 
   @override
-  String get settingsTelemetryPoll => 'ノードのテレメトリを収集';
+  String get settingsTelemetryPoll => 'ノードから気温と高度を取得';
 
   @override
-  String get settingsTelemetryPollOn => 'コンタクトに温度・標高を控えめに問い合わせ (少量の電波使用)';
+  String get settingsTelemetryPollOn => '連絡先に気温と高度を問い合わせます。多少の空中時間を使います。';
 
   @override
-  String get settingsTelemetryPollOff => 'テレメトリ要求は送信しません; 各ノードの詳細から手動で取得';
+  String get settingsTelemetryPollOff => '自動では問い合わせません。ノードを開けば1回だけ尋ねられます。';
 
   @override
   String get settingsLanguage => '言語';
@@ -804,7 +826,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get nodesStatusOffline => '未接続 — 設定 → 診断で接続';
+  String get nodesStatusOffline => '未接続 — 「無線機に接続」を開いてください';
 
   @override
   String get nodesFarBadge => '遠距離';
@@ -1124,9 +1146,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gridEmpty => 'まだ範囲内にノードがありません。\n\nノードが自分を知らせると表示されます。';
 
   @override
-  String get gridStatusOffline => '未接続 — 設定 → 診断で接続';
-
-  @override
   String gridStatusCounts(int visible, int known, int favs) {
     String _temp0 = intl.Intl.pluralLogic(
       favs,
@@ -1141,7 +1160,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gridNotConnected => 'メッシュに未接続';
 
   @override
-  String get voiceSettingsTitle => '音声 (TTS 品質)';
+  String get voiceSettingsTitle => '読み上げ';
 
   @override
   String get voiceSettingsHint =>
@@ -1209,19 +1228,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsGroupConnect => '接続';
 
   @override
+  String get settingsGroupLocation => '位置情報';
+
+  @override
+  String get settingsHubLocation => '位置情報と共有';
+
+  @override
   String get settingsGroupAbout => 'このアプリについて';
 
   @override
   String get settingsHubApp => 'アプリ設定';
 
   @override
-  String get settingsHubProfile => 'プロフィール & パーソナライズ';
+  String get settingsHubProfile => '外観とアクセシビリティ';
 
   @override
   String get settingsHubChannels => 'チャンネル';
 
   @override
-  String get settingsHubDiagnostics => '診断 & 接続';
+  String get settingsHubDiagnostics => '無線機の接続';
 
   @override
   String get bootHeader => 'MESHMORE  /  同期中';
@@ -1236,7 +1261,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get bootReady => 'メッシュ オンライン';
 
   @override
-  String get bootOffline => 'オフライン — 設定 → 診断 & 接続';
+  String get bootOffline => 'オフライン — 「無線機に接続」を開いてください';
 
   @override
   String get bootSkip => 'スキップ';
@@ -2291,7 +2316,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get notifSectionTitle => '通知';
 
   @override
-  String get notifMutedNotice => '設定でミュートされています。ここのスイッチは再びオンにしたときに適用されます。';
+  String get notifMutedNoticeHere => '通知は停止中です。再び有効にすると下のスイッチが効きます。';
+
+  @override
+  String get notifMuted => 'このチャンネルを通知停止';
+
+  @override
+  String get settingsSilencePerChannel => 'チャンネルの通知を止める';
+
+  @override
+  String get notifMutedSub => 'メッセージは保存し、通知・読み上げ・バッジだけ止めます。';
 
   @override
   String get notifOs => '通知を表示';
@@ -2814,7 +2848,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get deviceOpenSettings => '設定を開く';
 
   @override
-  String get diagnosticsTitle => '診断 & 接続';
+  String get diagnosticsTitle => '無線機の診断';
 
   @override
   String get diagnosticsRawFrameLog => 'RAW フレームログ (新しい順)';
@@ -3002,7 +3036,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get toolsTitle => 'ツール';
 
   @override
-  String get toolsOffline => '未接続 — ツールには無線機が必要です。設定 → 接続と診断';
+  String get toolsOffline => '未接続 — ツールには無線機が必要です。「無線機に接続」を開いてください';
 
   @override
   String get toolsRunning => '実行中';
@@ -3352,7 +3386,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get rangeFlood => 'フラッド';
 
   @override
-  String get settingsHubInfo => '情報';
+  String get settingsHubInfo => 'このアプリについて';
 
   @override
   String get settingsNotifDeniedPermanent =>
@@ -5071,7 +5105,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get blockedKeysTitle => 'ブロックした鍵';
+  String get blockedKeysTitle => 'ブロックした相手';
 
   @override
   String blockedKeysSubtitle(int count) {
@@ -5212,21 +5246,46 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mapReportPlace => '場所をタグ付け';
 
   @override
-  String get settingsAppGroupRadio => '無線';
+  String get settingsAppGroupRadio => '接続とバックグラウンド';
+
+  @override
+  String get settingsAppGroupReading => '単位と時刻';
+
+  @override
+  String get settingsUnits => '距離の単位';
+
+  @override
+  String get settingsUnitsMetric => 'メートル・キロメートル';
+
+  @override
+  String get settingsUnitsMetricHint => 'MeshCore のツールが報告する距離そのままです。';
+
+  @override
+  String get settingsUnitsImperial => 'フィート・マイル';
+
+  @override
+  String get settingsUnitsImperialHint => '無線機が報告するメートルから換算します。';
+
+  @override
+  String get settingsClock24 => '24時間表示';
+
+  @override
+  String get settingsClock24On => '14:32';
+
+  @override
+  String get settingsClock12On => '午後2:32';
+
+  @override
+  String get settingsCelsius => '摂氏';
+
+  @override
+  String get settingsCelsiusOn => '21 °C';
+
+  @override
+  String get settingsFahrenheitOn => '70 °F';
 
   @override
   String get settingsAppGroupSound => '表示と音';
-
-  @override
-  String get settingsPublicChannelNotifications => 'パブリックチャンネルの通知';
-
-  @override
-  String get settingsPublicChannelNotificationsOn =>
-      'パブリックチャンネルのメッセージをこの端末で通知します。';
-
-  @override
-  String get settingsPublicChannelNotificationsOff =>
-      'この端末では通知しません。チャンネルの SOS は通知します。';
 
   @override
   String get settingsAppGroupData => 'データ';
@@ -6153,6 +6212,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mapOverlaysTitle => 'マップに表示するもの';
+
+  @override
+  String get connectTitle => '無線機に接続';
 
   @override
   String get mapKeyTitle => '地図の凡例';

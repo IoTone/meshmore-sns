@@ -140,7 +140,7 @@ void main() {
     expect(find.byKey(dashboardKey), findsOneWidget);
   });
 
-  testWidgets('R86 Settings lists Docs and Information as peers',
+  testWidgets('R86 Settings lists Docs and About as peers',
       (WidgetTester t) async {
     // appRouter is a global instance: a route left pushed would put every
     // later test on that page instead of the shell.
@@ -152,7 +152,7 @@ void main() {
     expect(find.byTooltip('Docs'), findsNothing);
     expect(find.byTooltip('About'), findsNothing);
     final Finder docsRow = find.text('Docs');
-    final Finder infoRow = find.text('Information');
+    final Finder infoRow = find.text('About');
     // The hub is a lazy list; scroll down to the end where the static rows sit.
     final Finder hub = find
         .descendant(
@@ -164,7 +164,7 @@ void main() {
     expect(t.getTopLeft(docsRow).dx, t.getTopLeft(infoRow).dx,
         reason: 'same level: both are rows of the one hub list');
     expect(t.getTopLeft(docsRow).dy, lessThan(t.getTopLeft(infoRow).dy),
-        reason: 'Docs sits immediately before Information');
+        reason: 'Docs sits immediately before About');
 
     // Docs opens the hub, and Back returns to the Settings hub.
     await t.tap(docsRow);
@@ -175,7 +175,7 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget,
         reason: 'Back returns to the Settings hub');
 
-    // Information opens About, which no longer carries a Docs row.
+    // About's row opens About, which no longer carries a Docs row.
     await t.scrollUntilVisible(infoRow, 100, scrollable: hub);
     await t.tap(infoRow);
     await t.pumpAndSettle();
@@ -213,6 +213,7 @@ void main() {
     await t.pumpAndSettle();
     for (final String g in <String>[
       'RADIO',
+      'LOCATION',
       'APP',
       'CONNECTION',
       'ABOUT',
@@ -220,7 +221,8 @@ void main() {
       expect(find.text(g), findsOneWidget, reason: 'group label $g');
     }
     double y(String s) => t.getTopLeft(find.text(s)).dy;
-    expect(y('RADIO'), lessThan(y('APP')));
+    expect(y('RADIO'), lessThan(y('LOCATION')));
+    expect(y('LOCATION'), lessThan(y('APP')));
     expect(y('APP'), lessThan(y('CONNECTION')));
     expect(y('CONNECTION'), lessThan(y('ABOUT')));
   });
@@ -256,9 +258,9 @@ void main() {
       'Networks',
       'Firmware',
       'App settings',
-      'Profile & personalization',
+      'Appearance & accessibility',
       'Offline maps',
-      'Diagnostics & connect',
+      'Radio connection',
       'Tools',
     ]) {
       expect(find.text(row), findsOneWidget, reason: '$row is listed once');
@@ -273,7 +275,7 @@ void main() {
     // Settings hub shows the three sub-screen entries.
     expect(find.text('Device configuration'), findsOneWidget);
     expect(find.text('App settings'), findsOneWidget);
-    expect(find.text('Profile & personalization'), findsOneWidget);
+    expect(find.text('Appearance & accessibility'), findsOneWidget);
   });
 
   testWidgets(
@@ -305,6 +307,53 @@ void main() {
     await t.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Chat'), findsOneWidget,
         reason: 'a channel notification tap opens the thread it belongs to');
+  });
+
+  testWidgets('and asking for the Map lands on the Map', (WidgetTester t) async {
+    // Nothing calls `openMap` today, so it had no proof it works. A request that
+    // is answered but never tested is one refactor away from answering nothing.
+    final ShellViewRequest request = ShellViewRequest();
+    final MeshcoreController mc = MeshcoreController();
+    await _pumpApp(t, mc: mc, viewRequest: request);
+    expect(find.byKey(dashboardKey), findsOneWidget);
+    request.openMap();
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Map'), findsOneWidget);
+  });
+
+  testWidgets('the link chip offers the radio\'s screens from every view',
+      (WidgetTester t) async {
+    // Device configuration and Battery used to be reachable from two of the seven
+    // dashboards and nowhere else; the app bar could only pair. The chip now opens
+    // the radio's own four screens once the link is up.
+    final FakeMeshcoreTransport fake = FakeMeshcoreTransport(connected: true);
+    final MeshcoreController mc = MeshcoreController(
+      transportFactory: () async => fake,
+      connection:
+          MeshcoreConnection(handshakeTimeout: const Duration(seconds: 5)),
+    );
+    await _pumpApp(t, mc: mc);
+    await mc.connect();
+    fake.emit(selfInfoFrame());
+    await t.pumpAndSettle();
+    expect(mc.state, MeshcoreConnectionState.ready,
+        reason: 'the chip only offers the menu once there is a link');
+    await t.tap(find.byType(RadioLinkIndicator));
+    await t.pumpAndSettle();
+    for (final String key in <String>[
+      'radio-sheet-device',
+      'radio-sheet-battery',
+      'radio-sheet-diagnostics',
+      'radio-sheet-connect',
+    ]) {
+      expect(find.byKey(ValueKey<String>(key)), findsOneWidget, reason: key);
+    }
+    // Close the sheet before the tree goes, or its route animation leaves a timer
+    // behind and the harness fails the test for the wrong reason.
+    Navigator.of(t.element(find.byKey(const ValueKey<String>('radio-sheet-connect'))))
+        .pop();
+    await t.pumpAndSettle();
+    mc.dispose();
   });
 
   testWidgets('there is no switcher menu, only the strip (R64)',

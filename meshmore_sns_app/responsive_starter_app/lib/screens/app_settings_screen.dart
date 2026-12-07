@@ -11,7 +11,6 @@ import '../l10n/locale_controller.dart';
 import '../meshcore/airtime.dart';
 import '../meshcore/block_store.dart';
 import '../meshcore/meshcore_controller.dart';
-import '../notifications/channel_notification_prefs.dart';
 import '../notifications/notifier.dart';
 import '../perms/permissions_service.dart';
 import '../theme/mm_skin.dart';
@@ -21,6 +20,7 @@ import '../ui/mm_confirm.dart';
 import '../ui/mm_collapse_controller.dart';
 import '../ui/storage_use_block.dart';
 import '../ui/mm_scaffold.dart';
+import '../util/mm_format.dart';
 import '../tts/tts_controller.dart';
 
 /// General app settings (R3/R4/R5/R21). Connection, language, TTS,
@@ -66,6 +66,46 @@ class AppSettingsScreen extends StatelessWidget {
         duration: const Duration(seconds: 6),
       ),
     );
+  }
+
+  /// A stand-in for a screen mounted without the store (a harness, a screenshot
+  /// test). Static so it does not make this widget mutable; the app always has
+  /// the real one above it.
+  static final FormatPrefs _fallbackFormat = FormatPrefs();
+
+  Future<void> _pickUnits(
+      BuildContext ctx, FormatPrefs fmt, AppLocalizations l) async {
+    final DistanceUnits? picked = await showModalBottomSheet<DistanceUnits>(
+      context: ctx,
+      showDragHandle: true,
+      builder: (BuildContext sheet) => SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            ListTile(
+              key: const ValueKey<String>('units-metric'),
+              title: Text(l.settingsUnitsMetric),
+              subtitle: Text(l.settingsUnitsMetricHint),
+              trailing: fmt.units == DistanceUnits.metric
+                  ? const Icon(Icons.check)
+                  : null,
+              onTap: () => Navigator.pop(sheet, DistanceUnits.metric),
+            ),
+            ListTile(
+              key: const ValueKey<String>('units-imperial'),
+              title: Text(l.settingsUnitsImperial),
+              subtitle: Text(l.settingsUnitsImperialHint),
+              trailing: fmt.units == DistanceUnits.imperial
+                  ? const Icon(Icons.check)
+                  : null,
+              onTap: () => Navigator.pop(sheet, DistanceUnits.imperial),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) await fmt.setUnits(picked);
   }
 
   String _languageLabel(AppLocalizations l, Locale? loc) {
@@ -127,8 +167,10 @@ class AppSettingsScreen extends StatelessWidget {
     final TtsController tts = context.watch<TtsController>();
     final DemoMode demo = context.watch<DemoMode>();
     final MeshcoreController mc = context.watch<MeshcoreController>();
+    // A harness may mount this screen without the provider; the neutral defaults
+    // are the same answer the app gives before the store has loaded.
+    final FormatPrefs fmt = context.watchFormatPrefs ?? _fallbackFormat;
     final LocaleController lc = context.watch<LocaleController>();
-    final NotificationPrefs np = context.watch<NotificationPrefs>();
     final AppLocalizations l = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(l.settingsHeading)),
@@ -209,6 +251,44 @@ class AppSettingsScreen extends StatelessWidget {
               onTap: () => _pickAirtimePolicy(context, mc, l),
             ),
             SizedBox(height: context.skin.space.sectionGap),
+            MmSectionHeader(l.settingsAppGroupReading),
+            // Units and clock. The app had no such setting at all: distances were
+            // metres and kilometres in six formatting sites and every timestamp
+            // followed the phone's locale, so a reader who thinks in miles
+            // converted in their head and a 12-hour phone showed two clock
+            // conventions in one app.
+            ListTile(
+              key: const ValueKey<String>('settings-units-distance'),
+              leading: const Icon(Icons.straighten),
+              title: Text(l.settingsUnits),
+              subtitle: Text(
+                  fmt.units == DistanceUnits.imperial
+                      ? l.settingsUnitsImperial
+                      : l.settingsUnitsMetric,
+                  style: TextStyle(color: cs.onSurfaceVariant)),
+              onTap: () => _pickUnits(context, fmt, l),
+            ),
+            SwitchListTile(
+              key: const ValueKey<String>('settings-clock-24'),
+              secondary: const Icon(Icons.schedule),
+              title: Text(l.settingsClock24),
+              subtitle: Text(
+                  fmt.clock24 ? l.settingsClock24On : l.settingsClock12On,
+                  style: TextStyle(color: cs.onSurfaceVariant)),
+              value: fmt.clock24,
+              onChanged: (bool v) => fmt.setClock24(v),
+            ),
+            SwitchListTile(
+              key: const ValueKey<String>('settings-temperature'),
+              secondary: const Icon(Icons.thermostat),
+              title: Text(l.settingsCelsius),
+              subtitle: Text(
+                  fmt.celsius ? l.settingsCelsiusOn : l.settingsFahrenheitOn,
+                  style: TextStyle(color: cs.onSurfaceVariant)),
+              value: fmt.celsius,
+              onChanged: (bool v) => fmt.setCelsius(v),
+            ),
+            SizedBox(height: context.skin.space.sectionGap),
             MmSectionHeader(l.settingsAppGroupSound),
             // R4 — language picker. Tap-to-open bottom sheet with
             // System / English / 日本語; the choice is persisted by
@@ -245,30 +325,17 @@ class AppSettingsScreen extends StatelessWidget {
               value: tts.enabled,
               onChanged: (bool v) => tts.setEnabled(v),
             ),
-            // The Public channel is the one every radio hears, so it is the one
-            // a user most needs to quiet: a busy channel that alerts all day
-            // teaches people to ignore the app. This is a master silence for
-            // that slot, kept in the same per-channel store the chat header
-            // edits, so the two never disagree — the toggle is the slot-0
-            // bundle's `muted` flag, not a second setting beside it. An SOS is
-            // not silenced by it, and the subtitle says so rather than leaving
-            // a user to find out.
-            SwitchListTile(
-              key: const ValueKey<String>(
-                  'settings-public-channel-notifications'),
-              title: Text(l.settingsPublicChannelNotifications),
-              subtitle: Text(
-                np.prefsFor(0).muted
-                    ? l.settingsPublicChannelNotificationsOff
-                    : l.settingsPublicChannelNotificationsOn,
-                style: TextStyle(color: cs.onSurfaceVariant),
-              ),
-              secondary: Icon(np.prefsFor(0).muted
-                  ? Icons.notifications_off_outlined
-                  : Icons.notifications_active_outlined),
-              value: !np.prefsFor(0).muted,
-              onChanged: (bool v) =>
-                  np.setFor(0, np.prefsFor(0).copyWith(muted: !v)),
+            // Silence is per channel and lives on the channel's own sheet, in
+            // Settings → Channels: asking it here answered for slot 0 only, so
+            // the switch that said "public channel notifications" was the one
+            // channel nobody could silence from anywhere else — and the sheet
+            // pointed back here. One place, every channel.
+            ListTile(
+              key: const ValueKey<String>('settings-channel-silence'),
+              leading: const Icon(Icons.notifications_off_outlined),
+              title: Text(l.settingsSilencePerChannel),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/settings/channels'),
             ),
             // R5 / U5 — Voice quality picker (rate / pitch / voice +
             // preview). Always reachable, even when SPEECH is off —

@@ -542,6 +542,12 @@ abstract class AppLocalizations {
   /// **'OFFLINE'**
   String get linkChipOffline;
 
+  /// No description provided for @linkChipConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect a radio'**
+  String get linkChipConnect;
+
   /// No description provided for @linkChipSemantics.
   ///
   /// In en, this message translates to:
@@ -553,6 +559,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connect'**
   String get actionConnect;
+
+  /// No description provided for @actionBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Block this key'**
+  String get actionBlock;
+
+  /// No description provided for @blockConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Block this key?'**
+  String get blockConfirmTitle;
+
+  /// No description provided for @blockConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This hides what it sends on this device: messages, notifications and places. The radio still receives and relays the packet, and nothing on the mesh learns about the block.'**
+  String get blockConfirmBody;
+
+  /// No description provided for @blockConfirmGo.
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get blockConfirmGo;
+
+  /// No description provided for @blockDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked. This device no longer shows what it sends.'**
+  String get blockDone;
+
+  /// No description provided for @blockFull.
+  ///
+  /// In en, this message translates to:
+  /// **'The block list is full. Unblock something first.'**
+  String get blockFull;
 
   /// No description provided for @actionRetry.
   ///
@@ -887,19 +929,19 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTelemetryPoll.
   ///
   /// In en, this message translates to:
-  /// **'Gather node telemetry'**
+  /// **'Fetch temperature and altitude from nodes'**
   String get settingsTelemetryPoll;
 
   /// No description provided for @settingsTelemetryPollOn.
   ///
   /// In en, this message translates to:
-  /// **'Politely polls contacts for temperature / altitude (a little OTA airtime)'**
+  /// **'Asks contacts for their temperature and altitude. Costs a little airtime.'**
   String get settingsTelemetryPollOn;
 
   /// No description provided for @settingsTelemetryPollOff.
   ///
   /// In en, this message translates to:
-  /// **'No telemetry requests sent; query a node manually from its detail'**
+  /// **'Nothing is asked automatically. Open a node to ask it once.'**
   String get settingsTelemetryPollOff;
 
   /// No description provided for @settingsLanguage.
@@ -1553,7 +1595,7 @@ abstract class AppLocalizations {
   /// No description provided for @nodesStatusOffline.
   ///
   /// In en, this message translates to:
-  /// **'Not connected — Settings → Diagnostics & connect'**
+  /// **'Not connected — open Connect a radio'**
   String get nodesStatusOffline;
 
   /// No description provided for @nodesFarBadge.
@@ -2132,12 +2174,6 @@ abstract class AppLocalizations {
   /// **'No nodes in range yet.\n\nA node appears once it announces itself.'**
   String get gridEmpty;
 
-  /// No description provided for @gridStatusOffline.
-  ///
-  /// In en, this message translates to:
-  /// **'Not connected — Settings → Diagnostics & connect'**
-  String get gridStatusOffline;
-
   /// No description provided for @gridStatusCounts.
   ///
   /// In en, this message translates to:
@@ -2153,7 +2189,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceSettingsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Voice (TTS quality)'**
+  /// **'Spoken messages'**
   String get voiceSettingsTitle;
 
   /// No description provided for @voiceSettingsHint.
@@ -2264,6 +2300,18 @@ abstract class AppLocalizations {
   /// **'CONNECTION'**
   String get settingsGroupConnect;
 
+  /// No description provided for @settingsGroupLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'LOCATION'**
+  String get settingsGroupLocation;
+
+  /// No description provided for @settingsHubLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Location & sharing'**
+  String get settingsHubLocation;
+
   /// No description provided for @settingsGroupAbout.
   ///
   /// In en, this message translates to:
@@ -2279,7 +2327,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsHubProfile.
   ///
   /// In en, this message translates to:
-  /// **'Profile & personalization'**
+  /// **'Appearance & accessibility'**
   String get settingsHubProfile;
 
   /// No description provided for @settingsHubChannels.
@@ -2291,7 +2339,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsHubDiagnostics.
   ///
   /// In en, this message translates to:
-  /// **'Diagnostics & connect'**
+  /// **'Radio connection'**
   String get settingsHubDiagnostics;
 
   /// No description provided for @bootHeader.
@@ -2321,7 +2369,7 @@ abstract class AppLocalizations {
   /// No description provided for @bootOffline.
   ///
   /// In en, this message translates to:
-  /// **'OFFLINE — Settings → Diagnostics & connect'**
+  /// **'OFFLINE — open Connect a radio'**
   String get bootOffline;
 
   /// No description provided for @bootSkip.
@@ -4016,11 +4064,29 @@ abstract class AppLocalizations {
   /// **'Notifications'**
   String get notifSectionTitle;
 
-  /// No description provided for @notifMutedNotice.
+  /// No description provided for @notifMutedNoticeHere.
   ///
   /// In en, this message translates to:
-  /// **'Silenced in Settings. These switches apply when it is turned back on.'**
-  String get notifMutedNotice;
+  /// **'Silenced. These switches apply when it is turned back on.'**
+  String get notifMutedNoticeHere;
+
+  /// No description provided for @notifMuted.
+  ///
+  /// In en, this message translates to:
+  /// **'Silence this channel'**
+  String get notifMuted;
+
+  /// No description provided for @settingsSilencePerChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Silence a channel'**
+  String get settingsSilencePerChannel;
+
+  /// No description provided for @notifMutedSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the messages, stops the alert, the speech and the badge.'**
+  String get notifMutedSub;
 
   /// Per-channel: post an OS notification.
   ///
@@ -4973,7 +5039,7 @@ abstract class AppLocalizations {
   /// No description provided for @diagnosticsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Diagnostics & connect'**
+  /// **'Radio diagnostics'**
   String get diagnosticsTitle;
 
   /// No description provided for @diagnosticsRawFrameLog.
@@ -5315,7 +5381,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolsOffline.
   ///
   /// In en, this message translates to:
-  /// **'Not connected — the tools need the radio. Settings → Diagnostics & connect'**
+  /// **'Not connected — the tools need the radio. Open Connect a radio'**
   String get toolsOffline;
 
   /// No description provided for @toolsRunning.
@@ -5927,7 +5993,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsHubInfo.
   ///
   /// In en, this message translates to:
-  /// **'Information'**
+  /// **'About'**
   String get settingsHubInfo;
 
   /// No description provided for @settingsNotifDeniedPermanent.
@@ -7807,7 +7873,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAirtimeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Radio time limit'**
+  /// **'Transmit time limit'**
   String get settingsAirtimeTitle;
 
   /// No description provided for @settingsAirtimeHelp.
@@ -8857,7 +8923,7 @@ abstract class AppLocalizations {
   /// No description provided for @blockedKeysTitle.
   ///
   /// In en, this message translates to:
-  /// **'Blocked keys'**
+  /// **'Blocked people'**
   String get blockedKeysTitle;
 
   /// No description provided for @blockedKeysSubtitle.
@@ -9079,32 +9145,86 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAppGroupRadio.
   ///
   /// In en, this message translates to:
-  /// **'Radio'**
+  /// **'Connection & background'**
   String get settingsAppGroupRadio;
+
+  /// No description provided for @settingsAppGroupReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Units and time'**
+  String get settingsAppGroupReading;
+
+  /// No description provided for @settingsUnits.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance units'**
+  String get settingsUnits;
+
+  /// No description provided for @settingsUnitsMetric.
+  ///
+  /// In en, this message translates to:
+  /// **'Metres and kilometres'**
+  String get settingsUnitsMetric;
+
+  /// No description provided for @settingsUnitsMetricHint.
+  ///
+  /// In en, this message translates to:
+  /// **'How every MeshCore tool reports distance.'**
+  String get settingsUnitsMetricHint;
+
+  /// No description provided for @settingsUnitsImperial.
+  ///
+  /// In en, this message translates to:
+  /// **'Feet and miles'**
+  String get settingsUnitsImperial;
+
+  /// No description provided for @settingsUnitsImperialHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Converted from the metres the radio reports.'**
+  String get settingsUnitsImperialHint;
+
+  /// No description provided for @settingsClock24.
+  ///
+  /// In en, this message translates to:
+  /// **'24-hour clock'**
+  String get settingsClock24;
+
+  /// No description provided for @settingsClock24On.
+  ///
+  /// In en, this message translates to:
+  /// **'14:32'**
+  String get settingsClock24On;
+
+  /// No description provided for @settingsClock12On.
+  ///
+  /// In en, this message translates to:
+  /// **'2:32 PM'**
+  String get settingsClock12On;
+
+  /// No description provided for @settingsCelsius.
+  ///
+  /// In en, this message translates to:
+  /// **'Celsius'**
+  String get settingsCelsius;
+
+  /// No description provided for @settingsCelsiusOn.
+  ///
+  /// In en, this message translates to:
+  /// **'21 °C'**
+  String get settingsCelsiusOn;
+
+  /// No description provided for @settingsFahrenheitOn.
+  ///
+  /// In en, this message translates to:
+  /// **'70 °F'**
+  String get settingsFahrenheitOn;
 
   /// No description provided for @settingsAppGroupSound.
   ///
   /// In en, this message translates to:
   /// **'Reading and sound'**
   String get settingsAppGroupSound;
-
-  /// No description provided for @settingsPublicChannelNotifications.
-  ///
-  /// In en, this message translates to:
-  /// **'Public channel notifications'**
-  String get settingsPublicChannelNotifications;
-
-  /// No description provided for @settingsPublicChannelNotificationsOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Messages on the Public channel alert this phone.'**
-  String get settingsPublicChannelNotificationsOn;
-
-  /// No description provided for @settingsPublicChannelNotificationsOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Silent on this phone. An SOS on the channel still alerts.'**
-  String get settingsPublicChannelNotificationsOff;
 
   /// No description provided for @settingsAppGroupData.
   ///
@@ -10707,6 +10827,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'What the map shows'**
   String get mapOverlaysTitle;
+
+  /// No description provided for @connectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect a radio'**
+  String get connectTitle;
 
   /// No description provided for @mapKeyTitle.
   ///

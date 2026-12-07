@@ -266,12 +266,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linkChipOffline => 'OFFLINE';
 
   @override
+  String get linkChipConnect => 'Connect a radio';
+
+  @override
   String linkChipSemantics(String state) {
     return 'Radio $state';
   }
 
   @override
   String get actionConnect => 'Connect';
+
+  @override
+  String get actionBlock => 'Block this key';
+
+  @override
+  String get blockConfirmTitle => 'Block this key?';
+
+  @override
+  String get blockConfirmBody =>
+      'This hides what it sends on this device: messages, notifications and places. The radio still receives and relays the packet, and nothing on the mesh learns about the block.';
+
+  @override
+  String get blockConfirmGo => 'Block';
+
+  @override
+  String get blockDone => 'Blocked. This device no longer shows what it sends.';
+
+  @override
+  String get blockFull => 'The block list is full. Unblock something first.';
 
   @override
   String get actionRetry => 'Retry';
@@ -464,15 +486,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not keep the app running in the background. Open the app to reconnect.';
 
   @override
-  String get settingsTelemetryPoll => 'Gather node telemetry';
+  String get settingsTelemetryPoll =>
+      'Fetch temperature and altitude from nodes';
 
   @override
   String get settingsTelemetryPollOn =>
-      'Politely polls contacts for temperature / altitude (a little OTA airtime)';
+      'Asks contacts for their temperature and altitude. Costs a little airtime.';
 
   @override
   String get settingsTelemetryPollOff =>
-      'No telemetry requests sent; query a node manually from its detail';
+      'Nothing is asked automatically. Open a node to ask it once.';
 
   @override
   String get settingsLanguage => 'LANGUAGE';
@@ -848,8 +871,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get nodesStatusOffline =>
-      'Not connected — Settings → Diagnostics & connect';
+  String get nodesStatusOffline => 'Not connected — open Connect a radio';
 
   @override
   String get nodesFarBadge => 'FAR';
@@ -1188,10 +1210,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'No nodes in range yet.\n\nA node appears once it announces itself.';
 
   @override
-  String get gridStatusOffline =>
-      'Not connected — Settings → Diagnostics & connect';
-
-  @override
   String gridStatusCounts(int visible, int known, int favs) {
     String _temp0 = intl.Intl.pluralLogic(
       favs,
@@ -1207,7 +1225,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gridNotConnected => 'Not Connected to Mesh';
 
   @override
-  String get voiceSettingsTitle => 'Voice (TTS quality)';
+  String get voiceSettingsTitle => 'Spoken messages';
 
   @override
   String get voiceSettingsHint =>
@@ -1275,19 +1293,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsGroupConnect => 'CONNECTION';
 
   @override
+  String get settingsGroupLocation => 'LOCATION';
+
+  @override
+  String get settingsHubLocation => 'Location & sharing';
+
+  @override
   String get settingsGroupAbout => 'ABOUT';
 
   @override
   String get settingsHubApp => 'App settings';
 
   @override
-  String get settingsHubProfile => 'Profile & personalization';
+  String get settingsHubProfile => 'Appearance & accessibility';
 
   @override
   String get settingsHubChannels => 'Channels';
 
   @override
-  String get settingsHubDiagnostics => 'Diagnostics & connect';
+  String get settingsHubDiagnostics => 'Radio connection';
 
   @override
   String get bootHeader => 'MESHMORE  /  SYNCHRONIZING';
@@ -1302,7 +1326,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bootReady => 'MESH ONLINE';
 
   @override
-  String get bootOffline => 'OFFLINE — Settings → Diagnostics & connect';
+  String get bootOffline => 'OFFLINE — open Connect a radio';
 
   @override
   String get bootSkip => 'SKIP';
@@ -2398,8 +2422,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notifSectionTitle => 'Notifications';
 
   @override
-  String get notifMutedNotice =>
-      'Silenced in Settings. These switches apply when it is turned back on.';
+  String get notifMutedNoticeHere =>
+      'Silenced. These switches apply when it is turned back on.';
+
+  @override
+  String get notifMuted => 'Silence this channel';
+
+  @override
+  String get settingsSilencePerChannel => 'Silence a channel';
+
+  @override
+  String get notifMutedSub =>
+      'Keeps the messages, stops the alert, the speech and the badge.';
 
   @override
   String get notifOs => 'Show a notification';
@@ -2939,7 +2973,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceOpenSettings => 'Open settings';
 
   @override
-  String get diagnosticsTitle => 'Diagnostics & connect';
+  String get diagnosticsTitle => 'Radio diagnostics';
 
   @override
   String get diagnosticsRawFrameLog => 'RAW FRAME LOG (newest first)';
@@ -3136,7 +3170,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolsOffline =>
-      'Not connected — the tools need the radio. Settings → Diagnostics & connect';
+      'Not connected — the tools need the radio. Open Connect a radio';
 
   @override
   String get toolsRunning => 'RUNNING';
@@ -3494,7 +3528,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rangeFlood => 'flood';
 
   @override
-  String get settingsHubInfo => 'Information';
+  String get settingsHubInfo => 'About';
 
   @override
   String get settingsNotifDeniedPermanent =>
@@ -4606,7 +4640,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsAirtimeTitle => 'Radio time limit';
+  String get settingsAirtimeTitle => 'Transmit time limit';
 
   @override
   String get settingsAirtimeHelp =>
@@ -5289,7 +5323,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get blockedKeysTitle => 'Blocked keys';
+  String get blockedKeysTitle => 'Blocked people';
 
   @override
   String blockedKeysSubtitle(int count) {
@@ -5434,22 +5468,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapReportPlace => 'Tag a place';
 
   @override
-  String get settingsAppGroupRadio => 'Radio';
+  String get settingsAppGroupRadio => 'Connection & background';
+
+  @override
+  String get settingsAppGroupReading => 'Units and time';
+
+  @override
+  String get settingsUnits => 'Distance units';
+
+  @override
+  String get settingsUnitsMetric => 'Metres and kilometres';
+
+  @override
+  String get settingsUnitsMetricHint =>
+      'How every MeshCore tool reports distance.';
+
+  @override
+  String get settingsUnitsImperial => 'Feet and miles';
+
+  @override
+  String get settingsUnitsImperialHint =>
+      'Converted from the metres the radio reports.';
+
+  @override
+  String get settingsClock24 => '24-hour clock';
+
+  @override
+  String get settingsClock24On => '14:32';
+
+  @override
+  String get settingsClock12On => '2:32 PM';
+
+  @override
+  String get settingsCelsius => 'Celsius';
+
+  @override
+  String get settingsCelsiusOn => '21 °C';
+
+  @override
+  String get settingsFahrenheitOn => '70 °F';
 
   @override
   String get settingsAppGroupSound => 'Reading and sound';
-
-  @override
-  String get settingsPublicChannelNotifications =>
-      'Public channel notifications';
-
-  @override
-  String get settingsPublicChannelNotificationsOn =>
-      'Messages on the Public channel alert this phone.';
-
-  @override
-  String get settingsPublicChannelNotificationsOff =>
-      'Silent on this phone. An SOS on the channel still alerts.';
 
   @override
   String get settingsAppGroupData => 'Data';
@@ -6412,6 +6472,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mapOverlaysTitle => 'What the map shows';
+
+  @override
+  String get connectTitle => 'Connect a radio';
 
   @override
   String get mapKeyTitle => 'Map key';

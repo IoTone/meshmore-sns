@@ -323,6 +323,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   onPressed: () => context.push('/sos'),
                 );
               }),
+              // Check-in, beside it. It was three taps inside Settings → Tools,
+              // under a page named for radio measurements — a safety action a
+              // reader in the field will not find. Same rule as SOS: the control
+              // opens the screen, and the commitment still takes a deliberate
+              // action there.
+              IconButton(
+                key: const ValueKey<String>('checkin-entry'),
+                tooltip: l.checkinTitle,
+                icon: const Icon(Icons.where_to_vote_outlined),
+                onPressed: () => context.push('/checkin'),
+              ),
               const DemoChip(),
               const RadioLinkIndicator(),
             ],
@@ -623,6 +634,20 @@ List<({String label, List<(IconData, String, String)> rows})> _settingsGroups(
             l.settingsHubFirmware,
             '/settings/firmware'
           ),
+          // The radio's own battery. It had no hub row at all, so on the five
+          // dashboards that do not link it the only way to it was Device
+          // configuration — a readout two screens away from the tab that shows
+          // the link.
+          (Icons.battery_5_bar_outlined, l.batteryTitle, '/settings/battery'),
+        ],
+      ),
+      // Where the device says it is. The screen existed four taps deep inside
+      // App settings → Auto-publish location, and geofences and the coverage
+      // survey live under it, so the app's whole location story had no front door.
+      (
+        label: l.settingsGroupLocation,
+        rows: <(IconData, String, String)>[
+          (Icons.my_location, l.settingsHubLocation, '/settings/location'),
         ],
       ),
       (
@@ -673,6 +698,51 @@ class _GroupLabel extends StatelessWidget {
 
 /// Always-visible radio link state (every primary view). Tap → the
 /// Diagnostics & connect screen.
+/// The radio's four screens, from wherever the reader is.
+Future<void> _radioSheet(BuildContext context, AppLocalizations l) async {
+  final String? dest = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (BuildContext sheet) => SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          ListTile(
+            key: const ValueKey<String>('radio-sheet-device'),
+            leading: const Icon(Icons.router_outlined),
+            title: Text(l.settingsHubDevice),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.pop(sheet, '/settings/device'),
+          ),
+          ListTile(
+            key: const ValueKey<String>('radio-sheet-battery'),
+            leading: const Icon(Icons.battery_5_bar_outlined),
+            title: Text(l.batteryTitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.pop(sheet, '/settings/battery'),
+          ),
+          ListTile(
+            key: const ValueKey<String>('radio-sheet-diagnostics'),
+            leading: const Icon(Icons.monitor_heart_outlined),
+            title: Text(l.diagnosticsTitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.pop(sheet, '/settings/diagnostics'),
+          ),
+          ListTile(
+            key: const ValueKey<String>('radio-sheet-connect'),
+            leading: const Icon(Icons.bluetooth),
+            title: Text(l.linkChipConnect),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.pop(sheet, '/connect'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (dest != null && context.mounted) context.push(dest);
+}
+
 class RadioLinkIndicator extends StatelessWidget {
   const RadioLinkIndicator({super.key});
 
@@ -721,7 +791,16 @@ class RadioLinkIndicator extends StatelessWidget {
       button: true,
       label: l.linkChipSemantics(v.label),
       child: InkWell(
-        onTap: () => context.push('/connect'),
+        // One universal door into the radio's own world, and which door it is
+        // depends on what the chip is saying. Offline, the answer is always
+        // pairing, so it goes straight there — that is the state where a menu
+        // costs a tap the reader does not have. Linked, it offers the four
+        // screens a reader actually reaches for; before this, the app bar could
+        // only pair, and Device configuration and Battery were reachable from two
+        // of the seven dashboards and nowhere else.
+        onTap: () => mc.state == MeshcoreConnectionState.ready
+            ? _radioSheet(context, l)
+            : context.push('/connect'),
         borderRadius: mmRadius(context, 20),
         // `DecoratedBox`, not `Container`: the chip's own dot is the first
         // `Container` in this subtree and the colour test finds it that way.

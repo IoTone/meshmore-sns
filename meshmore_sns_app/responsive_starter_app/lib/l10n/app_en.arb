@@ -133,6 +133,7 @@
   "linkChipFail": "FAIL",
   "linkChipScan": "SCAN",
   "linkChipOffline": "OFFLINE",
+  "linkChipConnect": "Connect a radio",
   "linkChipSemantics": "Radio {state}",
   "@linkChipSemantics": {
     "placeholders": {
@@ -142,6 +143,12 @@
     }
   },
   "actionConnect": "Connect",
+  "actionBlock": "Block this key",
+  "blockConfirmTitle": "Block this key?",
+  "blockConfirmBody": "This hides what it sends on this device: messages, notifications and places. The radio still receives and relays the packet, and nothing on the mesh learns about the block.",
+  "blockConfirmGo": "Block",
+  "blockDone": "Blocked. This device no longer shows what it sends.",
+  "blockFull": "The block list is full. Unblock something first.",
   "actionRetry": "Retry",
   "actionRetrySend": "Retry",
   "dashboardDevice": "Device",
@@ -256,9 +263,9 @@
   "settingsBackgroundOn": "Messages arrive while the app is closed. After a phone restart, open the app to reconnect.",
   "settingsBackgroundOff": "Messages arrive when you open the app",
   "settingsBackgroundFailed": "Could not keep the app running in the background. Open the app to reconnect.",
-  "settingsTelemetryPoll": "Gather node telemetry",
-  "settingsTelemetryPollOn": "Politely polls contacts for temperature / altitude (a little OTA airtime)",
-  "settingsTelemetryPollOff": "No telemetry requests sent; query a node manually from its detail",
+  "settingsTelemetryPoll": "Fetch temperature and altitude from nodes",
+  "settingsTelemetryPollOn": "Asks contacts for their temperature and altitude. Costs a little airtime.",
+  "settingsTelemetryPollOff": "Nothing is asked automatically. Open a node to ask it once.",
   "settingsLanguage": "LANGUAGE",
   "settingsLanguageSystem": "System default",
   "settingsLanguageEnglish": "English",
@@ -435,7 +442,7 @@
       }
     }
   },
-  "nodesStatusOffline": "Not connected — Settings → Diagnostics & connect",
+  "nodesStatusOffline": "Not connected — open Connect a radio",
   "nodesFarBadge": "FAR",
   "nodesEmptyFiltered": "No nodes match this filter.",
   "nodesEmptyReady": "No nodes yet. A node appears once it announces itself.",
@@ -636,7 +643,6 @@
     }
   },
   "gridEmpty": "No nodes in range yet.\n\nA node appears once it announces itself.",
-  "gridStatusOffline": "Not connected — Settings → Diagnostics & connect",
   "gridStatusCounts": "{visible} shown · {known} known · {favs, plural, =0{0 contacts} =1{1 contact} other{{favs} contacts}}",
   "@gridStatusCounts": {
     "placeholders": {
@@ -652,7 +658,7 @@
     }
   },
   "gridNotConnected": "Not Connected to Mesh",
-  "voiceSettingsTitle": "Voice (TTS quality)",
+  "voiceSettingsTitle": "Spoken messages",
   "voiceSettingsHint": "Off until you turn on SPEECH in App settings. Rate / pitch / voice take effect on the next utterance.",
   "voiceRate": "Speed",
   "voicePitch": "Pitch",
@@ -702,16 +708,18 @@
   "settingsGroupRadio": "RADIO",
   "settingsGroupApp": "APP",
   "settingsGroupConnect": "CONNECTION",
+  "settingsGroupLocation": "LOCATION",
+  "settingsHubLocation": "Location & sharing",
   "settingsGroupAbout": "ABOUT",
   "settingsHubApp": "App settings",
-  "settingsHubProfile": "Profile & personalization",
+  "settingsHubProfile": "Appearance & accessibility",
   "settingsHubChannels": "Channels",
-  "settingsHubDiagnostics": "Diagnostics & connect",
+  "settingsHubDiagnostics": "Radio connection",
   "bootHeader": "MESHMORE  /  SYNCHRONIZING",
   "bootConnecting": "CONNECTING TO RADIO…",
   "bootHandshaking": "HANDSHAKING…",
   "bootReady": "MESH ONLINE",
-  "bootOffline": "OFFLINE — Settings → Diagnostics & connect",
+  "bootOffline": "OFFLINE — open Connect a radio",
   "bootSkip": "SKIP",
   "bootSubtitle": "WAIT  /  進行中",
   "eventAdvert": "advert · {name}",
@@ -1528,7 +1536,10 @@
     "description": "OS notification body for an SOS. Deliberately omits the coordinates: the lock screen is not where a position should be published."
   },
   "notifSectionTitle": "Notifications",
-  "notifMutedNotice": "Silenced in Settings. These switches apply when it is turned back on.",
+  "notifMutedNoticeHere": "Silenced. These switches apply when it is turned back on.",
+  "notifMuted": "Silence this channel",
+  "settingsSilencePerChannel": "Silence a channel",
+  "notifMutedSub": "Keeps the messages, stops the alert, the speech and the badge.",
   "@notifSectionTitle": {
     "description": "Section heading in the channel editor for the per-channel notification bundle."
   },
@@ -1859,7 +1870,7 @@
   "deviceLocPermDenied": "Location permission needed for a phone GPS fix.",
   "deviceLocPermDeniedPerm": "Location permission permanently denied — open OS settings to grant it.",
   "deviceOpenSettings": "Open settings",
-  "diagnosticsTitle": "Diagnostics & connect",
+  "diagnosticsTitle": "Radio diagnostics",
   "diagnosticsRawFrameLog": "RAW FRAME LOG (newest first)",
   "diagnosticsDisconnect": "Disconnect",
   "diagnosticsCopyLog": "Copy log",
@@ -1974,7 +1985,7 @@
   "deliveryUnknown": "Sent while the app was closing — whether the radio transmitted it is not knowable",
   "settingsHubTools": "Tools",
   "toolsTitle": "Tools",
-  "toolsOffline": "Not connected — the tools need the radio. Settings → Diagnostics & connect",
+  "toolsOffline": "Not connected — the tools need the radio. Open Connect a radio",
   "toolsRunning": "RUNNING",
   "toolsStart": "Start",
   "toolsStop": "Stop",
@@ -2259,7 +2270,7 @@
   },
   "rangeCopyCsv": "Copy CSV",
   "rangeFlood": "flood",
-  "settingsHubInfo": "Information",
+  "settingsHubInfo": "About",
   "settingsNotifDeniedPermanent": "Notifications were permanently denied. The background service needs a persistent notification.",
   "settingsNotifDeniedTransient": "Keeping the app connected in the background needs notifications. Allow them in Settings.",
   "deviceAdvertPropagatesHint": "Takes effect the next time the radio announces itself.",
@@ -3058,7 +3069,7 @@
       }
     }
   },
-  "settingsAirtimeTitle": "Radio time limit",
+  "settingsAirtimeTitle": "Transmit time limit",
   "settingsAirtimeHelp": "Every frame this app sends is counted. At the limit it stops sending until the hour rolls on. The radio keeps its own legal limit either way.",
   "airtimePolicyOnePercent": "1 % duty cycle",
   "airtimePolicyOnePercentSub": "36 seconds of sending per hour. The legal limit in the EU and UK.",
@@ -3637,7 +3648,7 @@
     },
     "description": "Screen-reader label on a channel's unread badge; the badge itself is a count."
   },
-  "blockedKeysTitle": "Blocked keys",
+  "blockedKeysTitle": "Blocked people",
   "blockedKeysSubtitle": "{count, plural, =0{No key is blocked} =1{1 key blocked} other{{count} keys blocked}}",
   "@blockedKeysSubtitle": {
     "placeholders": {
@@ -3737,11 +3748,20 @@
       }
     }
   },
-  "settingsAppGroupRadio": "Radio",
+  "settingsAppGroupRadio": "Connection & background",
+  "settingsAppGroupReading": "Units and time",
+  "settingsUnits": "Distance units",
+  "settingsUnitsMetric": "Metres and kilometres",
+  "settingsUnitsMetricHint": "How every MeshCore tool reports distance.",
+  "settingsUnitsImperial": "Feet and miles",
+  "settingsUnitsImperialHint": "Converted from the metres the radio reports.",
+  "settingsClock24": "24-hour clock",
+  "settingsClock24On": "14:32",
+  "settingsClock12On": "2:32 PM",
+  "settingsCelsius": "Celsius",
+  "settingsCelsiusOn": "21 °C",
+  "settingsFahrenheitOn": "70 °F",
   "settingsAppGroupSound": "Reading and sound",
-  "settingsPublicChannelNotifications": "Public channel notifications",
-  "settingsPublicChannelNotificationsOn": "Messages on the Public channel alert this phone.",
-  "settingsPublicChannelNotificationsOff": "Silent on this phone. An SOS on the channel still alerts.",
   "settingsAppGroupData": "Data",
   "settingsAppGroupSystem": "System",
   "aboutReplayIntro": "Replay the first-run screens",
@@ -4338,6 +4358,7 @@
   "heatEmpty": "No chatter overheard here in the last hour.",
   "elevationEmpty": "Nobody has reported an altitude yet. Ask a peer that carries a sensor, or wait for one to advertise.",
   "mapOverlaysTitle": "What the map shows",
+  "connectTitle": "Connect a radio",
   "mapKeyTitle": "Map key",
   "mapKeyRepeater": "Repeater",
   "mapKeyClient": "Client radio",
