@@ -514,7 +514,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get termsLocalBody =>
-      'Messages, contacts, channels and settings are stored on this device; message history is encrypted with a key this phone holds and cannot export. Places, the trail, coverage and geofences are kept in the clear on this device, because they are what the map draws while you use it. Cloud backup and device transfer are off for all of it, so a new phone does not silently inherit it. Deleting the app deletes that data.';
+      'Messages, contacts, channels and settings are stored on this device. Message history, places, the movement trail and geofences are encrypted with a key this phone holds and cannot export. Coverage cells are session-only, so nothing about them is written at all. Cloud backup and device transfer are off for everything, so a new phone does not silently inherit it. Deleting the app deletes that data.';
 
   @override
   String get termsSectionLeaves => 'WHAT LEAVES THE DEVICE';
@@ -5891,4 +5891,85 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mediaReachUnknown =>
       'Reach is the radio\'s own scope, which it has not reported yet. A photo is not acknowledged.';
+
+  @override
+  String get deviceContactsSection => 'Contact table';
+
+  @override
+  String get autoAddIntro =>
+      'The radio decides which nodes it keeps. These are its settings, not the app\'s.';
+
+  @override
+  String get autoAddOverwriteOldest => 'Replace the oldest when full';
+
+  @override
+  String get autoAddOverwriteOldestHint => 'Favourites are never replaced.';
+
+  @override
+  String get autoAddChat => 'Chat nodes';
+
+  @override
+  String get autoAddRepeater => 'Repeaters';
+
+  @override
+  String get autoAddRoomServer => 'Room servers';
+
+  @override
+  String get autoAddSensor => 'Sensors';
+
+  @override
+  String get autoAddMaxHops => 'Hop limit';
+
+  @override
+  String get autoAddMaxHopsHint =>
+      '0 = no limit · 1 = direct only · N = up to N−1 hops';
+
+  @override
+  String get autoAddUnknown => 'Reading the radio\'s policy…';
+
+  @override
+  String get autoAddManage => 'Manage the table';
+
+  @override
+  String get nodeAdvertPath => 'Last advert came via';
+
+  @override
+  String get nodeAdvertPathNone =>
+      'The radio has no advert route for this node.';
+
+  @override
+  String get nodeAdvertPathReading => 'Reading the route…';
+
+  @override
+  String get retryPathReset =>
+      'Route cleared, so this retry goes out over flood.';
+
+  @override
+  String get nodeFindRoute => 'Find the route';
+
+  @override
+  String get nodeFindRouteHint => 'Asks the mesh; costs airtime.';
+
+  @override
+  String get nodeFindRouteNone => 'No route came back.';
+
+  @override
+  String get nodeFindRouteDirect => 'Direct — a neighbour in range.';
+
+  @override
+  String nodeFindRouteTwoWay(Object back) {
+    return 'Back by $back';
+  }
+
+  @override
+  String eventOneKeyRejected(Object key) {
+    return 'radio refused a message from $key';
+  }
+
+  @override
+  String get eventRadioRefused => 'the radio refused that command';
+
+  @override
+  String get failureCommandDisabled =>
+      'This radio has that command switched off, so it refused. Nothing is wrong with the link.';
 }

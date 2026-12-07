@@ -487,7 +487,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get termsLocalBody =>
-      'メッセージ、連絡先、チャンネル、設定はこの端末に保存されます。メッセージ履歴はこの端末が持つ鍵で暗号化され、鍵は書き出せません。プレイス、軌跡、カバレッジ、ジオフェンスは、地図が使用中に描くデータであるため、この端末に平文で保存されます。いずれもクラウドバックアップと端末間転送は無効で、新しい端末が黙って引き継ぐことはありません。アプリを削除するとそのデータも削除されます。';
+      'メッセージ、連絡先、チャンネル、設定はこの端末に保存されます。メッセージ履歴・地点・移動軌跡・ジオフェンスは、この端末が保持し書き出せない鍵で暗号化されます。受信範囲のセルはセッション中のみで、一切書き込まれません。クラウドバックアップと端末間の移行はすべて無効なので、新しい端末が知らないうちに引き継ぐことはありません。アプリを削除すると、そのデータも削除されます。';
 
   @override
   String get termsSectionLeaves => '端末の外に出るもの';
@@ -5657,4 +5657,81 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mediaReachUnknown => '到達範囲は無線機のスコープ次第で、まだ報告されていません。写真は受信確認されません。';
+
+  @override
+  String get deviceContactsSection => '連絡先テーブル';
+
+  @override
+  String get autoAddIntro => 'どのノードを保持するかは無線機が決めます。これはアプリではなく無線機の設定です。';
+
+  @override
+  String get autoAddOverwriteOldest => '満杯なら最も古いものを置き換える';
+
+  @override
+  String get autoAddOverwriteOldestHint => 'お気に入りは置き換えられません。';
+
+  @override
+  String get autoAddChat => 'チャットノード';
+
+  @override
+  String get autoAddRepeater => 'リピーター';
+
+  @override
+  String get autoAddRoomServer => 'ルームサーバー';
+
+  @override
+  String get autoAddSensor => 'センサー';
+
+  @override
+  String get autoAddMaxHops => 'ホップ上限';
+
+  @override
+  String get autoAddMaxHopsHint => '0 = 無制限 · 1 = 直接のみ · N = N−1 ホップまで';
+
+  @override
+  String get autoAddUnknown => '無線機の設定を読み取り中…';
+
+  @override
+  String get autoAddManage => 'テーブルを管理';
+
+  @override
+  String get nodeAdvertPath => '最後のアドバートの経路';
+
+  @override
+  String get nodeAdvertPathNone => 'このノードのアドバート経路は無線機にありません。';
+
+  @override
+  String get nodeAdvertPathReading => '経路を読み取り中…';
+
+  @override
+  String get retryPathReset => '経路をクリアしたため、この再送はフラッドで送信されます。';
+
+  @override
+  String get nodeFindRoute => '経路を探す';
+
+  @override
+  String get nodeFindRouteHint => 'メッシュに問い合わせます（エアタイムを使います）。';
+
+  @override
+  String get nodeFindRouteNone => '経路は返ってきませんでした。';
+
+  @override
+  String get nodeFindRouteDirect => '直接 — 範囲内の隣接ノードです。';
+
+  @override
+  String nodeFindRouteTwoWay(Object back) {
+    return '復路: $back';
+  }
+
+  @override
+  String eventOneKeyRejected(Object key) {
+    return '無線機が $key からのメッセージを拒否しました';
+  }
+
+  @override
+  String get eventRadioRefused => '無線機がそのコマンドを拒否しました';
+
+  @override
+  String get failureCommandDisabled =>
+      'この無線機ではそのコマンドが無効になっているため拒否されました。通信自体に問題はありません。';
 }

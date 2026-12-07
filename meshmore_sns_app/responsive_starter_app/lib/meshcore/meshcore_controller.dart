@@ -25,6 +25,7 @@ import 'device_power_specs.dart';
 import 'ble_connector.dart';
 import 'channel_datagram.dart';
 import 'command_ledger.dart';
+import 'contact_store.dart';
 import 'chat_message.dart';
 import 'radio_config_transaction.dart';
 import 'radio_identity_store.dart';
@@ -75,6 +76,9 @@ String deviceErrorReason(int? code) => switch (code) {
 /// self-advert are answered with a bare OK/ERR; a DM, a status request, a
 /// telemetry request and a trace are answered with `RESP_CODE_SENT`.
 /// [CommandAnswer] carries that distinction into the ledger.
+/// What a Retry did, so the screen can say it rather than guess.
+enum RetryOutcome { refused, sent, sentAfterPathReset }
+
 class MeshcoreController extends ChangeNotifier {
   MeshcoreController({
     Future<MeshcoreTransport> Function()? transportFactory,
@@ -175,6 +179,12 @@ class MeshcoreController extends ChangeNotifier {
         // reply is `RESP_CODE_DEFAULT_FLOOD_SCOPE` (0x1C), which the frame
         // codec leaves as an unsupported frame and decodes on demand.
         _requestFloodScope();
+        // The radio's add policy, once per connection: the device page shows
+        // it, and it is what decides whether a new node becomes a contact at
+        // all. The repeat ranges explain a radio that hears but does not relay.
+        unawaited(requestAutoAddConfig());
+        unawaited(requestAllowedRepeatFreq());
+        unawaited(requestTuningParams());
         // Keep the process alive in the background so the link +
         // drain survive Doze (Android only; no-op elsewhere).
         if (_bgKeepaliveEnabled) unawaited(_startKeepalive());
@@ -233,6 +243,8 @@ class MeshcoreController extends ChangeNotifier {
       _trackDeviceInfo(f);
       _trackCustomVars(f);
       _trackFloodScope(f);
+      _trackAllowedRepeatFreq(f);
+      _trackTuningParams(f);
       _trackTelemetry(f);
       // R25+1 — own movement trail. Every inbound frame might have
       // bumped ownLocation (SelfInfoFrame's lat/lon), so sample
@@ -240,6 +252,8 @@ class MeshcoreController extends ChangeNotifier {
       _trackOwnLocationForTrail();
       _ingestKnown(f);
       _trackContactProbe(f);
+      _trackContactLifecycle(f);
+      _trackAutoAddConfig(f);
       _ingestDm(f);
       _maybeDrain(f);
       _ingestNode(f);
@@ -260,6 +274,10 @@ class MeshcoreController extends ChangeNotifier {
     _historyRestored = _loadChatHistory();
     unawaited(_loadDropped());
     unawaited(_loadContactsSince());
+    // The radio's contact table is kept across restarts. Without it the
+    // incremental token below asks the radio only for contacts changed since
+    // the last session, and the app searched a table it had thrown away.
+    _loadSyncedContacts();
     unawaited(_meshbook.load().then((_) => notifyListeners()));
     _loadBackgroundPref();
     _loadDefaultChannel();
@@ -1395,6 +1413,7 @@ class MeshcoreController extends ChangeNotifier {
   /// Marker id in [_ledger] for a radio-config command (frequency, bandwidth,
   /// TX power, path-hash size) waiting for its bare `OK`/`ERR`.
   static const String _configMarker = '\u0000cfg';
+  static const String _contactAddMarker = '\u0000cadd';
 
   /// How long a config write waits for the radio's answer.
   static const Duration _configAnswerTimeout = Duration(seconds: 5);
@@ -1593,6 +1612,18 @@ class MeshcoreController extends ChangeNotifier {
       ev = MeshEvent(kind: MeshEventKind.contact, args: <String, String>{
         'name': f.contact.name,
       });
+    } else if (f is OneKeyRejectedFrame) {
+      // The radio dropped a message from a key it does not hold a contact for
+      // (`PUSH_CODE_ONE_KEY_DM_REJECTED`, 0x91). Without this line the sender
+      // simply never appears and the reader cannot tell a stranger's attempt
+      // from silence, which is the one thing a busy mesh should say out loud.
+      ev = MeshEvent(
+          kind: MeshEventKind.oneKeyRejected,
+          args: <String, String>{
+            'key': _hex(f.publicKey).substring(0, 8),
+          });
+    } else if (f is DisabledFrame) {
+      ev = MeshEvent(kind: MeshEventKind.radioRefused);
     } else if (f is BatteryStorageFrame) {
       ev = MeshEvent(kind: MeshEventKind.battery, args: <String, String>{
         'volts': f.battery.batteryVolts.toStringAsFixed(2),
@@ -2212,6 +2243,11 @@ class MeshcoreController extends ChangeNotifier {
       if (p.id == _advertSendMarker) {
         return;
       }
+      if (p.id == _contactAddMarker) {
+        _clearContactsFull();
+        notifyListeners();
+        return;
+      }
       final ChatMessage? m = _messageById(p.id);
       _deliveryTimers.remove(p.id)?.cancel();
       if (m == null || m.delivery != MessageDelivery.sending) return;
@@ -2239,11 +2275,41 @@ class MeshcoreController extends ChangeNotifier {
         _completeRawSend(f);
         return;
       }
+      if (p.id == _contactAddMarker) {
+        // The radio refused the add. `ERR_CODE_TABLE_FULL` is the one that a
+        // user can act on, so it becomes state rather than a silent refusal.
+        if (f.code == kErrTableFull) _contactsFull = true;
+        _emitTaskError('addContact');
+        notifyListeners();
+        return;
+      }
       if (p.id == _toolSendMarker || p.id == _advertSendMarker) {
         return;
       }
       _failOutgoing(p.id, deviceErrorReason(f.code),
           cause: Failure.causeForDeviceError(f.code),
+          from: const <MessageDelivery>{MessageDelivery.sending});
+    } else if (f is DisabledFrame) {
+      // `RESP_CODE_DISABLED` (0x0F) is an answer, not silence: the command
+      // exists and is switched off on this radio. Claiming the head here turns
+      // a 15-second timeout into the truth, and the copy says it is the radio's
+      // setting rather than the link's fault.
+      final CommandEntry? p = _ledger.takeHead();
+      if (p == null) return;
+      if (p.id == _contactAddMarker) {
+        _emitTaskError('addContact');
+        notifyListeners();
+        return;
+      }
+      if (p.id == _configMarker ||
+          p.id == _channelDataMarker ||
+          p.id == _rawSendMarker ||
+          p.id == _toolSendMarker ||
+          p.id == _advertSendMarker) {
+        return;
+      }
+      _failOutgoing(p.id, 'the radio has that command switched off',
+          cause: FailureCause.commandDisabled,
           from: const <MessageDelivery>{MessageDelivery.sending});
     } else if (f is MsgSentFrame) {
       final CommandEntry? p = _takePending(CommandAnswer.sent);
@@ -2640,19 +2706,49 @@ class MeshcoreController extends ChangeNotifier {
   /// timed-out message with no action at all. The text may already have
   /// reached the mesh, so it can arrive twice; the user chose that by
   /// tapping Retry.
-  Future<bool> retryMessage(String id) async {
+  Future<bool> retryMessage(String id) async =>
+      await retryMessageOutcome(id) != RetryOutcome.refused;
+
+  /// A retry, with what it did, so the screen can say it.
+  ///
+  /// A direct message that timed out was addressed down the radio's stored
+  /// route. The firmware replaces that route wholesale with whatever the newest
+  /// path return said and never ages it out, so a route that has died stays
+  /// dead: retrying down it fails again in exactly the same way. Clearing it
+  /// (`CMD_RESET_PATH` 0x0D) makes this attempt go out flooded, which is also
+  /// how the radio learns a fresh route from the reply. The row is reused, so
+  /// the user sees one message retried rather than a duplicate.
+  Future<RetryOutcome> retryMessageOutcome(String id) async {
     final ChatMessage? m = _messageById(id);
     if (m == null ||
         !m.outgoing ||
         (m.delivery != MessageDelivery.failed &&
             m.delivery != MessageDelivery.unknown) ||
         !isReady) {
-      return false;
+      return RetryOutcome.refused;
     }
     final int ts = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final bool dm = m.peerPubKeyHex != null;
     final String? peer = m.peerPubKeyHex;
-    if (dm && peer!.length < 12) return false;
+    if (dm && peer!.length < 12) return RetryOutcome.refused;
+    bool resetRoute = false;
+    if (dm) {
+      final Contact? c = _contacts[peer!];
+      // `directPath == null` means flood/unknown, where a reset changes
+      // nothing; a non-null path is a route that just failed to deliver.
+      if (c != null && c.directPath != null) {
+        try {
+          await send(MeshcoreFrameCodec.resetPath(c.publicKey));
+          resetRoute = true;
+          // Re-read the record so the app's copy says "no route" like the
+          // radio now does, instead of holding a path that no longer exists.
+          unawaited(send(MeshcoreFrameCodec.getContactByKey(c.publicKey))
+              .catchError((Object _) => Uint8List(0)));
+        } catch (_) {
+          // The retry is still worth sending down the old route.
+        }
+      }
+    }
     m
       ..delivery = MessageDelivery.sending
       ..failReason = null
@@ -2687,17 +2783,41 @@ class MeshcoreController extends ChangeNotifier {
       _markOutgoingFailed(m.id);
       notifyListeners();
     }
-    return true;
+    return resetRoute ? RetryOutcome.sentAfterPathReset : RetryOutcome.sent;
   }
 
   /// Ingest an inbound DM into the message store + emit on the
   /// stream. Resolves the 6-byte sender prefix to a known fabric
   /// node's full pubkey if possible; falls back to storing under
   /// the 12-hex prefix.
+  /// Keys of the inbound messages just ingested, so a re-delivery is not a
+  /// second row.
+  ///
+  /// The protocol has no message identifier. A received message is identified
+  /// by its sender's prefix, the sender's own timestamp and its text, and the
+  /// radio's queue re-sends anything it never saw acknowledged: after a crash
+  /// or a dropped link the same message is delivered again, and appending it
+  /// puts the same words on screen twice with no way for the reader to tell a
+  /// duplicate from a repeat. Two genuinely identical messages inside one
+  /// second are indistinguishable in the protocol itself, and dropping the
+  /// second is the cheaper error than a guaranteed duplicate on every drain.
+  ///
+  /// Bounded, because it is a memory of the last few drains, not a history.
+  final List<String> _recentInbound = <String>[];
+  static const int _recentInboundCap = 64;
+
+  bool _seenInbound(String key) {
+    if (_recentInbound.contains(key)) return true;
+    _recentInbound.add(key);
+    if (_recentInbound.length > _recentInboundCap) _recentInbound.removeAt(0);
+    return false;
+  }
+
   void _ingestDm(MeshcoreInbound f) {
     if (f is! ContactMessageFrame) return;
     final ContactMessage cm = f.message;
     final String prefixHex = _hex(cm.pubKeyPrefix);
+    if (_seenInbound('d|$prefixHex|${cm.timestamp}|${cm.text}')) return;
     String? peer;
     for (final DiscoveredNode n in _nodes.values) {
       if (n.pubKeyHex.startsWith(prefixHex)) {
@@ -2739,6 +2859,9 @@ class MeshcoreController extends ChangeNotifier {
   void _ingestChat(MeshcoreInbound f) {
     if (f is ChannelMessageFrame) {
       final ChannelMessage cm = f.message;
+      // Same rule as a direct message: the queue can deliver one twice, and a
+      // channel row is no less a duplicate for having no key on it.
+      if (_seenInbound('c|${cm.channelIdx}|${cm.timestamp}|${cm.text}')) return;
       final ChatMessage m = ChatMessage(
         channelIdx: cm.channelIdx,
         text: cm.text,
@@ -4218,64 +4341,229 @@ class MeshcoreController extends ChangeNotifier {
     }
   }
 
+  // --- The radio's own add policy (`CMD_GET/SET_AUTOADD_CONFIG`) --------
+  //
+  // Whether a newly heard node becomes a contact is the radio's decision, not
+  // the app's: the firmware adds by node type, may overwrite the oldest
+  // non-favourite when the 350-row table is full, and can limit how far away a
+  // node may be. Left unread, the table fills under a policy the user cannot
+  // see, and the first symptom is that a contact the app offered to add is
+  // refused. The reply is `RESP_CODE_AUTOADD_CONFIG` (0x19).
+
+  AutoAddConfig? _autoAddConfig;
+
+  /// The radio's add policy, or null while it has not answered.
+  AutoAddConfig? get autoAddConfig => _autoAddConfig;
+
+  void _trackAutoAddConfig(MeshcoreInbound f) {
+    if (f is! AutoAddConfigFrame) return;
+    _autoAddConfig = f.config;
+  }
+
+  /// Ask the radio what its add policy is. Cheap, and the reply is the only
+  /// way to know: the app cannot infer it from a table that may already be
+  /// full.
+  Future<void> requestAutoAddConfig() async {
+    if (!isReady) return;
+    try {
+      await send(MeshcoreFrameCodec.getAutoAddConfig());
+    } catch (_) {
+      _emitTaskError('getAutoAddConfig');
+    }
+  }
+
+  /// Change part of the radio's add policy. Every field is optional and the
+  /// rest is carried through, because the command replaces the whole byte.
+  ///
+  /// Refused when the current policy is unknown: writing from zero would
+  /// silently switch auto-add off for every node type, which is a setting the
+  /// user did not choose. [requestAutoAddConfig] has to land first.
+  Future<bool> setAutoAddConfig({
+    bool? overwriteOldest,
+    bool? chat,
+    bool? repeater,
+    bool? roomServer,
+    bool? sensor,
+    int? maxHops,
+  }) async {
+    final AutoAddConfig? cur = _autoAddConfig;
+    if (!isReady || cur == null) return false;
+    int flags = cur.flags;
+    void bit(int mask, bool? value) {
+      if (value == null) return;
+      flags = value ? (flags | mask) : (flags & ~mask);
+    }
+
+    bit(kAutoAddOverwriteOldest, overwriteOldest);
+    bit(kAutoAddChat, chat);
+    bit(kAutoAddRepeater, repeater);
+    bit(kAutoAddRoomServer, roomServer);
+    bit(kAutoAddSensor, sensor);
+    final int hops = maxHops ?? cur.maxHops;
+    try {
+      await send(MeshcoreFrameCodec.setAutoAddConfig(flags, maxHops: hops));
+      // The radio is the source of truth; read it back rather than assuming
+      // the write was taken as sent (it clamps and may refuse).
+      await requestAutoAddConfig();
+      return true;
+    } catch (_) {
+      _emitTaskError('setAutoAddConfig');
+      return false;
+    }
+  }
+
+  // --- The route the last advert took (`CMD_GET_ADVERT_PATH`) -----------
+  //
+  // A trace reports the route a packet took *now*; this answers the route the
+  // contact's last advertisement arrived by, from the radio's own record. It
+  // sends no mesh traffic, so it is the cheap way to answer "which repeaters
+  // hear this node at all".
+  //
+  // The reply carries no key, so only one request can be outstanding: a second
+  // answer could not be told apart from the first.
+
+  bool _pathDiscoveryInFlight = false;
+
+  /// Ask the mesh for the route to a node (`CMD_SEND_PATH_DISCOVERY_REQ` 0x34).
+  ///
+  /// This is the active counterpart to [advertPathFor]: the radio floods a
+  /// request, and whichever repeaters hear it answer with the outbound and
+  /// inbound paths they found, so it can return a route that did not exist a
+  /// minute ago. It costs airtime, so it is a deliberate action rather than
+  /// something a screen does on open. The reply carries the node's prefix, so
+  /// only one request is in flight and a stale answer cannot be mis-attributed.
+  Future<PathDiscoveryResult?> discoverPathFor(String pubKeyHex,
+      {Duration timeout = const Duration(seconds: 8)}) async {
+    if (!isReady || _pathDiscoveryInFlight) return null;
+    final String hex = pubKeyHex.toLowerCase();
+    if (hex.length < kPubKeyPrefixSize * 2) return null;
+    final String prefix = hex.substring(0, kPubKeyPrefixSize * 2);
+    final Uint8List key = Uint8List.fromList(<int>[
+      for (int i = 0; i < hex.length; i += 2)
+        int.parse(hex.substring(i, i + 2), radix: 16),
+    ]);
+    _pathDiscoveryInFlight = true;
+    try {
+      final Future<MeshcoreInbound> reply = inboundFrames
+          .firstWhere((MeshcoreInbound f) =>
+              f is PathDiscoveryFrame &&
+              _hex(f.result.pubKeyPrefix) == prefix)
+          .timeout(timeout);
+      await send(MeshcoreFrameCodec.sendPathDiscoveryReq(key));
+      final MeshcoreInbound f = await reply;
+      return f is PathDiscoveryFrame ? f.result : null;
+    } catch (_) {
+      return null;
+    } finally {
+      _pathDiscoveryInFlight = false;
+    }
+  }
+
+  bool _advertPathInFlight = false;
+
+  /// The route the contact's last advert took, or null when the radio could
+  /// not answer inside [timeout] or another request is already waiting.
+  Future<AdvertPath?> advertPathFor(String pubKeyHex,
+      {Duration timeout = const Duration(seconds: 4)}) async {
+    if (!isReady || _advertPathInFlight) return null;
+    final String hex = pubKeyHex.toLowerCase();
+    if (hex.length != kPubKeySize * 2) return null;
+    final Uint8List key = Uint8List.fromList(<int>[
+      for (int i = 0; i < hex.length; i += 2)
+        int.parse(hex.substring(i, i + 2), radix: 16),
+    ]);
+    _advertPathInFlight = true;
+    try {
+      final Future<MeshcoreInbound> reply = inboundFrames
+          .firstWhere((MeshcoreInbound f) => f is AdvertPathFrame)
+          .timeout(timeout);
+      await send(MeshcoreFrameCodec.getAdvertPath(key));
+      final MeshcoreInbound f = await reply;
+      return f is AdvertPathFrame ? f.advertPath : null;
+    } catch (_) {
+      return null;
+    } finally {
+      _advertPathInFlight = false;
+    }
+  }
+
+  /// The radio's own changes to its contact table.
+  ///
+  /// The table is the radio's, and the app's mirror is a cache of it. The
+  /// firmware pushes four events that change the table without the app asking:
+  /// it evicted a contact (0x8F, `PUSH_CODE_CONTACT_DELETED` — either the user
+  /// removed it or auto-add overwrote the oldest non-favourite), it stored a
+  /// newly advertised contact automatically (0x8A), it learned a new route
+  /// (0x81), or it could not store a new contact at all (0x90,
+  /// `PUSH_CODE_CONTACTS_FULL`). Ignoring them leaves the app showing contacts
+  /// the radio no longer has, missing ones it does, sending down routes the
+  /// radio replaced, and quietly failing to add anything because the table is
+  /// full.
+  void _trackContactLifecycle(MeshcoreInbound f) {
+    if (f is ContactDeletedFrame) {
+      final String hex = _hex(f.publicKey);
+      final Contact? gone = _contacts.remove(hex);
+      _saveContactsSoon();
+      if (_deviceContactCount != null && _deviceContactCount! > 0) {
+        _deviceContactCount = _deviceContactCount! - 1;
+      }
+      // A deleted contact may still be heard on air, so the node entry stays;
+      // it simply stopped being a synced contact, which is what makes it
+      // unaddressable for a DM or a telemetry request.
+      _pushEvent(MeshEvent(
+        kind: MeshEventKind.contact,
+        args: <String, String>{
+          'name': gone?.name.isNotEmpty == true
+              ? gone!.name
+              : hex.substring(0, 8),
+        },
+      ));
+    } else if (f is NewAdvertFrame) {
+      // Auto-add stored this node on the radio. Mirror it exactly as a
+      // streamed contact, or the app holds a contact the radio has and cannot
+      // offer it anywhere.
+      _ingestNode(ContactFrame(f.contact));
+    } else if (f is PathUpdatedFrame) {
+      // The radio replaced this contact's out_path. Re-read the record rather
+      // than guessing: the app draws routes and addresses sends by it.
+      final String hex = _hex(f.publicKey);
+      for (final Contact c in _contacts.values) {
+        if (_hex(c.publicKey) == hex) {
+          unawaited(send(MeshcoreFrameCodec.getContactByKey(c.publicKey))
+              .catchError((Object _) => Uint8List(0)));
+          break;
+        }
+      }
+    } else if (f is ContactsFullFrame) {
+      _contactsFull = true;
+    }
+  }
+
+  /// True while the radio has told us its contact table is full and it is not
+  /// overwriting the oldest entry, so every new advert is being dropped.
+  bool _contactsFull = false;
+  bool get contactsFull => _contactsFull;
+
+  void _clearContactsFull() {
+    if (!_contactsFull) return;
+    _contactsFull = false;
+  }
+
   void _ingestNode(MeshcoreInbound f) {
     final int now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     if (f is ContactFrame) {
       final Contact c = f.contact;
-      // R56 — a key the user reconciled away. The radio still syncs this
-      // dead contact (no delete-contact command); drop it on arrival so
-      // it never reappears as a duplicate of the live key.
+      // R56 — a key the user reconciled away. The radio is asked to remove
+      // it (`CMD_REMOVE_CONTACT` 0x0F), but a sync can still deliver it before
+      // that lands, so it is dropped on arrival rather than reappearing as a
+      // duplicate of the live key.
       if (_superseded.contains(_hex(c.publicKey))) return;
       // Retain the raw contact record (path, flags, lastMod) so we can
       // re-send it byte-exactly via ADD_UPDATE_CONTACT when changing
       // per-contact telemetry permissions (R54 follow-on).
       _contacts[_hex(c.publicKey)] = c;
-      final int adv = c.lastAdvertTimestamp;
-      // A contact sync REBUILDS the node entry, so anything the contact
-      // record does not carry must be preserved from the previous entry.
-      // The record has no RSSI/SNR/altitude, and it reports (0,0) for a
-      // node that hides its position. Before this, every sync wiped the
-      // signal data that the radar's RSSI-ring placement and the per-peer
-      // reach estimate (`estimatedPeerReachMeters`) depend on, and a
-      // position learned from an advert was replaced by null.
-      final DiscoveredNode? prev = _nodes[_hex(c.publicKey)];
-      // `adv` is in the device clock; translate via the learned
-      // offset (0 until CURR_TIME, re-derived in _trackDeviceClock).
-      _nodes[_hex(c.publicKey)] = DiscoveredNode(
-        pubKeyHex: _hex(c.publicKey),
-        name: c.name,
-        type: c.type,
-        lastHeardUnix: adv == 0 ? now : adv + _deviceClockOffsetSec,
-        deviceAdvertUnix: adv == 0 ? null : adv,
-        latitude: c.latitudeMicros == 0
-            ? prev?.latitude
-            : c.latitudeMicros / 1e6,
-        longitude: c.longitudeMicros == 0
-            ? prev?.longitude
-            : c.longitudeMicros / 1e6,
-        snrDb: prev?.snrDb,
-        rssi: prev?.rssi,
-        altitudeMeters: prev?.altitudeMeters,
-        viaAdvert: false,
-        // R49 — preserve the outbound repeater chain for topology
-        // drawing. activePath gives the prefix of valid bytes; the
-        // tail of the 64-byte buffer is zero-padding we discard.
-        //
-        // A flood-routed contact reports out_path_len == 0xFF (the
-        // flood sentinel) — there is no fixed path. activePath would
-        // clamp that to a bogus 64-byte chain, which then reads as a
-        // 64-hop peer and gets filtered out of the tree at every hop
-        // setting. Treat it as an UNKNOWN route (null) instead, so
-        // it shows as a floater at the "All" setting like any other
-        // advert-only peer.
-        outPathHashes: c.outPathLen == kPathLenFlood
-            ? null
-            : List<int>.unmodifiable(c.activePath),
-        // Flood-routed = reachable, no fixed path. Keep this flag so
-        // the UI can show "Flood" (like the official app) instead of
-        // conflating it with advert-only "unknown".
-        viaFlood: c.outPathLen == kPathLenFlood,
-      );
+      _saveContactsSoon();
+      _nodes[_hex(c.publicKey)] = _nodeFromContact(c, now: now);
     } else if (f is AdvertFrame) {
       _upsertAdvert(f.advert);
     } else if (f is RfLogFrame) {
@@ -4286,6 +4574,50 @@ class MeshcoreController extends ChangeNotifier {
         _upsertAdvert(a, snr: f.log.snrDb, rssi: f.log.rssi);
       }
     }
+  }
+
+  /// The node entry a synced contact describes.
+  ///
+  /// One mapping, used when the radio streams a contact and when the persisted
+  /// table is read back at startup: a restart has to land on the same fabric the
+  /// previous session ended with, or the tools offer only the nodes that
+  /// happened to advertise since the app started, and a contact the radio can
+  /// still reach from its stored path becomes unpingable.
+  ///
+  /// A contact sync REBUILDS the node entry, so anything the contact record
+  /// does not carry is preserved from the previous entry: the record has no
+  /// RSSI/SNR/altitude, and it reports (0,0) for a node that hides its position.
+  /// `lastAdvertTimestamp` is in the device clock, so it is translated through
+  /// the learned offset (0 until `CURR_TIME`).
+  DiscoveredNode _nodeFromContact(Contact c, {int? now}) {
+    final String hex = _hex(c.publicKey);
+    final DiscoveredNode? prev = _nodes[hex];
+    final int stamp =
+        now ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final int adv = c.lastAdvertTimestamp;
+    return DiscoveredNode(
+      pubKeyHex: hex,
+      name: c.name,
+      type: c.type,
+      lastHeardUnix: adv == 0 ? stamp : adv + _deviceClockOffsetSec,
+      deviceAdvertUnix: adv == 0 ? null : adv,
+      latitude:
+          c.latitudeMicros == 0 ? prev?.latitude : c.latitudeMicros / 1e6,
+      longitude:
+          c.longitudeMicros == 0 ? prev?.longitude : c.longitudeMicros / 1e6,
+      snrDb: prev?.snrDb,
+      rssi: prev?.rssi,
+      altitudeMeters: prev?.altitudeMeters,
+      viaAdvert: false,
+      // R49 — preserve the outbound repeater chain for topology drawing.
+      // A flood-routed contact reports the flood sentinel, which `activePath`
+      // would clamp to a bogus 64-byte chain reading as a 64-hop peer, so it
+      // is an UNKNOWN route (null) rather than a path.
+      outPathHashes: c.outPathLen == kPathLenFlood
+          ? null
+          : List<int>.unmodifiable(c.activePath),
+      viaFlood: c.outPathLen == kPathLenFlood,
+    );
   }
 
   void _upsertAdvert(Advert a, {double? snr, int? rssi}) {
@@ -4413,6 +4745,47 @@ class MeshcoreController extends ChangeNotifier {
     _contactsSince = p.getInt(_kContactsSince) ?? 0;
   }
 
+  /// The in-flight load of the persisted table, so the first connect waits for
+  /// it instead of reading an empty table as "we hold nothing".
+  Future<void>? _contactsLoad;
+
+  void _loadSyncedContacts() {
+    _contactsLoad = () async {
+      final List<Contact> rows = await ContactStore.load();
+      if (rows.isEmpty) return;
+      // The user's reconciled-away keys are stale rows on the radio too, so
+      // they are dropped on the way in for the same reason `_ingestNode` drops
+      // them: a persisted table can still carry a key the radio has since
+      // removed.
+      final Set<String> gone = await SupersededStore.load();
+      bool added = false;
+      for (final Contact c in rows) {
+        final String hex = _hex(c.publicKey);
+        if (gone.contains(hex) || _superseded.contains(hex)) continue;
+        if (_contacts.containsKey(hex)) continue;
+        _contacts[hex] = c;
+        // The node entry too, through the same mapping a streamed contact uses:
+        // otherwise the fabric starts empty on every launch and the pickers
+        // offer only what has advertised since.
+        _nodes.putIfAbsent(hex, () => _nodeFromContact(c));
+        added = true;
+      }
+      if (added) notifyListeners();
+    }();
+  }
+
+  Timer? _contactsSaveTimer;
+
+  /// Persist the table once the burst settles: a sync streams one frame per
+  /// contact, and sealing a 200-row document on every frame would cost more
+  /// than the sync.
+  void _saveContactsSoon() {
+    _contactsSaveTimer?.cancel();
+    _contactsSaveTimer = Timer(const Duration(seconds: 3), () {
+      unawaited(ContactStore.save(_contacts.values));
+    });
+  }
+
   /// The radio's default flood scope name, or null while it is unknown and ''
   /// when the radio answered that none is set. A channel send inherits it, so
   /// "who receives this" cannot be answered without it.
@@ -4425,6 +4798,62 @@ class MeshcoreController extends ChangeNotifier {
     _floodScopeAsked = true;
     unawaited(send(MeshcoreFrameCodec.getDefaultFloodScope())
         .catchError((Object _) => _floodScopeAsked = false));
+  }
+
+  // --- The radio's own airtime limit ------------------------------------
+  //
+  // `RESP_CODE_TUNING_PARAMS` (0x17) carries `rx_delay_base` and `airtime_factor`
+  // as thousandths. `airtime_factor` is the radio's own duty-cycle rule: it may
+  // transmit `1 / (1 + af)` of the time. The app's meter invents a budget of its
+  // own, so showing the radio's actual figure is the only way the two can be
+  // reconciled.
+
+  TuningParams? _tuningParams;
+
+  /// The radio's tuning, or null while it has not answered.
+  TuningParams? get tuningParams => _tuningParams;
+
+  void _trackTuningParams(MeshcoreInbound f) {
+    if (f is! TuningParamsFrame) return;
+    _tuningParams = f.params;
+  }
+
+  Future<void> requestTuningParams() async {
+    if (!isReady) return;
+    try {
+      await send(MeshcoreFrameCodec.getTuningParams());
+    } catch (_) {
+      _emitTaskError('getTuningParams');
+    }
+  }
+
+  // --- The frequency ranges the radio will repeat on -------------------
+  //
+  // `CMD_GET_ALLOWED_REPEAT_FREQ` (0x1A) is the radio's own rule about which
+  // bands it may relay in, as a list of kHz ranges. It is read-only and worth
+  // showing: it is the reason a radio hears a channel and will not repeat it,
+  // which is otherwise indistinguishable from a range problem.
+
+  List<({int lowerKhz, int upperKhz})>? _allowedRepeatFreq;
+
+  /// The ranges the radio will repeat on, in kHz, or null while it has not
+  /// answered. An empty list means it reported none.
+  List<({int lowerKhz, int upperKhz})>? get allowedRepeatFreq =>
+      _allowedRepeatFreq;
+
+  void _trackAllowedRepeatFreq(MeshcoreInbound f) {
+    if (f is! UnsupportedFrame) return;
+    if (f.opcode != MeshcoreResponse.allowedRepeatFreq.code) return;
+    _allowedRepeatFreq = MeshcoreFrameCodec.decodeAllowedRepeatFreq(f.raw);
+  }
+
+  Future<void> requestAllowedRepeatFreq() async {
+    if (!isReady) return;
+    try {
+      await send(MeshcoreFrameCodec.getAllowedRepeatFreq());
+    } catch (_) {
+      _emitTaskError('getAllowedRepeatFreq');
+    }
   }
 
   void _trackFloodScope(MeshcoreInbound f) {
@@ -4442,7 +4871,21 @@ class MeshcoreController extends ChangeNotifier {
     if (!isReady || _contactsSyncRequested) return;
     _contactsSyncRequested = true;
     try {
-      await requestContacts(since: _contactsSince == 0 ? null : _contactsSince);
+      // `since` is only meaningful when the app still holds the table it
+      // describes. With an empty table an incremental request answers with the
+      // handful of contacts changed since the last session, so the app kept an
+      // empty list while the radio reported 193 of 350: Ping, Trace and every
+      // telemetry tool then said "no synced contacts yet".
+      // Wait for the persisted table: asking for `since` is only right when the
+      // table it describes is in memory, and the load is the only thing that
+      // puts it there. A load that fails leaves the table empty, which the rule
+      // below then reads as "ask for everything".
+      final Future<void>? load = _contactsLoad;
+      if (load != null) await load;
+      await requestContacts(
+          since: (_contactsSince == 0 || _contacts.isEmpty)
+              ? null
+              : _contactsSince);
     } catch (_) {
       // A refused or unsent request is not fatal: the device-contacts screen
       // can ask again, and the next connect retries.
@@ -4535,12 +4978,20 @@ class MeshcoreController extends ChangeNotifier {
           n?.longitude != null ? (n!.longitude! * 1e6).round() : 0,
       lastMod: now,
     );
+    // The radio answers OK or ERR, and a transport-level success is not an add:
+    // `send` throwing only means the frame did not reach the link. The marker
+    // puts the answer where every other command's answer goes, so `ERR_CODE_TABLE_FULL`
+    // (3) becomes state the device page can show instead of a silent refusal,
+    // and a caller is not blocked waiting for a reply that is normally immediate.
+    _registerMarker(_contactAddMarker, CommandAnswer.ok);
     try {
       await send(MeshcoreFrameCodec.addUpdateContact(c));
       _contacts[hex] = c; // reflect locally; device confirms on next sync
+      _saveContactsSoon();
       notifyListeners();
       return true;
     } catch (_) {
+      _dropPending(_contactAddMarker);
       _emitTaskError('addContact');
       return false;
     }
@@ -4562,6 +5013,8 @@ class MeshcoreController extends ChangeNotifier {
     try {
       await send(MeshcoreFrameCodec.removeContact(pub));
       _contacts.remove(hex);
+      _clearContactsFull();
+      _saveContactsSoon();
       notifyListeners();
     } catch (_) {
       _emitTaskError('removeContact');
@@ -4587,6 +5040,8 @@ class MeshcoreController extends ChangeNotifier {
     _contacts.clear();
     _probedContacts.clear();
     _deviceContactCount = 0;
+    _clearContactsFull();
+    _saveContactsSoon();
     notifyListeners();
     return n;
   }
@@ -4857,7 +5312,19 @@ class MeshcoreController extends ChangeNotifier {
   /// breadcrumb pointing back at it.
   Future<void> forgetDevice() async {
     final String? rid = _pairedRemoteId;
+    // The table and the token that describes it belong to the radio being
+    // forgotten. Leaving them behind would let the next radio be searched with
+    // a token from this one, which is the same empty-table bug by another road.
+    _contactsSaveTimer?.cancel();
+    _contacts.clear();
+    _contactsSince = 0;
+    _deviceContactCount = null;
+    _contactsFull = false;
     await PairedDeviceStore.clear();
+    // Not awaited: forgetting a radio must not depend on a sealed store that
+    // may be unavailable. The in-memory table is already gone, and anything the
+    // clear leaves behind is overwritten by the next radio's sync.
+    unawaited(ContactStore.clear().catchError((Object _) {}));
     // Forget the OS bond too, not just our record of it. Leaving it behind
     // would let [autoConnectIfPaired] adopt the radio straight back on the
     // next start — the user pressed Forget and would see it return.
@@ -4948,6 +5415,16 @@ class MeshcoreController extends ChangeNotifier {
     _battHistorySaveTimer?.cancel();
     _telemPollTimer?.cancel();
     _meshbookSaveTimer?.cancel();
+    // The contact table has its own debounce, so closing the app inside the
+    // three-second window must still write it: a restart would otherwise ask
+    // the radio only for changes since a token describing a table that was
+    // never saved, which is the empty-table bug this store exists to end.
+    if (_contactsSaveTimer != null) {
+      _contactsSaveTimer!.cancel();
+      unawaited(ContactStore.save(_contacts.values)
+          .catchError((Object _) {}));
+      _contactsSaveTimer = null;
+    }
     _drainWatchdog?.cancel();
     for (final Timer t in _deliveryTimers.values) {
       t.cancel();

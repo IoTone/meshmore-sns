@@ -971,7 +971,7 @@ abstract class AppLocalizations {
   /// No description provided for @termsLocalBody.
   ///
   /// In en, this message translates to:
-  /// **'Messages, contacts, channels and settings are stored on this device; message history is encrypted with a key this phone holds and cannot export. Places, the trail, coverage and geofences are kept in the clear on this device, because they are what the map draws while you use it. Cloud backup and device transfer are off for all of it, so a new phone does not silently inherit it. Deleting the app deletes that data.'**
+  /// **'Messages, contacts, channels and settings are stored on this device. Message history, places, the movement trail and geofences are encrypted with a key this phone holds and cannot export. Coverage cells are session-only, so nothing about them is written at all. Cloud backup and device transfer are off for everything, so a new phone does not silently inherit it. Deleting the app deletes that data.'**
   String get termsLocalBody;
 
   /// No description provided for @termsSectionLeaves.
@@ -9879,6 +9879,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reach is the radio\'s own scope, which it has not reported yet. A photo is not acknowledged.'**
   String get mediaReachUnknown;
+
+  /// No description provided for @deviceContactsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact table'**
+  String get deviceContactsSection;
+
+  /// No description provided for @autoAddIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio decides which nodes it keeps. These are its settings, not the app\'s.'**
+  String get autoAddIntro;
+
+  /// No description provided for @autoAddOverwriteOldest.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the oldest when full'**
+  String get autoAddOverwriteOldest;
+
+  /// No description provided for @autoAddOverwriteOldestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Favourites are never replaced.'**
+  String get autoAddOverwriteOldestHint;
+
+  /// No description provided for @autoAddChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat nodes'**
+  String get autoAddChat;
+
+  /// No description provided for @autoAddRepeater.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeaters'**
+  String get autoAddRepeater;
+
+  /// No description provided for @autoAddRoomServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Room servers'**
+  String get autoAddRoomServer;
+
+  /// No description provided for @autoAddSensor.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensors'**
+  String get autoAddSensor;
+
+  /// No description provided for @autoAddMaxHops.
+  ///
+  /// In en, this message translates to:
+  /// **'Hop limit'**
+  String get autoAddMaxHops;
+
+  /// No description provided for @autoAddMaxHopsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'0 = no limit · 1 = direct only · N = up to N−1 hops'**
+  String get autoAddMaxHopsHint;
+
+  /// No description provided for @autoAddUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the radio\'s policy…'**
+  String get autoAddUnknown;
+
+  /// No description provided for @autoAddManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage the table'**
+  String get autoAddManage;
+
+  /// No description provided for @nodeAdvertPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Last advert came via'**
+  String get nodeAdvertPath;
+
+  /// No description provided for @nodeAdvertPathNone.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio has no advert route for this node.'**
+  String get nodeAdvertPathNone;
+
+  /// No description provided for @nodeAdvertPathReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the route…'**
+  String get nodeAdvertPathReading;
+
+  /// No description provided for @retryPathReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Route cleared, so this retry goes out over flood.'**
+  String get retryPathReset;
+
+  /// No description provided for @nodeFindRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Find the route'**
+  String get nodeFindRoute;
+
+  /// No description provided for @nodeFindRouteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks the mesh; costs airtime.'**
+  String get nodeFindRouteHint;
+
+  /// No description provided for @nodeFindRouteNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No route came back.'**
+  String get nodeFindRouteNone;
+
+  /// No description provided for @nodeFindRouteDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct — a neighbour in range.'**
+  String get nodeFindRouteDirect;
+
+  /// No description provided for @nodeFindRouteTwoWay.
+  ///
+  /// In en, this message translates to:
+  /// **'Back by {back}'**
+  String nodeFindRouteTwoWay(Object back);
+
+  /// No description provided for @eventOneKeyRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'radio refused a message from {key}'**
+  String eventOneKeyRejected(Object key);
+
+  /// No description provided for @eventRadioRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'the radio refused that command'**
+  String get eventRadioRefused;
+
+  /// No description provided for @failureCommandDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This radio has that command switched off, so it refused. Nothing is wrong with the link.'**
+  String get failureCommandDisabled;
 }
 
 class _AppLocalizationsDelegate
