@@ -448,8 +448,15 @@ record fit" and queues.
   `MyMesh.cpp:1688-1689`); the gateway queues records per session, one
   in flight at a time.
 - **No ARQ, no delivery ACK.** The gateway reports only what the firmware
-  reports: `RESP_CODE_SENT` (with its route flag), `est_timeout`, or an
-  `ERR_CODE_*`. Whether a record arrived is a question only the
+  reports. Phase A (`CMD_SEND_BINARY_REQ`) is answered by `RESP_CODE_SENT`
+  (route flag, `est_timeout`) or an `ERR_CODE_*`. **Phase B
+  (`CMD_SEND_RAW_DATA`) is answered by a bare `RESP_CODE_OK` or an
+  `ERR_CODE_*` and nothing else** (`MyMesh.cpp` `CMD_SEND_RAW_DATA` handler:
+  `writeOKFrame()` / `writeErrFrame(ERR_CODE_TABLE_FULL)`, and
+  `ERR_CODE_UNSUPPORTED_CMD` for a negative `path_len`). There is no
+  `est_timeout` and no route flag in Phase B: OK means `sent_direct`, and
+  `local_timeout` means no OK/ERR arrived within the gateway's own deadline
+  (the app uses 5 s). `sent_flood` can only come from Phase A. Whether a record arrived is a question only the
   end-to-end session can answer.
 - **Phase switching** is the gateway's main piece of state: it holds the
   peer's `out_path` from MeshMore's contact store, uses Phase A until a
@@ -668,6 +675,83 @@ What follows for the UI:
 - Timestamp every reply, because "tens of seconds later" is normal.
 - Never imply delivery.
 
+### 5.5b Airtime is a policy, not a constant
+
+**Added 2026-10-29.** Until this section, the figure 36 s/hour was hardcoded on
+every path: `Governor()` defaulted to it, `Gateway()` used the default, and
+`GatewayService` passed no policy at all. A private-frequency deployment could
+not ask for more, and the documentation that described the option
+(`private-mesh-investigation` §2, "(a) private tuple") never became a switch.
+
+Two modes, chosen per transmitter, stored per device:
+
+| Mode | Cap | Intended for | Stored as |
+|---|---|---|---|
+| `onePercentDutyCycle` (default) | 36 s of transmitter airtime per rolling hour | every shared channel, and every region where a duty cycle exists | `mm.airtime.policy` absent or `onePercentDutyCycle` |
+| `ownedChannel` | none | a private frequency the operator controls | `mm.airtime.policy` = `ownedChannel` |
+
+What changes is only the cap. What does **not** change:
+
+- **The meter.** `ownedChannel` still charges every record, so `used`,
+  `txAirtimeTenthsThisHour` and `STATUS` keep telling the truth. An uncapped
+  governor reports one window (1 h) as its remaining airtime, which is as much as
+  time allows, and `opsLeft` saturates at the 255 the frame can carry.
+- **The legal position.** Neither mode is a permission. The radio keeps its own
+  regulatory limit; `ownedChannel` is a person asserting the channel is theirs.
+- **The link's shape.** This is the important one: lifting the cap does not make
+  the mesh route a terminal. Records are still 148 B of application payload at
+  most, the ARQ still runs on L2 credit, and the host's mesh profile still sends
+  state, not history, one operation per command. At 613 ms/record a full hour of
+  `ownedChannel` airtime is ~5,800 records, which the session layer was never
+  sized for. A genuinely responsive private mesh needs a profile change with its
+  own arithmetic, and that is not this switch.
+
+**Where the responsiveness actually comes from, with numbers.** The policy
+removes a throttle; it does not shorten a packet. Bandwidth does that, and the
+two effects are multiplicative:
+
+| | 176 B packet | 2 KB snapshot = 14 records |
+|---|---|---|
+| 62.5 kHz, SF7, CR5 (deployed preset) | 613 ms | 8.6 s |
+| 500 kHz, SF7, CR5 (US915 allows it) | 77 ms | 1.1 s |
+
+At a 1 % duty cycle on 62.5 kHz, an hour buys 58 records, about one snapshot
+every five minutes. At 10 % on 500 kHz it buys ~4,700 records, about 190 KB, which
+is a screenful a second with the airtime still mostly idle. At the same 10 % on
+62.5 kHz it buys 587 records (~87 KB), about one snapshot every six seconds.
+
+So "our own private network, no duty cycle, responsive" is really three
+independent decisions, and only the first one is this switch:
+
+1. **Airtime policy** — `ownedChannel`. Done, and it is per transmitter.
+2. **Radio parameters** — narrower channel and slower spreading factor cost range
+   and buy time; wider and faster does the opposite. On a private frequency this
+   is a free choice, on 62.5 kHz it is not. Set through `configure_radio`, and it
+   must match at both ends or nothing is heard.
+3. **Profile** — what a reply is allowed to contain. ldmux's mesh profile caps a
+   reply at 1,500 B and sends state, not history. That cap, not the budget, is
+   what decides whether a full repaint is one second or nine.
+
+A responsive mode is therefore a profile decision that needs the radio's
+parameters as input, which the gateway owns and LDMUX does not (§13): the honest
+shape is a gateway-advertised rate, not a second policy in the client.
+
+**How the policy reaches the host, without the host learning radio
+parameters.** The daemon has no airtime meter of its own, and must not get one:
+computing an estimate needs the preset, which §13 keeps out of LDMUX. What it has
+instead is the gateway's own number. `STATUS` carries `opsLeftThisHour`, the
+daemon refuses to send at zero (unknown also means zero, fail-closed,
+`crates/daemon/src/mesh.rs:537-541`), and the gateway re-pushes `STATUS` after
+every send result, so the figure chases the truth rather than decaying to a hard
+stop. `ownedChannel` therefore reaches the host through the same field: the
+uncapped governor's `opsLeft` saturates the byte at 255, the daemon spends it
+down, and the next `STATUS` restores it. One account, one authority, no second
+policy to fall out of step.
+
+This was checked after writing the first version of this section, which claimed a
+gap that does not exist. The lesson is worth keeping: an end that cannot know a
+radio parameter should not be given a private copy of the arithmetic.
+
 ### 5.6 Why the budget needs no raise mechanism: the output is bounded at the source
 
 36 s per hour sounds generous until it is converted into records, and the
@@ -796,3 +880,246 @@ traffic they cannot read.
 Direct raw custom is simultaneously the most private, the quietest and the
 most efficient option. The instinct — keep LDMUX out of the public mesh's way
 — is right. The mechanism is not the channel.
+
+---
+
+> **Restored 2026-10-28.** Sections 6-12 below were deleted in commit
+> `e9e7ce0` (a 312-line accidental truncation) while other documents kept
+> citing them. They are reinstated here with the facts that changed since,
+> and a new section 13 states the responsibility boundary explicitly,
+> because that boundary is the thing every later decision depends on.
+
+## 6. Per-platform manifest/entitlement surface
+
+| | MeshMore (Dart) | LDMUX (KMP) |
+|---|---|---|
+| Android today | FGS `connectedDevice` already declared (`AndroidManifest.xml:36-37,76-79`) | `INTERNET` (install-time, for the loopback connect) |
+| Android 37+ | Nothing for loopback (§1.5) | Nothing for loopback (§1.5) |
+| iOS today | **`UIBackgroundModes: bluetooth-central`**; `NSBluetoothAlwaysUsageDescription` | Nothing (loopback is ungated, §1.6, and on iOS there is no loopback route at all) |
+| iOS 26 | Radio set up via **AccessorySetupKit** (non-MFi-capable, §10) for state-restoration relaunch; `bluetooth-central`; restore identifier + `willRestoreState`; force-quit never restored; ~10 s per wake; Live Activity optional best-effort. **No gateway listener** — LDMUX on iOS is tailnet only (O1) | Nothing |
+
+The iOS line is the biggest remaining work in the plan and it is all on the
+MeshMore side. O1 removed the one blocker it used to carry.
+
+## 7. Security model (loopback has no caller identity)
+
+Because any app with `INTERNET` can reach a loopback port, the tunnel
+authenticates at the first frame:
+
+- **Pairing:** per-pairing token, generated by MeshMore, shown as a QR;
+  LDMUX enters or scans it. Not logged, and **not stored in
+  `SharedPreferences`**: platform secure storage, constant-time compare.
+  The Android backup rules now explicitly exclude the ciphertext and the
+  Keystore-wrapped key (`res/xml/backup_rules.xml`,
+  `res/xml/data_extraction_rules.xml`), so the token cannot be restored
+  onto another device (audit D5, closed).
+- **Denial of service:** one connection at a time; an *authenticated*
+  session is never displaced and a second attempt gets `CLOSE(busy)`. An
+  unauthenticated connection is closed after 5 s, **and is evicted
+  immediately if another connection arrives**, so a local app cannot
+  squat on the slot one window after another (audit R17).
+- **Capability scoping:** a client can (a) send a record to the bound
+  peer, (b) receive records, (c) read `STATUS`. It **cannot** send
+  companion commands, read contacts, sync messages, or change radio
+  settings. This kills the "confused deputy" class.
+- **Revocation:** the grant is shown and revocable in
+  Settings → Connected apps.
+- **One client at a time** in v1 (matches the single `pending_req` on the
+  mesh side; multi-client is additive later).
+
+Three security layers, each against a different threat:
+
+| Layer | Protects | Against | Owner |
+|---|---|---|---|
+| L2 pairing token | the local socket | other apps on the phone | MeshMore gateway |
+| E2E Noise IKpsk2 (ADR-0020) | the session content | the mesh, repeaters, RF observers | LDMUX app + host; **gateway is blind** |
+| Companion protocol crypto | MeshMore↔radio | BLE observers | firmware |
+
+The gateway sees only the record layer's clear bytes. It never sees
+application bytes.
+
+**What the loopback token does not protect.** It is a bearer token on a
+local socket, so it does not survive a compromised device. It also does
+not authenticate the client beyond "knows the token". Both limits are
+acceptable because the content is separately end-to-end encrypted and the
+gateway grants no companion-level authority. A client that steals the
+token can waste airtime, not read the mesh.
+
+## 8. Decisions taken (2026-10-24, user)
+
+- **Architecture accepted:** the two-app gateway design stands. MeshMore
+  Flutter owns the radio; LDMUX KMP is a client; shared wire contract +
+  test vectors, no shared code.
+- **Gateway clients, v1:** one at a time.
+- **GOTO coordinate scale:** integer degrees x1e-7 (degE7).
+- **Halt policy:** `allowAnonymousHalt` **deny by default**, revocable.
+- **Scope cut (user):** **no robot/lobospeak functionality is built now.**
+  lobospeak v0 (GOTO/HALT/telemetry, the L4 codec) is spec-only, deferred.
+- **iOS is a near-term target.** `bluetooth-central`, the ~10 s wake
+  budget, AccessorySetupKit, and the remaining iOS 26 constraints (§10).
+- **Phone-as-bridge is primary daily use.** LDMUX's mesh mode gets full UX
+  weight, not fallback treatment.
+- **Conservative airtime budget, scoped to LDMUX:** the strict budget
+  applies **specifically to LDMUX mesh traffic**, because a terminal
+  stream is the one traffic class that could become a mesh hog. It does
+  **not** apply to MeshMore's own companion traffic (chat, telemetry,
+  sync) or to lobospeak. Default is EU868-equivalent: **36 s of airtime
+  per hour**. On the deployed USA/Canada preset (910.525 MHz / 62.5 kHz /
+  SF7 / CR5) one 176-byte frame is 613 ms, so 36 s buys ~58 records/hour,
+  and ~10 operations/hour once a reply is counted (§5.5a). MeshMore's own
+  traffic never crosses the L2 data plane, so it is outside the governor
+  by construction.
+
+### 8.1 What "client" means (topology, stated plainly)
+
+A gateway **client** is an **app on the same phone** connecting to
+MeshMore's loopback socket. Nothing else.
+
+- LDMUX on phone A is a client of phone A's MeshMore.
+- A **second phone** is not a client of phone A: it runs its own MeshMore
+  and its own radio, and joins as a mesh **peer** (L1), not a gateway
+  client.
+- A **computer/host** is not a client of the phone's gateway: it reaches
+  the mesh through its own radio, speaking L3 over the mesh, not over the
+  phone's loopback socket.
+- "One client at a time" therefore means one local app per phone,
+  matching the firmware's single outstanding `pending_req`.
+
+**The rule this implies, and the answer to "does LDMUX get MeshCore?":
+no.** LDMUX never speaks the MeshCore companion protocol, never knows a
+frequency, bandwidth, spreading factor, coding rate, path hash size,
+contact, channel or preset. It speaks L2 to a gateway on its own machine.
+MeshMore is the only component that speaks MeshCore, on every machine.
+This is what §2.2 means by "no BLE, no companion protocol, no radio
+knowledge", and section 13 makes it checkable.
+
+### 8.2 The mesh topology, who is what
+
+```
+ phone                                        host
+ ─────                                        ────
+ LDMUX (L3 origin)                            ldmuxd (L3 terminate)
+   │ L2, 127.0.0.1:41731                          ▲ L2, 127.0.0.1
+ MeshMore gateway (L2 server)                     │
+   │ L1 companion                                │
+ phone radio ────── mesh (LoRa) ────── host radio
+                                                 │ L1 serial/USB
+                                     MeshMore gateway process (L2 server)
+```
+
+- **The host** runs `ldmuxd` and has **its own MeshCore radio**, a full
+  node. The gateway process beside the daemon is `packages/meshcore_host`: the
+  same `packages/meshcore_gateway` plus a `MeshSender` over the host radio's USB
+  serial attachment, started by `bin/meshmore_gateway.dart`. The host radio must
+  be flashed `heltec_v4_companion_radio_usb`, because the BLE build defines no
+  `ENABLE_USB_INTERFACE` (`variants/heltec_v4/platformio.ini:182-190,202-225`).
+- **The phone** has its **companion radio**, owned by MeshMore over BLE.
+- **Both ends are mesh peers.** "Companion" vs "full node" is not a mesh
+  role: it is only how the local machine attaches to its own radio.
+- The mesh is a line (host node — phone node), extendable to more nodes.
+- **Fleet fact:** there are **two radios**, the host's and the phone's.
+
+## 9. Phased plan
+
+Ordered by dependency. The order was changed after the audit: an earlier
+draft froze L2 at P1 and only discovered the transport shape at P3, which
+is backwards (audit H1). Status as of 2026-10-28 is in the last column.
+
+| Phase | Content | Deps | Status |
+|---|---|---|---|
+| **P0** | L1 encoders in `packages/meshcore`: `CMD_SEND_BINARY_REQ` (0x32), `PUSH_CODE_BINARY_RESPONSE` (0x8C, *not* 0x85), `CMD_SEND_RAW_DATA`/`CMD_SEND_RAW_PACKET`, `RESP_CODE_SENT` decode, length prefix, hex vectors | none | **Done** (`8edffa9`) |
+| **P3** | Mesh-side carry proven end to end: one-byte delimitation, serialisation, discovery (flooded both ways), reply-shrinks-with-hops, estimate-based governor | P0 | **Design + codec done**; no hardware run |
+| **P1** | L2 contract v1 + `packages/meshcore_gateway` + pairing + grants + debug client + app wiring | P0, P3 | **Done** (`4a2de64`, `fb13e63`, `49a5053`, `ade9935`) |
+| **P2** | LDMUX KMP `MeshGatewayClient` + settings screen | P1 | **Client + route model done** (`54373fc`); route not wired into the UI |
+| **P6** | MeshMore iOS as a standalone radio app: AccessorySetupKit, `bluetooth-central`, restore identifier + `willRestoreState`, force-quit tolerance. **No gateway listener.** | iOS accepted | Not started |
+| **HOST** | Headless gateway beside `ldmuxd` (§8.2), so the host radio is owned by the same L1 implementation | P1 | **Done and run against a real radio** (`packages/meshcore_host`, 30 tests, native binary compiles). The host radio must be flashed `heltec_v4_companion_radio_usb`; the BLE env has no USB companion (`variants/heltec_v4/platformio.ini:182-190,202-225`). LDMUX side done too: `crates/mesh` plus `ldmux mesh status`, live on 2026-10-28. |
+| **DEFERRED** | lobospeak v0: L4 codec, robot handler, GOTO/HALT | P0, P3 | Spec only |
+| **OPTIONAL** | Firmware forwarding patch upstream; `CMD_SEND_RAW_PACKET` uplink; AIDL if ever needed | various | — |
+
+## 10. Platform research: the iOS background model
+
+- **No MFi gate.** AccessorySetupKit works with third-party BLE-only
+  peripherals whose advertisements match the app's Info.plist
+  declarations. Every documented filter operates on unprivileged BLE
+  advertising fields.
+- **The gate is declaration-and-match, enforced by crash:** a discovery
+  filter that does not match the Info.plist terminates the app.
+- **The iOS 26 relaunch gate (TN3115 note 5):** only apps that use
+  AccessorySetupKit to set up Bluetooth accessories are relaunched, and
+  only while waiting on a specific event. **Force-quit is never
+  restored.**
+- **The Live Activity lever is narrow:** it grants foreground-equivalent
+  scanning privileges, not a lifecycle.
+- **MeshMore's iOS requirements:** `bluetooth-central`, a stable
+  `CBCentralManagerOptionRestoreIdentifierKey`, a `willRestoreState`
+  implementation that reconciles restored peripherals against the
+  paired-device registry, and tolerance of force-quit.
+- **Descriptor caution:** the radio advertises the generic Nordic-UART
+  service UUID, shared by thousands of devices, and on nRF52 the name
+  lives in the scan response.
+
+## 11. Resolved decisions (2026-10-24)
+
+**O1 — iOS:** LDMUX on iOS is **tailnet only**, no MeshCore, no L2, no
+pairing. MeshMore on iOS is a standalone radio app and runs **no gateway
+listener**. P6 is therefore only "MeshMore is a first-class iOS radio
+app".
+
+**O2 — contact provisioning:** MeshMore's UI gains an explicit "add host
+node as contact" step at bind time. The gateway performs **no** companion
+writes; `BIND` fails with `BIND_ERR(not_a_contact)` and Settings offers
+the add-contact action next to that error.
+
+**O3 — governor authority:** airtime is per-transmitter (§5.5). Each end
+meters its own transmissions. No `BUDGET` frame, no raise path; the
+output is bounded at the source instead (§5.6).
+
+**O4 — unknown frames:** ignore unknown types, close only on malformed
+framing or a bad version.
+
+**O5 — pairing token:** per-pairing, revocable, platform secure storage,
+constant-time compare, backup-rule exclusion.
+
+**O6 —** closed by O1.
+
+## 12. Fresh-eyes corrections to earlier assumptions
+
+Superseded by `meshmore-sns-architecture-audit.md`, which is the evidence
+record. The durable corrections: AIDL is the wrong primary carrier;
+iOS needs no persistent notification; loopback on Android is not gated by
+`ACCESS_LOCAL_NETWORK`; "share the backend" means share the contract, not
+the code; LDMUX is already a device-verified KMP app; the MeshCore layer
+already exists; the ldmux wire protocol is already transport-agnostic.
+
+## 13. Responsibility matrix (the boundary, made checkable)
+
+Every row is a rule that can be checked with `rg`. A violation is a bug.
+
+| Component | Owns | Must never know | How to check |
+|---|---|---|---|
+| `packages/meshcore` (Dart, L1) | The companion protocol: opcodes, frames, models | Nothing about LDMUX, UI, or the L2 tunnel | no `ldmux` import; no `meshcore_gateway` import |
+| `packages/meshcore_gateway` (Dart, L2) | Framing, handshake, pairing, governor, one-client server | Contacts, chat, radio parameters, MeshCore opcodes, Flutter | `dart pub deps` shows no Flutter, no `meshcore` |
+| MeshMore app (Flutter) | The radio (L1), app state, the `MeshSender` adapter, Settings | Nothing of LDMUX's session or L3 semantics | the adapter carries opaque records only |
+| LDMUX mobile (KMP, L2 client + L3 origin) | L2 client, L3 framing, terminal UI | **Any** radio parameter, preset, path hash, contact, channel, companion opcode, or airtime arithmetic | `rg -i 'bandwidth\|spreading\|pathHash\|preset' packages/mobile/.../mesh` returns comments only (3 hits, 2026-10-28), never code |
+| `packages/meshcore_host` (Dart, host composition) | Serial framing, the host `MeshSender`, governor built from the radio's real `SELF_INFO`, the `bin/` process | Anything L3/L4, any app state | `rg -i 'ldmux' packages/meshcore_host/lib` |
+| `crates/mesh` (Rust, L2 client) | The frame codec, the decoder, a loopback client | Anything L3/L4, any radio knowledge | `rg -i 'lora\|spreading\|preset\|bandwidth' crates/mesh` |
+| `ldmuxd` / keeper / `crates/session` / `crates/session-ffi` / `crates/protocol` (Rust, L3) | Sessions, keeper, VT emulation, the Noise session and its ARQ, the mesh terminal encoding (`mesh_term`) and shell bridge (`mesh_bridge`), the host gateway process's lifecycle | Same as LDMUX mobile: no radio knowledge | `rg -i 'meshcore\|lora\|spreading' crates/daemon crates/keeper crates/session crates/session-ffi crates/protocol` (0 hits, 2026-10-28, re-run after `mesh_term` and `mesh_bridge` landed) |
+| lobospeak (L4, deferred) | Payload codec, GOTO/HALT semantics | Radio and transport | spec only today |
+
+The boundary in one sentence: **MeshMore turns records into radio
+packets and back. LDMUX turns keystrokes into records and back. Neither
+knows the other's job.**
+
+One rule inside the boundary worth naming: the governor meters
+`record + MeshSender.airtimeOverheadBytes`, where the bridge reports the
+MeshCore packet header and path the radio adds on air. Without it every
+transmission is under-counted, and 36 s/hour is a safety bound, not a target.
+
+Known violations and their state:
+
+| Violation | Where | State |
+|---|---|---|
+| LDMUX computed airtime per record from the radio preset to show "operations left" | `packages/mobile/.../mesh/MeshRoute.kt` `operationsLeft(airtimePerRecordMs)` | **Fixed**: `STATUS` now carries `opsLeftThisHour` (one byte, governor-computed); LDMUX reads the number, it does not derive it |
+| Documentation cited `ldmux status` / `mesh.status` / `mesh.enable` commands that do not exist | `ldmux/docs/MESH-GATEWAY.md` §11 | **Corrected**: the daemon-side listener is stated as unimplemented with real plug-in points |
+| The far end had no owner (the mesh terminated at an unnamed "ldmuxd") | this document, §2 diagram | **Fixed in code, not just named**: `packages/meshcore_host` runs it, and on 2026-10-28 the daemon → CLI → gateway → radio chain answered `ready` with 172 B capacity and 58 records left |
+| A zero-hop contact path was read as "no path" | `packages/meshcore_host` `bindPeer` | **Fixed**: `Contact.directPath` is the single rule both bridges use |

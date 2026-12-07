@@ -24,7 +24,6 @@ import 'known_store.dart';
 import 'superseded_store.dart';
 import 'node_tags_store.dart';
 import 'mesh_event.dart';
-import 'meshcore_connection.dart';
 import 'message_heat.dart';
 import 'node_telemetry.dart';
 import 'own_location.dart';
@@ -387,6 +386,47 @@ class MeshcoreController extends ChangeNotifier {
       await _keepalive.start();
     } else if (!v) {
       await _keepalive.stop();
+    }
+  }
+
+  /// Holds the process alive while something outside this app depends on it.
+  ///
+  /// The gateway lets another app on the phone send through this radio, and
+  /// that other app has no way to keep *this* process alive. Android therefore
+  /// killed the gateway within a minute of MeshMore losing focus, and the other
+  /// app could only report that MeshMore was not running
+  /// (`meshmore-sns-architecture-audit.md`, D3). The user's own keep-alive
+  /// preference is about their foreground experience, so it must not have to be
+  /// on for a contract with another app to hold. Reference-counted because the
+  /// gateway restarts on every radio tuple change.
+  int _gatewayKeepaliveHolds = 0;
+
+  /// Whether the keep-alive is running because of an outside holder rather
+  /// than the user's preference.
+  bool get gatewayKeepaliveHeld => _gatewayKeepaliveHolds > 0;
+
+  Future<void> holdKeepaliveForGateway() async {
+    _gatewayKeepaliveHolds++;
+    if (_gatewayKeepaliveHolds != 1 || _bgKeepaliveEnabled) return;
+    // Best effort: a refused notification permission or a missing plugin must
+    // not stop the gateway from serving. Losing the keep-alive degrades to the
+    // old behaviour (the process can be killed), which is still better than a
+    // gateway that refuses to start at all.
+    try {
+      await _keepalive.start();
+    } catch (_) {
+      // Reported by the platform, not actionable here.
+    }
+  }
+
+  Future<void> releaseKeepaliveForGateway() async {
+    if (_gatewayKeepaliveHolds == 0) return;
+    _gatewayKeepaliveHolds--;
+    if (_gatewayKeepaliveHolds != 0 || _bgKeepaliveEnabled) return;
+    try {
+      await _keepalive.stop();
+    } catch (_) {
+      // Same reasoning as holdKeepaliveForGateway.
     }
   }
 
@@ -892,6 +932,30 @@ class MeshcoreController extends ChangeNotifier {
   /// The radio refused a [sendToolRequest] (ERR) or never answered:
   /// drop its marker so the next SENT goes to the right message.
   void abandonToolRequest() => _dropPending(_toolSendMarker);
+
+  /// Marker id in [_pending] for a raw-data send (`CMD_SEND_RAW_DATA`),
+  /// which the firmware answers with a bare OK or ERR, never SENT
+  /// (`MyMesh.cpp` CMD_SEND_RAW_DATA: `writeOKFrame()` / `writeErrFrame()`).
+  /// Without it that OK would confirm a channel message still waiting for
+  /// its own.
+  static const String _rawSendMarker = '\u0000raw';
+
+  /// Send one raw-data command and register its OK/ERR so neither is
+  /// credited to a chat message. The caller reads the answer from
+  /// [inboundFrames]; if none arrives, call [abandonRawSend].
+  Future<void> sendRawCommand(Uint8List frame) async {
+    _pending.add(const _PendingSend(_rawSendMarker, _Expect.ok));
+    try {
+      await send(frame);
+    } catch (_) {
+      abandonRawSend();
+      rethrow;
+    }
+  }
+
+  /// No answer came for a [sendRawCommand]: drop its marker so the next OK
+  /// goes to the right message.
+  void abandonRawSend() => _dropPending(_rawSendMarker);
 
   int _backgroundHolds = 0;
 
@@ -1434,7 +1498,11 @@ class MeshcoreController extends ChangeNotifier {
     if (f is OkFrame) {
       // Channel text (and self-advert) are acknowledged with a bare OK.
       final _PendingSend? p = _takePending(_Expect.ok);
-      if (p == null || p.id == _advertSendMarker) return;
+      if (p == null ||
+          p.id == _advertSendMarker ||
+          p.id == _rawSendMarker) {
+        return;
+      }
       final ChatMessage? m = _messageById(p.id);
       _deliveryTimers.remove(p.id)?.cancel();
       if (m == null || m.delivery != MessageDelivery.sending) return;
@@ -1448,7 +1516,11 @@ class MeshcoreController extends ChangeNotifier {
       if (_squelchNextDeviceError > 0 || _pending.isEmpty) return;
       final _PendingSend p = _pending.first;
       _pending.removeAt(0);
-      if (p.id == _toolSendMarker || p.id == _advertSendMarker) return;
+      if (p.id == _toolSendMarker ||
+          p.id == _advertSendMarker ||
+          p.id == _rawSendMarker) {
+        return;
+      }
       _failOutgoing(p.id, deviceErrorReason(f.code),
           from: const <MessageDelivery>{MessageDelivery.sending});
     } else if (f is MsgSentFrame) {
@@ -3398,6 +3470,7 @@ class MeshcoreController extends ChangeNotifier {
   final List<Contact> _probedContacts = <Contact>[];
   bool _probing = false;
   int? _deviceContactCount;
+  Completer<void>? _contactSyncDone;
 
   /// The radio's reported total contact count (from `CONTACTS_START`).
   int? get deviceContactCount => _deviceContactCount;
@@ -3411,10 +3484,36 @@ class MeshcoreController extends ChangeNotifier {
 
   /// Trigger a fresh full contact sync (fills [probedContacts] +
   /// [deviceContactCount]); also refresh device info for [maxContacts].
+  /// How long a full contact sync may take before callers stop waiting. The
+  /// radio streams one frame per contact, so a full table is hundreds of
+  /// frames; the wait is a ceiling, not an expectation.
+  static const Duration contactSyncTimeout = Duration(seconds: 8);
+
+  /// Full contact sync, returning once the radio says the list ended.
+  ///
+  /// Callers that need a fresh table (BIND does) must not poll a fixed delay and
+  /// hope: the count is in `CONTACTS_START` and the end is in
+  /// `END_OF_CONTACTS`, so wait for that. A radio that never answers costs
+  /// [contactSyncTimeout] rather than hanging.
   Future<void> refreshDeviceContacts() async {
     if (!isReady) return;
-    await send(MeshcoreFrameCodec.deviceQuery());
-    await requestContacts();
+    if (_contactSyncDone != null) return _contactSyncDone!.future;
+    final Completer<void> done = Completer<void>();
+    _contactSyncDone = done;
+    try {
+      await send(MeshcoreFrameCodec.deviceQuery());
+      await requestContacts();
+      // A radio that honours the request answers CONTACTS_START at once. If it
+      // never starts, waiting the whole timeout only delays the caller's
+      // refusal, so give it a short window to begin and then wait for the end.
+      for (int i = 0; i < 30 && _probing == false && !done.isCompleted; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      if (!_probing) return;
+      await done.future.timeout(contactSyncTimeout, onTimeout: () {});
+    } finally {
+      if (identical(_contactSyncDone, done)) _contactSyncDone = null;
+    }
   }
 
   void _trackContactProbe(MeshcoreInbound f) {
@@ -3426,6 +3525,8 @@ class MeshcoreController extends ChangeNotifier {
       _probedContacts.add(f.contact);
     } else if (f is EndOfContactsFrame) {
       _probing = false;
+      final Completer<void>? done = _contactSyncDone;
+      if (done != null && !done.isCompleted) done.complete();
     }
   }
 
@@ -3444,6 +3545,11 @@ class MeshcoreController extends ChangeNotifier {
   /// The raw synced [Contact] for [pubKeyHex], or null if the node is
   /// only advert-heard (not a synced contact on the device).
   Contact? contactRecordFor(String pubKeyHex) => _contacts[pubKeyHex];
+
+  /// Every contact the radio has synced, as the app sees them (superseded
+  /// keys hidden). A snapshot, not a live view.
+  List<Contact> get syncedContacts =>
+      List<Contact>.unmodifiable(_contacts.values);
 
   /// True when the node is a synced contact — a prerequisite for any
   /// telemetry exchange (telemetry is contact-only).

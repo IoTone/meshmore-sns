@@ -32,8 +32,9 @@ repeater firmware has no such whitelist (`src/helpers/CommonCLI.cpp:532-534`).
 
 What must match between two nodes: frequency, bandwidth, SF (demodulation). CR is in
 the packet header so it need not match (LoRa PHY header; **[unverified in this repo]**,
-stated in `meshmore-sns-radio-config.md` §2). Path hash mode must match across a mesh
-(`CommonCLI.cpp:119` clamps 0..2, "mode 3 reserved").
+stated in `meshmore-sns-radio-config.md` §2). Path hash mode does NOT need to match (corrected 2026-10-28):
+it is the length a node stamps on packets it sends and forwarders follow each packet's own length
+(`NodePrefs.h:40`, `Mesh.cpp:89`, `:347-349`; `CommonCLI.cpp:119` clamps 0..2, "mode 3 reserved").
 
 Spacing between two private/public tuples **[unverified, general LoRa/SX126x knowledge,
 not measured here]**: at 62.5 kHz BW, a 1 MHz or larger carrier offset is far outside
@@ -183,7 +184,7 @@ node count; 256 hash values).
 | Keeps public-mesh membership | **No** (one param set per radio, `MyMesh.cpp:1405-1412`) unless extra radios | Yes | Yes |
 | Radios needed | endpoints (2) + repeaters (≥ 0). Pair with public membership: +2 | 2 endpoints (+ dedicated repeaters need region support) | 2 |
 | Relays possible | Yes, dedicated repeater firmware, any freq | Dedicated repeaters only, with region set | Only via public repeaters relaying direct paths (no scoping, no ACL) |
-| What breaks | leaves the live local mesh the phone radio is in; both ends must reprovision together; no companion `set dutycycle` | `$private` unsupported (§1.2); 16-bit code is a filter not auth; unknown legacy repeaters | uses other users' repeaters for traffic they cannot read (direct: they relay per path, `Mesh.cpp:89`) |
+| What breaks | leaves the live local mesh the phone radio is in; both ends must reprovision together; duty cycle is reachable via `CMD_SET_TUNING_PARAMS` (corrected 2026-10-28, see radio-config §4) | `$private` unsupported (§1.2); 16-bit code is a filter not auth; unknown legacy repeaters | uses other users' repeaters for traffic they cannot read (direct: they relay per path, `Mesh.cpp:89`) |
 | Privacy | by obscurity of freq + ADR-0020 | obscurity of name + ADR-0020 | ADR-0020 only |
 
 **Recommendation:** (c) now (no change), with (a) as the target when a dedicated pair

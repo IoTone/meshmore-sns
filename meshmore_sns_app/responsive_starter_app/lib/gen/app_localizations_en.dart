@@ -2580,7 +2580,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicePathHashSizeHelp =>
-      'Must match every node on the network. Larger hashes mean longer paths and a smaller payload budget. Changing it breaks known routes until nodes rediscover.';
+      'The hash length this radio stamps on the packets it sends. Repeaters follow each packet\'s own length, so nodes need not agree. Longer hashes tell repeaters apart better but shrink the directed payload budget.';
 
   @override
   String get devicePathHashUnread =>
@@ -2588,7 +2588,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String devicePathHashMismatch(String device, String form) {
-    return 'Path hash mismatch: this radio uses $device byte(s), the form is set to $form. Nodes with different sizes cannot forward each other\'s directed traffic.';
+    return 'Not applied yet: this radio uses $device byte(s), the form is set to $form.';
   }
 
   @override
@@ -3754,4 +3754,210 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nodesClearSearch => 'Clear search';
+
+  @override
+  String get connectedAppsTitle => 'Connected apps';
+
+  @override
+  String get connectedAppsTileSubtitle =>
+      'Let another app on this phone use your radio';
+
+  @override
+  String get connectedAppsSwitch => 'Allow other apps on this phone';
+
+  @override
+  String get connectedAppsStateOff => 'Off';
+
+  @override
+  String get connectedAppsStateWaiting =>
+      'On. Waiting for the radio to connect.';
+
+  @override
+  String connectedAppsStateRunning(int port) {
+    return 'Listening on 127.0.0.1:$port';
+  }
+
+  @override
+  String connectedAppsStateFailed(String error) {
+    return 'Could not start: $error';
+  }
+
+  @override
+  String get connectedAppsToken => 'Pairing token';
+
+  @override
+  String get connectedAppsTokenHelp =>
+      'Enter this token in the other app. Anyone who has it can send through your radio as that app. Revoke it to cut access.';
+
+  @override
+  String get connectedAppsPeer => 'Talking to';
+
+  @override
+  String get connectedAppsNoPeer => 'No app connected';
+
+  @override
+  String connectedAppsAirtime(String used, String budget) {
+    return 'Airtime used this hour: $used s of $budget s';
+  }
+
+  @override
+  String get connectedAppsRevoke => 'Revoke pairing';
+
+  @override
+  String get connectedAppsRevokeTitle => 'Revoke pairing?';
+
+  @override
+  String get connectedAppsRevokeBody =>
+      'The other app is disconnected and its token stops working. It must be given the new token.';
+
+  @override
+  String get connectedAppsRevokeConfirm => 'Revoke';
+
+  @override
+  String get connectedAppsCancel => 'Cancel';
+
+  @override
+  String get networksTitle => 'Networks';
+
+  @override
+  String get networksTileSubtitle =>
+      'Radio settings shared by a group of radios';
+
+  @override
+  String get networksEmpty =>
+      'No networks yet. A network is the radio settings your radios agree on.';
+
+  @override
+  String get networksNew => 'New network';
+
+  @override
+  String get networksName => 'Name';
+
+  @override
+  String get networksNameRequired => 'Give the network a name.';
+
+  @override
+  String get networksPreset => 'Radio settings from';
+
+  @override
+  String get networksPathHash => 'Path hash size';
+
+  @override
+  String get networksPrivateSwitch => 'Private frequency';
+
+  @override
+  String get networksPrivateHelp =>
+      'Use a frequency no public preset uses. Radios on it do not hear the public mesh, and the public mesh does not hear them.';
+
+  @override
+  String get networksFrequency => 'Frequency (MHz)';
+
+  @override
+  String get networksFrequencyInvalid =>
+      'Enter a frequency from 150 to 2500 MHz.';
+
+  @override
+  String networksFrequencyPublic(String preset) {
+    return 'That frequency, bandwidth and spreading factor belong to the public preset $preset. Pick a different frequency.';
+  }
+
+  @override
+  String get networksSave => 'Save';
+
+  @override
+  String get networksCancel => 'Cancel';
+
+  @override
+  String networksShared(String preset) {
+    return 'Shares the air with the public $preset mesh. A key or a name does not separate radios on the same frequency, bandwidth and spreading factor.';
+  }
+
+  @override
+  String get networksIsolated =>
+      'Separate from the public mesh. Radios not set to this frequency cannot hear it.';
+
+  @override
+  String networksSummary(
+      String freq, String bw, String sf, String cr, String ph) {
+    return '$freq MHz · $bw kHz · SF$sf · CR$cr · path hash $ph';
+  }
+
+  @override
+  String networksMembers(int count) {
+    return 'Members ($count)';
+  }
+
+  @override
+  String get networksNoMembers => 'No members yet.';
+
+  @override
+  String get networksAddMember => 'Add member';
+
+  @override
+  String get networksNoContacts => 'No known contacts to add.';
+
+  @override
+  String get networksRemoveMember => 'Remove';
+
+  @override
+  String get networksApply => 'Apply to this radio';
+
+  @override
+  String get networksApplyNeedsRadio => 'Connect a radio to apply.';
+
+  @override
+  String networksApplyTitle(String name) {
+    return 'Apply $name?';
+  }
+
+  @override
+  String networksApplyBodyShared(String summary) {
+    return 'This radio will switch to $summary.';
+  }
+
+  @override
+  String networksApplyBodyIsolated(String summary) {
+    return 'This radio will switch to $summary. It will stop hearing the public mesh until you switch it back.';
+  }
+
+  @override
+  String get networksApplyConfirm => 'Apply';
+
+  @override
+  String get networksApplied => 'Applied.';
+
+  @override
+  String networksApplyFailed(String error) {
+    return 'Could not apply: $error';
+  }
+
+  @override
+  String get networksCurrent => 'This radio is on this network';
+
+  @override
+  String get networksDelete => 'Delete network';
+
+  @override
+  String networksDeleteTitle(String name) {
+    return 'Delete $name?';
+  }
+
+  @override
+  String get networksDeleteBody =>
+      'Only the saved settings are removed. Radios keep what they are set to.';
+
+  @override
+  String get networksDeleteConfirm => 'Delete';
+
+  @override
+  String get connectedAppsAirtimeTitle =>
+      'The channel is ours (no voluntary airtime cap)';
+
+  @override
+  String get connectedAppsAirtimeOwned =>
+      'No cap: for a private frequency nobody else uses. The radio keeps its own limit.';
+
+  @override
+  String get connectedAppsAirtimeDutyCycle =>
+      'Voluntary 1 % duty cycle: 36 s of airtime per hour.';
 }

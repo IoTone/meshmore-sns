@@ -7,11 +7,11 @@ import 'package:provider/provider.dart';
 
 import 'package:meshmore_sns_app/gen/app_localizations.dart';
 import 'package:meshmore_sns_app/l10n/locale_controller.dart';
-import 'package:meshmore_sns_app/meshcore/meshcore_connection.dart';
 import 'package:meshmore_sns_app/meshcore/meshcore_controller.dart';
 import 'package:meshmore_sns_app/screens/device_config_screen.dart';
 
 import '../meshcore/fake_transport.dart';
+import 'package:meshcore/meshcore.dart';
 
 const List<LocalizationsDelegate<Object>> _kLocaleDelegates =
     <LocalizationsDelegate<Object>>[
@@ -220,6 +220,66 @@ void main() {
     expect(hashes, isNotEmpty,
         reason: 'applying radio params must also send CMD_SET_PATH_HASH_MODE');
     expect(hashes.last, <int>[0x3D, 0, 2]);
+    ctrl.dispose();
+  });
+
+  Future<(FakeMeshcoreTransport, MeshcoreController)> openScreen(
+      WidgetTester t) async {
+    await t.binding.setSurfaceSize(const Size(900, 2600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final FakeMeshcoreTransport fake = FakeMeshcoreTransport(connected: true);
+    final MeshcoreController ctrl = MeshcoreController(
+      transportFactory: () async => fake,
+      connection:
+          MeshcoreConnection(handshakeTimeout: const Duration(seconds: 5)),
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: LocaleController.supported,
+        localizationsDelegates: _kLocaleDelegates,
+        home: ChangeNotifierProvider<MeshcoreController>.value(
+          value: ctrl,
+          child: const DeviceConfigScreen(),
+        ),
+      ),
+    );
+    await ctrl.connect();
+    fake.emit(selfInfoFrame());
+    fake.emit(deviceInfoFrame());
+    await t.pumpAndSettle();
+    return (fake, ctrl);
+  }
+
+  testWidgets('a preset that carries a path hash size applies it (Hungary: '
+      '2 bytes -> mode 1)', (WidgetTester t) async {
+    final (FakeMeshcoreTransport fake, MeshcoreController ctrl) =
+        await openScreen(t);
+    await t.tap(find.text('REGION / BAND'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Hungary'));
+    await t.pumpAndSettle();
+    expect(
+        fake.sent
+            .where((List<int> f) => f.isNotEmpty && f[0] == 0x3D)
+            .toList(),
+        <List<int>>[
+          <int>[0x3D, 0, 1]
+        ]);
+    ctrl.dispose();
+  });
+
+  testWidgets('USA / Canada applies the radio tuple but NEVER a path hash '
+      'size (the feed lists one for Canada only)', (WidgetTester t) async {
+    final (FakeMeshcoreTransport fake, MeshcoreController ctrl) =
+        await openScreen(t);
+    await t.tap(find.text('REGION / BAND'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('USA / Canada'));
+    await t.pumpAndSettle();
+    expect(fake.sent.any((List<int> f) => f.isNotEmpty && f[0] == 0x0B), isTrue);
+    expect(fake.sent.any((List<int> f) => f.isNotEmpty && f[0] == 0x3D), isFalse,
+        reason: 'the feed lists a hash size for Canada only; a US user keeps theirs');
     ctrl.dispose();
   });
 }

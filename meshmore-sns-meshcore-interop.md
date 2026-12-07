@@ -247,7 +247,10 @@ What the host side needs, beyond what ldmux has:
 3. **No per-keystroke uplink.** One uplink per command, client-side line
    assembly.
 4. **Timers.** `est_timeout` from `RESP_CODE_SENT` is the correct deadline
-   source (it is computed from airtime and hop count). Idle sweeps and claim
+   source for a Phase A binary request (it is computed from airtime and hop
+   count). A Phase B raw-data send gets only OK/ERR, with no estimate, so
+   its deadline has to come from the sender (`MyMesh.cpp`
+   `CMD_SEND_RAW_DATA` handler). Idle sweeps and claim
    grace must scale to tens of seconds.
 5. **ARQ and de-duplication above the record layer.** MeshCore floods
    duplicate and reorder. ldmux's ADR-0020 says this is unspecified; it
@@ -346,10 +349,11 @@ primary carrier**, with the capability grants and a per-install token shown
 as a QR. Add AIDL later only if a signature-gated client is required. Keep
 the wire protocol identical so the carrier stays a swap.
 
-Note the open risk: Android 17 (API 37) makes `ACCESS_LOCAL_NETWORK`
-mandatory and the official page could not be read in this session, so whether
-loopback is exempt is **unverified**. Test it on the Android 16 device before
-committing to the loopback carrier; AIDL has no such risk.
+Android note, corrected: `ACCESS_LOCAL_NETWORK` is API 37 and its scope is
+"an IP network that utilizes a broadcast-capable network interface". Loopback is
+not one, so the permission does not reach it. The analysis and its sources are
+in `meshmore-sns-architecture.md` §1.5; the one thing still worth doing is
+confirming it once on a real device.
 
 ---
 
@@ -375,10 +379,10 @@ Costs:
 4. A stable API contract — the moment a second app ships, the frame format
    is frozen. That is the real long-term cost, and the reason to design it
    once rather than bolt it on per feature.
-5. One Android unknown: the loopback carrier depends on `ACCESS_LOCAL_NETWORK`
-   behaviour, which becomes mandatory for apps targeting API 37 and whose
-   loopback exemption is disputed in secondary sources (the official page
-   could not be read in this session). Test it on the Android 16 device
+5. One Android check, not unknown: the loopback carrier depends on
+   `ACCESS_LOCAL_NETWORK` behaviour on API 37. The permission's own definition
+   scopes it to broadcast-capable interfaces, so loopback is outside it
+   (`meshmore-sns-architecture.md` §1.5). Confirm on the Android 16 device
    before freezing the carrier.
 
 ---
@@ -491,3 +495,90 @@ rather than its own key.
 
 See `meshmore-sns-protocol-coverage.md` for the full command-coverage audit
 behind these.
+
+## 12. Hardware session, 2026-10-28: what only a real radio could say
+
+Everything below was read off a HELTEC-BASE (ESP32-S3) over USB and BLE, not
+inferred from source.
+
+### 12.1 The serial header direction is the opposite of the obvious
+
+- App to radio: `'<' len_lo len_hi payload`.
+- Radio to app: `'>' len_lo len_hi payload`.
+
+`ArduinoSerialInterface::writeFrame` writes `'>'` (`:31`) and
+`checkRecvFrame` accepts only `'<'` (`:46`). `SerialWifiInterface.cpp:143` says
+it in words: "`'<'` is 0x3c which indicates a frame sent from app to radio".
+The same split appears in `SerialEthernetInterface.cpp:67,104`.
+
+Our first implementation had it inverted and every unit test passed, because
+the fake radio used the same inverted constants. Hardware disagreed on the
+first byte. This is the argument for keeping a hardware smoke test.
+
+### 12.2 One radio can register both BLE and USB at once, and that is not usable
+
+`MultiSerialInterface::writeFrame` broadcasts every reply to **all** enabled
+interfaces (`src/helpers/MultiSerialInterface.h:163-179`) and
+`checkRecvFrame` takes the first frame any interface has (`:182-194`). There is
+no client identity anywhere in the firmware.
+
+So a build with both `BLE_PIN_CODE` and `ENABLE_USB_INTERFACE` compiles and
+runs (`main.cpp:16-30,206-210`), but two attached apps would each receive the
+other's replies. With raw-data OK/ERR carrying no correlation tag
+(`MyMesh.cpp:1515-1530`), that makes send accounting ambiguous at the exact
+place it matters. The two-radio fleet is a correctness requirement, not a
+convenience.
+
+### 12.3 A companion radio is not a spare contact slot
+
+- 350 contacts of 350 reported by `GET_CONTACTS`, 1 with a direct path and 349
+  flood, so `CMD_ADD_UPDATE_CONTACT` answers `ERR_CODE_TABLE_FULL` (3).
+- `pathHashMode` was 0 on this unit, i.e. one-byte hashes.
+- `GET_BATT_AND_STORAGE` reported 4366 mV and 225/3169 kB.
+- A 64-byte raw frame with a zero-length path is accepted and answered `OK`.
+
+### 12.4 The unknown sentinels are the firmware's own
+
+`STATUS` uses `rssi = -128` and `battery = 0xFF` as "unknown"
+(`packages/meshcore_gateway/lib/src/constants.dart`). A real `GET_STATS` on
+this radio returned exactly those values when it had nothing better, so the
+contract matches the firmware rather than approximating it.
+
+### 12.5 Flashing notes
+
+- The USB companion env is required for a serial client: the BLE env defines no
+  `ENABLE_USB_INTERFACE` (`variants/heltec_v4/platformio.ini:202-225`).
+- The BLE and USB images are not interchangeable at runtime, and the version
+  string is baked at build time (`examples/companion_radio/MyMesh.h:15`), so a
+  locally modified tree produces a locally modified identity. Restore the
+  original image after testing.
+
+### 12.6 A zero-hop path is a neighbour, not a missing route
+
+`out_path_len` has three meanings that are easy to conflate:
+
+| Value | Meaning | Direct send |
+|---|---|---|
+| `0xFF` | flood only, no route known | no |
+| `0` | direct, **zero** repeater hops (a neighbour in range) | yes, `path_len = 0` |
+| other | `hops << 0` packed with the hash size | yes |
+
+The host bridge originally refused an empty path as `no_path`, which made every
+directly reachable neighbour unbindable. Seen live: a 350-contact radio where
+the only contact with a direct route had `out_path_len = 0`, and `BIND`
+answered `no_path`. The rule now lives in one place, `Contact.directPath`
+(`packages/meshcore/lib/src/model/contact.dart`), and both bridges use it, so
+the phone and the host cannot disagree again.
+
+### 12.7 Flashing a Heltec V4 over USB can leave it in the stub
+
+The ESP32-S3's native USB does not reliably reset from RTS alone. After an
+upload the board advertised nothing until an explicit reset:
+
+```text
+esptool.py --chip esp32s3 --port /dev/ttyACM0 --after hard_reset chip_id
+```
+
+The upload itself had already printed "Hard resetting via RTS pin", so that
+message is not proof that the application is running. Confirm by behaviour: a
+BLE build advertises, a USB build answers `APP_START`.

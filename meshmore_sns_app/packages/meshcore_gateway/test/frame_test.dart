@@ -18,6 +18,7 @@ String _toHex(List<int> b) =>
     b.map((int x) => x.toRadixString(16).padLeft(2, '0')).join();
 
 void main() {
+  opsLeftTests();
   group('framing', () {
     test('a HELLO encodes to the documented bytes', () {
       // MG | version 01 | type 01 | flags 00 | length 0200 (LE) | 01 00
@@ -53,6 +54,7 @@ void main() {
         int rssi,
         int batteryPercent,
         int txAirtimeTenthsThisHour,
+        int? opsLeftThisHour,
       })? st = GatewayMessages.readStatus(got.single);
       expect(st, isNotNull);
       expect(st!.radioState, RadioState.connected);
@@ -122,9 +124,12 @@ void main() {
       );
     });
 
-    test('the carrier ceiling leaves 148 application bytes', () {
+    test('the carrier promises a record, not what a record is made of', () {
+      // 172 is the only number the carrier owes. A session layer may reserve
+      // bytes inside it; if this package ever learns that layout, the carrier
+      // is no longer blind and the two products are coupled again.
       expect(GatewayLimits.recordMax, 172);
-      expect(GatewayLimits.applicationBytesPerRecord, 148);
+      expect(GatewayLimits.recordFloor, 160);
     });
 
     test('the discovery ceiling leaves room for the length prefix', () {
@@ -232,6 +237,59 @@ void main() {
         pairingTokenMatches(presented: const <int>[], stored: List<int>.filled(16, 0)),
         isFalse,
       );
+    });
+  });
+}
+
+void opsLeftTests() {
+  group('STATUS opsLeftThisHour (additive sixth byte)', () {
+    test('is carried, and a five-byte reader still decodes the rest', () {
+      final Frame f = GatewayMessages.status(
+        radioState: RadioState.connected,
+        rssi: -71,
+        batteryPercent: 88,
+        txAirtimeTenthsThisHour: 360,
+        opsLeftThisHour: 42,
+      );
+      expect(f.payload, hasLength(6));
+      expect(f.payload[5], 42);
+      expect(GatewayMessages.readOpsLeft(f), 42);
+      expect(GatewayMessages.readStatus(f)!.txAirtimeTenthsThisHour, 360);
+    });
+
+    test('an older five-byte STATUS reads as unknown, not zero', () {
+      final Frame f = GatewayMessages.status(
+        radioState: RadioState.connected,
+        rssi: -71,
+        batteryPercent: 88,
+        txAirtimeTenthsThisHour: 360,
+      );
+      expect(f.payload, hasLength(5));
+      expect(GatewayMessages.readOpsLeft(f), isNull);
+    });
+
+    test('out of range is refused locally', () {
+      expect(
+        () => GatewayMessages.status(
+          radioState: RadioState.connected,
+          rssi: 0,
+          batteryPercent: 0,
+          txAirtimeTenthsThisHour: 0,
+          opsLeftThisHour: 256,
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('the governor derives it from remaining budget and clamps', () {
+      final Governor g = Governor(budget: const Duration(seconds: 36));
+      expect(g.opsLeft(const Duration(milliseconds: 613)), 58);
+      expect(g.opsLeft(const Duration(milliseconds: 10)), 255);
+      g.charge(const Duration(seconds: 10));
+      expect(g.opsLeft(const Duration(milliseconds: 613)), 42);
+      g.charge(const Duration(seconds: 30));
+      expect(g.opsLeft(const Duration(milliseconds: 613)), 0);
+      expect(g.opsLeft(Duration.zero), 0);
     });
   });
 }

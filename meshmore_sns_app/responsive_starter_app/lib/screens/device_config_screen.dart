@@ -11,7 +11,6 @@ import '../theme/mm_skin.dart';
 import '../ui/mm_collapse_controller.dart';
 import '../ui/mm_collapsible.dart';
 import '../ui/mm_scaffold.dart';
-import '../meshcore/meshcore_connection.dart';
 import '../meshcore/meshcore_controller.dart';
 import '../meshcore/own_location.dart';
 import '../meshcore/region_presets.dart';
@@ -253,6 +252,9 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
       _sf.text = p.spreadingFactor.toString();
       _cr.text = p.codingRate.toString();
       _tx.text = p.txPowerDbm.toString();
+      // A preset that carries a path hash size applies it too: nodes that
+      // disagree on it cannot forward directed traffic for each other.
+      if (p.pathHashSize != null) _pathHashSize = p.pathHashSize!;
     });
     final String localized = localizedPresetLabel(l, p.id);
     if (!mc.isReady) {
@@ -271,6 +273,9 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
         codingRate: p.codingRate,
       )));
       await mc.send(MeshcoreFrameCodec.setRadioTxPower(p.txPowerDbm));
+      if (p.pathHashSize != null) {
+        await mc.send(MeshcoreFrameCodec.setPathHashMode(p.pathHashSize!));
+      }
       _toast(l.deviceRegionAppliedToast(localized));
     } catch (e) {
       _toast(l.deviceToastSendFailed('$e'));
@@ -363,9 +368,10 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
       if (tx != null) {
         await mc.send(MeshcoreFrameCodec.setRadioTxPower(tx));
       }
-      // Part of the same operating point: a network whose nodes disagree
-      // here cannot forward each other's directed traffic, and the payload
-      // budget is 174 - hops * size bytes.
+      // Part of the same operating point. This is the hash length the radio
+      // STAMPS on packets it sends (`NodePrefs.h:40`); forwarders honour each
+      // packet's own length (`Mesh.cpp:89`), so nodes need not agree. It sets
+      // the directed payload budget: 174 - hops * size bytes.
       await mc.send(MeshcoreFrameCodec.setPathHashMode(_pathHashSize));
       _toast(l.deviceToastRadioSent);
     } catch (e) {

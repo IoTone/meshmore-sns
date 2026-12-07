@@ -29,7 +29,7 @@ in MeshMore's case it had (§6).
 | Bandwidth | **yes** | the chirp spans a different width |
 | Spreading factor | **yes** | the chirp rate differs |
 | Coding rate | **no** | it is carried in the packet header, so a CR4-8 node and a CR4-5 node interoperate |
-| Path hash mode | **yes** | 1/2/3-byte hashes; a node on an older mode silently drops the others |
+| Path hash mode | **no** (corrected 2026-10-28) | the length a node stamps on packets it SENDS (`NodePrefs.h:40` "which path mode to use when sending"); forwarders read each packet's own size (`Mesh.cpp:89`, `:347-349`). It sets the directed payload budget `174 - hops*size`. Old firmware that predates multi-byte hashes is unverified here |
 
 There is **no degraded mode**. A mismatch does not degrade, it goes silent:
 the radio still transmits, the app shows no error, and the node is simply
@@ -107,11 +107,19 @@ Implications:
   hard outer bound covering all traffic, and the **gateway's** LDMUX-scoped
   budget inside it (§5).
 
-There is no companion command to set `dutycycle` on `companion-v1.17.1`:
-`CMD_SET_CUSTOM_VAR` (41) reaches sensor settings only, and
-`CMD_RUN_CLI_COMMAND` (66) is a later firmware (`FIRMWARE_VER_CODE` is 13
-here, and the CLI passthrough needs 14). So it is a **serial provisioning
-step**, once per radio.
+**CORRECTION (2026-10-28).** An earlier version of this section said there
+is no companion command to set the duty cycle. That was wrong. `CMD_SET_TUNING_PARAMS`
+writes `_prefs.airtime_factor = af / 1000.0f` and `CMD_GET_TUNING_PARAMS` reads it
+back (`examples/companion_radio/MyMesh.cpp`, handlers adjacent to each other,
+`grep -n CMD_SET_TUNING_PARAMS`). The frame is `[set_tuning][rx_delay_base*1000
+u32 LE][airtime_factor*1000 u32 LE]` and the same command also sets
+`rx_delay_base`, so a client must GET first and write both back. `dutycycle 1`
+(1 %) is `airtime_factor = 99`, i.e. `af = 99000` on the wire. The MeshMore
+codec already encodes both (`MeshcoreFrameCodec.setTuningParams` /
+`getTuningParams`); the app has **no control** for it by design
+(`meshmore-sns-ux-coverage.md`). The wrong claim came from only looking at
+`CMD_SET_CUSTOM_VAR` (41), which does reach sensor settings only.
+Not yet verified on hardware.
 
 ## 5. Where the gateway's estimate is fine, and where it is not
 
@@ -301,3 +309,22 @@ finding, because it is a natural assumption to make:
   neighbours.
 - Genuine isolation needs **different radio parameters**, which takes both
   nodes off the public mesh — a hardware fact, not a protocol choice.
+
+## 11. Hardware session, 2026-10-28
+
+Read from a HELTEC-BASE over USB, after flashing the USB companion env.
+
+- Preset confirmed from the radio itself: 910.525 MHz / 62.5 kHz / SF7 / CR5.
+  The app's table and the API agree with the device.
+- `pathHashMode` 0, i.e. one-byte path hashes.
+- 350 contacts of 350, so the table is full. Adding a contact answers
+  `ERR_CODE_TABLE_FULL` (3). One contact has a direct path, 349 are flood.
+- Battery 4366 mV, storage 225/3169 kB.
+- The lora airtime estimator, built from this preset, gives 612 ms for a
+  176-byte frame. The figure the documents use is 613 ms; the difference is
+  rounding, not a second model.
+- The radio was restored to its original BLE image (`v1.17.1-d929643`)
+  afterwards and advertises `MeshCore-HELTEC-BASE` again.
+
+The framing and interface facts from the same session are in
+`meshmore-sns-meshcore-interop.md` section 12.

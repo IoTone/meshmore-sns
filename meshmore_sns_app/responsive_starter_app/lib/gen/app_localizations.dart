@@ -4469,7 +4469,7 @@ abstract class AppLocalizations {
   /// No description provided for @devicePathHashSizeHelp.
   ///
   /// In en, this message translates to:
-  /// **'Must match every node on the network. Larger hashes mean longer paths and a smaller payload budget. Changing it breaks known routes until nodes rediscover.'**
+  /// **'The hash length this radio stamps on the packets it sends. Repeaters follow each packet\'s own length, so nodes need not agree. Longer hashes tell repeaters apart better but shrink the directed payload budget.'**
   String get devicePathHashSizeHelp;
 
   /// No description provided for @devicePathHashUnread.
@@ -4481,7 +4481,7 @@ abstract class AppLocalizations {
   /// No description provided for @devicePathHashMismatch.
   ///
   /// In en, this message translates to:
-  /// **'Path hash mismatch: this radio uses {device} byte(s), the form is set to {form}. Nodes with different sizes cannot forward each other\'s directed traffic.'**
+  /// **'Not applied yet: this radio uses {device} byte(s), the form is set to {form}.'**
   String devicePathHashMismatch(String device, String form);
 
   /// No description provided for @deviceLoadFromDevice.
@@ -6518,6 +6518,343 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear search'**
   String get nodesClearSearch;
+
+  /// No description provided for @connectedAppsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected apps'**
+  String get connectedAppsTitle;
+
+  /// No description provided for @connectedAppsTileSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Let another app on this phone use your radio'**
+  String get connectedAppsTileSubtitle;
+
+  /// No description provided for @connectedAppsSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow other apps on this phone'**
+  String get connectedAppsSwitch;
+
+  /// No description provided for @connectedAppsStateOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get connectedAppsStateOff;
+
+  /// No description provided for @connectedAppsStateWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'On. Waiting for the radio to connect.'**
+  String get connectedAppsStateWaiting;
+
+  /// No description provided for @connectedAppsStateRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening on 127.0.0.1:{port}'**
+  String connectedAppsStateRunning(int port);
+
+  /// No description provided for @connectedAppsStateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start: {error}'**
+  String connectedAppsStateFailed(String error);
+
+  /// No description provided for @connectedAppsToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing token'**
+  String get connectedAppsToken;
+
+  /// No description provided for @connectedAppsTokenHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter this token in the other app. Anyone who has it can send through your radio as that app. Revoke it to cut access.'**
+  String get connectedAppsTokenHelp;
+
+  /// No description provided for @connectedAppsPeer.
+  ///
+  /// In en, this message translates to:
+  /// **'Talking to'**
+  String get connectedAppsPeer;
+
+  /// No description provided for @connectedAppsNoPeer.
+  ///
+  /// In en, this message translates to:
+  /// **'No app connected'**
+  String get connectedAppsNoPeer;
+
+  /// No description provided for @connectedAppsAirtime.
+  ///
+  /// In en, this message translates to:
+  /// **'Airtime used this hour: {used} s of {budget} s'**
+  String connectedAppsAirtime(String used, String budget);
+
+  /// No description provided for @connectedAppsRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke pairing'**
+  String get connectedAppsRevoke;
+
+  /// No description provided for @connectedAppsRevokeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke pairing?'**
+  String get connectedAppsRevokeTitle;
+
+  /// No description provided for @connectedAppsRevokeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The other app is disconnected and its token stops working. It must be given the new token.'**
+  String get connectedAppsRevokeBody;
+
+  /// No description provided for @connectedAppsRevokeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get connectedAppsRevokeConfirm;
+
+  /// No description provided for @connectedAppsCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get connectedAppsCancel;
+
+  /// No description provided for @networksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Networks'**
+  String get networksTitle;
+
+  /// No description provided for @networksTileSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio settings shared by a group of radios'**
+  String get networksTileSubtitle;
+
+  /// No description provided for @networksEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No networks yet. A network is the radio settings your radios agree on.'**
+  String get networksEmpty;
+
+  /// No description provided for @networksNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New network'**
+  String get networksNew;
+
+  /// No description provided for @networksName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get networksName;
+
+  /// No description provided for @networksNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Give the network a name.'**
+  String get networksNameRequired;
+
+  /// No description provided for @networksPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio settings from'**
+  String get networksPreset;
+
+  /// No description provided for @networksPathHash.
+  ///
+  /// In en, this message translates to:
+  /// **'Path hash size'**
+  String get networksPathHash;
+
+  /// No description provided for @networksPrivateSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Private frequency'**
+  String get networksPrivateSwitch;
+
+  /// No description provided for @networksPrivateHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a frequency no public preset uses. Radios on it do not hear the public mesh, and the public mesh does not hear them.'**
+  String get networksPrivateHelp;
+
+  /// No description provided for @networksFrequency.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequency (MHz)'**
+  String get networksFrequency;
+
+  /// No description provided for @networksFrequencyInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a frequency from 150 to 2500 MHz.'**
+  String get networksFrequencyInvalid;
+
+  /// No description provided for @networksFrequencyPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'That frequency, bandwidth and spreading factor belong to the public preset {preset}. Pick a different frequency.'**
+  String networksFrequencyPublic(String preset);
+
+  /// No description provided for @networksSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get networksSave;
+
+  /// No description provided for @networksCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get networksCancel;
+
+  /// No description provided for @networksShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Shares the air with the public {preset} mesh. A key or a name does not separate radios on the same frequency, bandwidth and spreading factor.'**
+  String networksShared(String preset);
+
+  /// No description provided for @networksIsolated.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate from the public mesh. Radios not set to this frequency cannot hear it.'**
+  String get networksIsolated;
+
+  /// No description provided for @networksSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{freq} MHz · {bw} kHz · SF{sf} · CR{cr} · path hash {ph}'**
+  String networksSummary(
+      String freq, String bw, String sf, String cr, String ph);
+
+  /// No description provided for @networksMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Members ({count})'**
+  String networksMembers(int count);
+
+  /// No description provided for @networksNoMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'No members yet.'**
+  String get networksNoMembers;
+
+  /// No description provided for @networksAddMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Add member'**
+  String get networksAddMember;
+
+  /// No description provided for @networksNoContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'No known contacts to add.'**
+  String get networksNoContacts;
+
+  /// No description provided for @networksRemoveMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get networksRemoveMember;
+
+  /// No description provided for @networksApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to this radio'**
+  String get networksApply;
+
+  /// No description provided for @networksApplyNeedsRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect a radio to apply.'**
+  String get networksApplyNeedsRadio;
+
+  /// No description provided for @networksApplyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply {name}?'**
+  String networksApplyTitle(String name);
+
+  /// No description provided for @networksApplyBodyShared.
+  ///
+  /// In en, this message translates to:
+  /// **'This radio will switch to {summary}.'**
+  String networksApplyBodyShared(String summary);
+
+  /// No description provided for @networksApplyBodyIsolated.
+  ///
+  /// In en, this message translates to:
+  /// **'This radio will switch to {summary}. It will stop hearing the public mesh until you switch it back.'**
+  String networksApplyBodyIsolated(String summary);
+
+  /// No description provided for @networksApplyConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get networksApplyConfirm;
+
+  /// No description provided for @networksApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied.'**
+  String get networksApplied;
+
+  /// No description provided for @networksApplyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not apply: {error}'**
+  String networksApplyFailed(String error);
+
+  /// No description provided for @networksCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'This radio is on this network'**
+  String get networksCurrent;
+
+  /// No description provided for @networksDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete network'**
+  String get networksDelete;
+
+  /// No description provided for @networksDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String networksDeleteTitle(String name);
+
+  /// No description provided for @networksDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the saved settings are removed. Radios keep what they are set to.'**
+  String get networksDeleteBody;
+
+  /// No description provided for @networksDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get networksDeleteConfirm;
+
+  /// No description provided for @connectedAppsAirtimeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The channel is ours (no voluntary airtime cap)'**
+  String get connectedAppsAirtimeTitle;
+
+  /// No description provided for @connectedAppsAirtimeOwned.
+  ///
+  /// In en, this message translates to:
+  /// **'No cap: for a private frequency nobody else uses. The radio keeps its own limit.'**
+  String get connectedAppsAirtimeOwned;
+
+  /// No description provided for @connectedAppsAirtimeDutyCycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voluntary 1 % duty cycle: 36 s of airtime per hour.'**
+  String get connectedAppsAirtimeDutyCycle;
 }
 
 class _AppLocalizationsDelegate

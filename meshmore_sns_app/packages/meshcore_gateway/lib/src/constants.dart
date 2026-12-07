@@ -51,10 +51,10 @@ abstract final class GatewayLimits {
   /// A gateway whose path is longer than that cannot carry the profile.
   static const int recordFloor = 160;
 
-  /// Application bytes left in a [recordMax] record after the ADR-0020
-  /// transport record overhead (6 clear + 2 inner + 16 tag).
-  static const int recordOverheadBytes = 24;
-  static const int applicationBytesPerRecord = recordMax - recordOverheadBytes;
+  // What a record *contains* is not the carrier's business. A client session
+  // layer may reserve a header and a tag inside a record; that arithmetic
+  // belongs to that layer, and to no other package. The carrier's only promise
+  // is that a record of `recordMax` bytes arrives intact.
 
   /// Largest opaque record on the flooded discovery path, which uses a
   /// companion binary request (`[0x32][pub_key 32][1 B length][record]`).
@@ -63,6 +63,12 @@ abstract final class GatewayLimits {
 
   /// Pairing token size in bytes.
   static const int pairingTokenBytes = 16;
+
+  /// `rssi` value meaning "no signal reading available". Signed byte.
+  static const int unknownRssi = -128;
+
+  /// `batteryPercent` value meaning "battery level not reported".
+  static const int unknownBattery = 0xFF;
 }
 
 /// L2 frame types. Values are frozen once shipped; new types are additive
@@ -178,7 +184,9 @@ extension type const SendOutcome(int code) {
   /// The record exceeded the carrier's budget (refused before sending).
   static const SendOutcome errTooLong = SendOutcome(5);
 
-  /// The firmware's estimate elapsed with no response. Not proof of loss:
+  /// No answer arrived in time. For a raw-data send the firmware replies
+  /// only OK or ERR (no `est_timeout`), so the deadline is the sender's own.
+  /// The firmware's estimate elapsed with no response (binary request). Not proof of loss:
   /// the estimate is airtime plus hops, and cannot see collisions.
   static const SendOutcome localTimeout = SendOutcome(6);
 
@@ -194,6 +202,13 @@ extension type const SendOutcome(int code) {
 }
 
 /// Radio state reported in STATUS.
+///
+/// A `STATUS` frame cannot omit a field, so a value the gateway cannot read
+/// yet is sent as an explicit sentinel rather than a plausible-looking zero:
+/// `rssi == -128` (the wire byte `0x80`) means "no reading", and
+/// `batteryPercent == 0xFF` means "unknown". A client must not render either
+/// as a measurement. Both round-trip through [GatewayMessages.status] and
+/// [GatewayMessages.readStatus], which treat rssi as a signed byte.
 extension type const RadioState(int code) {
   static const RadioState connected = RadioState(0);
   static const RadioState disconnected = RadioState(1);
