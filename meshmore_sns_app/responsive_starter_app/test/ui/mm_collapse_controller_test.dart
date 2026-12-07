@@ -176,8 +176,8 @@ void main() {
       'locAutoPublish': MmGroupIds.locAutoPublish,
       'locBeacon': MmGroupIds.locBeacon,
       'locManual': MmGroupIds.locManual,
-      'devRegion': MmGroupIds.devRegion,
       'devRadio': MmGroupIds.devRadio,
+      'diagnosticsDeveloper': MmGroupIds.diagnosticsDeveloper,
       'devIdentity': MmGroupIds.devIdentity,
       'devOther': MmGroupIds.devOther,
       'devDevice': MmGroupIds.devDevice,
@@ -189,6 +189,9 @@ void main() {
       'dashLocation': MmGroupIds.dashLocation,
       'dashRecent': MmGroupIds.dashRecent,
       'dashBattery': MmGroupIds.dashBattery,
+      'studioRadio': MmGroupIds.studioRadio,
+      'studioLocation': MmGroupIds.studioLocation,
+      'studioRecent': MmGroupIds.studioRecent,
     };
     expect(used, byName.keys.toSet(), reason: 'screens vs the id list');
     expect(byName.values.toSet(), MmGroupIds.all);

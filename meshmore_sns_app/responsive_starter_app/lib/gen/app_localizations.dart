@@ -116,6 +116,60 @@ abstract class AppLocalizations {
   /// **'Dashboard'**
   String get tabDashboard;
 
+  /// No description provided for @dashboardPinsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get dashboardPinsTitle;
+
+  /// No description provided for @dashboardPinsEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit pins'**
+  String get dashboardPinsEdit;
+
+  /// No description provided for @dashboardPinsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get dashboardPinsDone;
+
+  /// No description provided for @dashboardPinsMoveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get dashboardPinsMoveUp;
+
+  /// No description provided for @dashboardPinsMoveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get dashboardPinsMoveDown;
+
+  /// No description provided for @dashboardPinAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin to dashboard'**
+  String get dashboardPinAdd;
+
+  /// No description provided for @dashboardPinRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from dashboard'**
+  String get dashboardPinRemove;
+
+  /// No description provided for @pinCoverageNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No pings yet'**
+  String get pinCoverageNone;
+
+  /// No description provided for @pinCoverageAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'{answered} of {tried} answered'**
+  String pinCoverageAnswered(int answered, int tried);
+
   /// No description provided for @tabChat.
   ///
   /// In en, this message translates to:
@@ -857,13 +911,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBackgroundOn.
   ///
   /// In en, this message translates to:
-  /// **'A notification stays visible so messages arrive while the app is closed.'**
+  /// **'Messages arrive while the app is closed'**
   String get settingsBackgroundOn;
 
   /// No description provided for @settingsBackgroundOff.
   ///
   /// In en, this message translates to:
-  /// **'Messages arrive when you reopen the app.'**
+  /// **'Messages arrive when you open the app'**
   String get settingsBackgroundOff;
 
   /// No description provided for @settingsTelemetryPoll.
@@ -941,26 +995,8 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPermissionsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Turn this app\'s Bluetooth and notifications on or off.'**
+  /// **'Bluetooth, notifications and location'**
   String get settingsPermissionsSubtitle;
-
-  /// No description provided for @settingsShowIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'Show intro again on next launch'**
-  String get settingsShowIntro;
-
-  /// No description provided for @settingsShowIntroEnabled.
-  ///
-  /// In en, this message translates to:
-  /// **'Wipes the first-run flag so the permissions intro shows again — useful when you\'re testing the flow'**
-  String get settingsShowIntroEnabled;
-
-  /// No description provided for @settingsShowIntroDisabled.
-  ///
-  /// In en, this message translates to:
-  /// **'Intro is currently scheduled for next launch'**
-  String get settingsShowIntroDisabled;
 
   /// No description provided for @termsTitle.
   ///
@@ -1265,20 +1301,14 @@ abstract class AppLocalizations {
   /// No description provided for @demoModeRow.
   ///
   /// In en, this message translates to:
-  /// **'Demo mode (no radio)'**
+  /// **'No radio'**
   String get demoModeRow;
 
-  /// No description provided for @demoModeOn.
+  /// No description provided for @demoModeSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'On — the app opens without connecting to a radio'**
-  String get demoModeOn;
-
-  /// No description provided for @demoModeOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Off — the app connects to a paired radio at launch'**
-  String get demoModeOff;
+  /// **'Explore the app offline'**
+  String get demoModeSubtitle;
 
   /// No description provided for @firstRunHeader.
   ///
@@ -1421,7 +1451,7 @@ abstract class AppLocalizations {
   /// No description provided for @nodesZeroHopAdvert.
   ///
   /// In en, this message translates to:
-  /// **'Zero-hop advert'**
+  /// **'Direct advert'**
   String get nodesZeroHopAdvert;
 
   /// No description provided for @nodesZeroHopAdvertBody.
@@ -1439,7 +1469,7 @@ abstract class AppLocalizations {
   /// No description provided for @nodesZeroHopAdvertSent.
   ///
   /// In en, this message translates to:
-  /// **'Zero-hop advert sent — direct neighbours only, not rebroadcast by repeaters.'**
+  /// **'Sent to radios in direct range only.'**
   String get nodesZeroHopAdvertSent;
 
   /// No description provided for @nodesSearchHint.
@@ -1736,18 +1766,6 @@ abstract class AppLocalizations {
   /// **'Tap a node to see details + Message / Favourite.'**
   String get gridLegendTap;
 
-  /// No description provided for @gridLegendHeading.
-  ///
-  /// In en, this message translates to:
-  /// **'The wedge is the direction the top of the phone points, measured from magnetic north.'**
-  String get gridLegendHeading;
-
-  /// No description provided for @gridLegendCalibration.
-  ///
-  /// In en, this message translates to:
-  /// **'If the arrow seems wrong, hold the phone level and turn it in a figure-8 a few times. A Calibrate hint appears when the compass needs it.'**
-  String get gridLegendCalibration;
-
   /// No description provided for @gridViewRadial.
   ///
   /// In en, this message translates to:
@@ -1766,16 +1784,10 @@ abstract class AppLocalizations {
   /// **'Equal grid'**
   String get gridViewEqualGrid;
 
-  /// No description provided for @gridViewStreetMap.
-  ///
-  /// In en, this message translates to:
-  /// **'Street map'**
-  String get gridViewStreetMap;
-
   /// No description provided for @gridViewPicker.
   ///
   /// In en, this message translates to:
-  /// **'Switch map view'**
+  /// **'View'**
   String get gridViewPicker;
 
   /// No description provided for @gridViewFabric.
@@ -2141,7 +2153,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceGpsIntervalFixedByFirmware.
   ///
   /// In en, this message translates to:
-  /// **'This radio sets its own GPS interval.'**
+  /// **'Set on the radio'**
   String get deviceGpsIntervalFixedByFirmware;
 
   /// No description provided for @locTitle.
@@ -2156,11 +2168,11 @@ abstract class AppLocalizations {
   /// **'Sends the phone\'s position to the radio'**
   String get locTileSubtitle;
 
-  /// No description provided for @locHelp.
+  /// No description provided for @deviceGpsIntervalWhy.
   ///
   /// In en, this message translates to:
-  /// **'When the radio\'s GPS fix is stale, write the phone\'s position to it.'**
-  String get locHelp;
+  /// **'This firmware build decides how often the sensors are read, so the app cannot change it.'**
+  String get deviceGpsIntervalWhy;
 
   /// No description provided for @locMaster.
   ///
@@ -2282,71 +2294,17 @@ abstract class AppLocalizations {
   /// **'Pan & zoom mode: drags move the map. Tap to swipe between screens again'**
   String get gridPanModeTooltip;
 
-  /// No description provided for @gridSwipeHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Swipe ← → for other screens · tap ✋ to pan & zoom'**
-  String get gridSwipeHint;
-
-  /// No description provided for @gridPanHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Pan & zoom · tap ⇆ to swipe screens'**
-  String get gridPanHint;
-
   /// No description provided for @gridStatusCounts.
   ///
   /// In en, this message translates to:
   /// **'{visible} shown · {known} known · {favs, plural, =0{0 contacts} =1{1 contact} other{{favs} contacts}}'**
   String gridStatusCounts(int visible, int known, int favs);
 
-  /// No description provided for @gridGroupPeers.
-  ///
-  /// In en, this message translates to:
-  /// **'NODES'**
-  String get gridGroupPeers;
-
-  /// No description provided for @gridGroupSurvey.
-  ///
-  /// In en, this message translates to:
-  /// **'SURVEY'**
-  String get gridGroupSurvey;
-
-  /// No description provided for @gridGroupReports.
-  ///
-  /// In en, this message translates to:
-  /// **'REPORTS'**
-  String get gridGroupReports;
-
   /// No description provided for @gridNotConnected.
   ///
   /// In en, this message translates to:
   /// **'Not Connected to Mesh'**
   String get gridNotConnected;
-
-  /// No description provided for @gridHeadingCalibrate.
-  ///
-  /// In en, this message translates to:
-  /// **'Compass needs calibration — wave the phone in a figure 8.'**
-  String get gridHeadingCalibrate;
-
-  /// No description provided for @gridOrientNorthUp.
-  ///
-  /// In en, this message translates to:
-  /// **'North-up'**
-  String get gridOrientNorthUp;
-
-  /// No description provided for @gridOrientHeadingUp.
-  ///
-  /// In en, this message translates to:
-  /// **'Heading-up'**
-  String get gridOrientHeadingUp;
-
-  /// No description provided for @gridHeadingHud.
-  ///
-  /// In en, this message translates to:
-  /// **'HEADING'**
-  String get gridHeadingHud;
 
   /// No description provided for @voiceSettingsTitle.
   ///
@@ -2363,7 +2321,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceRate.
   ///
   /// In en, this message translates to:
-  /// **'Rate'**
+  /// **'Speed'**
   String get voiceRate;
 
   /// No description provided for @voicePitch.
@@ -3029,7 +2987,7 @@ abstract class AppLocalizations {
   /// No description provided for @nodeDetailRemoveDeviceContactConfirm.
   ///
   /// In en, this message translates to:
-  /// **'Remove “{name}” from your radio\'s contacts? Frees a slot. You can re-add it later.'**
+  /// **'Remove “{name}” from the radio\'s contacts? You can add them again later.'**
   String nodeDetailRemoveDeviceContactConfirm(String name);
 
   /// No description provided for @nodeDetailRemoveDeviceContactDone.
@@ -3617,7 +3575,7 @@ abstract class AppLocalizations {
   /// No description provided for @docsOriginBundled.
   ///
   /// In en, this message translates to:
-  /// **'Bundled snapshot'**
+  /// **'Included copy'**
   String get docsOriginBundled;
 
   /// No description provided for @docsOriginUpdated.
@@ -3716,30 +3674,6 @@ abstract class AppLocalizations {
   /// **'{active} cells · {hot} hot'**
   String snsCellsStatus(int active, int hot);
 
-  /// No description provided for @snsPlacesButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Places ({count})'**
-  String snsPlacesButton(int count);
-
-  /// No description provided for @snsPlacesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'INFERRED PLACES (LAST HOUR)'**
-  String get snsPlacesTitle;
-
-  /// No description provided for @snsPlacesEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No inferred places right now.'**
-  String get snsPlacesEmpty;
-
-  /// No description provided for @snsPlacesDismiss.
-  ///
-  /// In en, this message translates to:
-  /// **'Not a place — dismiss'**
-  String get snsPlacesDismiss;
-
   /// No description provided for @snsFrameMetro.
   ///
   /// In en, this message translates to:
@@ -3793,12 +3727,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Channel messages carry the sender\'s name — they warm the sender\'s cell when we know their location, otherwise your own cell (the receive point).'**
   String get snsCellsLegendChannel;
-
-  /// No description provided for @snsCellsLegendInferred.
-  ///
-  /// In en, this message translates to:
-  /// **'Dashed ◇ markers are places inferred from message banter (\"hello from…\"), placed approximately. Toggle per channel in its settings.'**
-  String get snsCellsLegendInferred;
 
   /// No description provided for @snsCellsLegendDecay.
   ///
@@ -4451,7 +4379,7 @@ abstract class AppLocalizations {
   /// No description provided for @channelsSetDefaultSnack.
   ///
   /// In en, this message translates to:
-  /// **'Slot {idx} is now the launch default'**
+  /// **'Channel {idx} is now the one the app opens on'**
   String channelsSetDefaultSnack(int idx);
 
   /// No description provided for @channelsClearedDefaultSnack.
@@ -4535,8 +4463,26 @@ abstract class AppLocalizations {
   /// No description provided for @deviceRegionBand.
   ///
   /// In en, this message translates to:
-  /// **'REGION / BAND'**
+  /// **'Band preset'**
   String get deviceRegionBand;
+
+  /// No description provided for @deviceRegionWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'Why'**
+  String get deviceRegionWhy;
+
+  /// No description provided for @deviceRegionCaveatTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Region caveat'**
+  String get deviceRegionCaveatTitle;
+
+  /// No description provided for @deviceRegionCaveatClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get deviceRegionCaveatClose;
 
   /// No description provided for @deviceRegionCurrent.
   ///
@@ -4553,7 +4499,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceRegionCustom.
   ///
   /// In en, this message translates to:
-  /// **'Custom (no preset match)'**
+  /// **'Custom'**
   String get deviceRegionCustom;
 
   /// No description provided for @deviceRegionSuggestFromLocation.
@@ -4589,7 +4535,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceRegionSuggestTitle.
   ///
   /// In en, this message translates to:
-  /// **'Use the suggested region?'**
+  /// **'Use the preset for your location?'**
   String get deviceRegionSuggestTitle;
 
   /// No description provided for @deviceRegionSuggestBody.
@@ -4601,7 +4547,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceRegionSuggestApply.
   ///
   /// In en, this message translates to:
-  /// **'Apply'**
+  /// **'Use it'**
   String get deviceRegionSuggestApply;
 
   /// No description provided for @deviceRegionSuggestNoFix.
@@ -4616,23 +4562,11 @@ abstract class AppLocalizations {
   /// **'Your location doesn\'t match any shipped country preset — pick one manually.'**
   String get deviceRegionSuggestNoMatch;
 
-  /// No description provided for @deviceRegionAppliedToast.
-  ///
-  /// In en, this message translates to:
-  /// **'{label} applied — make sure every node in your mesh uses the same preset.'**
-  String deviceRegionAppliedToast(String label);
-
   /// No description provided for @deviceRegionDisclaimerShort.
   ///
   /// In en, this message translates to:
   /// **'Shared by users, not checked by a regulator.'**
   String get deviceRegionDisclaimerShort;
-
-  /// No description provided for @deviceRegionDisclaimerMore.
-  ///
-  /// In en, this message translates to:
-  /// **'Details'**
-  String get deviceRegionDisclaimerMore;
 
   /// No description provided for @deviceRegionDisclaimer.
   ///
@@ -4745,13 +4679,13 @@ abstract class AppLocalizations {
   /// No description provided for @deviceRadioParams.
   ///
   /// In en, this message translates to:
-  /// **'Frequency & bandwidth'**
+  /// **'Radio'**
   String get deviceRadioParams;
 
   /// No description provided for @deviceIdentityAdvert.
   ///
   /// In en, this message translates to:
-  /// **'IDENTITY / ADVERT'**
+  /// **'Identity and advert'**
   String get deviceIdentityAdvert;
 
   /// No description provided for @deviceChannelsSection.
@@ -4763,13 +4697,13 @@ abstract class AppLocalizations {
   /// No description provided for @deviceOtherParamsSection.
   ///
   /// In en, this message translates to:
-  /// **'OTHER PARAMS'**
+  /// **'Advanced'**
   String get deviceOtherParamsSection;
 
   /// No description provided for @deviceDeviceSection.
   ///
   /// In en, this message translates to:
-  /// **'DEVICE'**
+  /// **'Device'**
   String get deviceDeviceSection;
 
   /// No description provided for @deviceFrequency.
@@ -4811,19 +4745,19 @@ abstract class AppLocalizations {
   /// No description provided for @devicePathHashSizeHelp.
   ///
   /// In en, this message translates to:
-  /// **'How much of its key each message carries. Longer makes repeaters easier to tell apart and costs a few bytes per message.'**
+  /// **'The hash length this radio stamps on the packets it sends. Repeaters follow each packet\'s own length, so nodes need not agree. Longer hashes tell repeaters apart better but shrink the directed payload budget.'**
   String get devicePathHashSizeHelp;
 
   /// No description provided for @devicePathHashUnread.
   ///
   /// In en, this message translates to:
-  /// **'path hash: unknown (device not queried yet)'**
+  /// **'unknown'**
   String get devicePathHashUnread;
 
   /// No description provided for @devicePathHashMismatch.
   ///
   /// In en, this message translates to:
-  /// **'Not applied yet: this radio uses {device} byte(s), the form is set to {form}.'**
+  /// **'On the radio: {device}. Yours: {form}. Tap Apply to send yours.'**
   String devicePathHashMismatch(String device, String form);
 
   /// No description provided for @deviceRadioApplied.
@@ -4883,7 +4817,7 @@ abstract class AppLocalizations {
   /// No description provided for @radioHealthTitle.
   ///
   /// In en, this message translates to:
-  /// **'RADIO HEALTH'**
+  /// **'Radio health'**
   String get radioHealthTitle;
 
   /// No description provided for @radioHealthRead.
@@ -4901,43 +4835,43 @@ abstract class AppLocalizations {
   /// No description provided for @radioHealthUnread.
   ///
   /// In en, this message translates to:
-  /// **'Not read yet. Read asks the radio for its own stats (CMD_GET_STATS).'**
+  /// **'Tap Read'**
   String get radioHealthUnread;
 
   /// No description provided for @radioHealthNoise.
   ///
   /// In en, this message translates to:
-  /// **'noise floor {dbm} dBm — the radio\'s own measurement'**
+  /// **'Noise {dbm} dBm'**
   String radioHealthNoise(String dbm);
 
   /// No description provided for @radioHealthLast.
   ///
   /// In en, this message translates to:
-  /// **'last packet RSSI {rssi} dBm, SNR {snr} dB — from the radio\'s packet statistics'**
+  /// **'Last {rssi} dBm · {snr} dB SNR'**
   String radioHealthLast(String rssi, String snr);
 
   /// No description provided for @radioHealthBattery.
   ///
   /// In en, this message translates to:
-  /// **'battery {volts} V — from the radio\'s core statistics, not a phone reading'**
+  /// **'Battery {volts} V'**
   String radioHealthBattery(String volts);
 
   /// No description provided for @radioHealthNotReported.
   ///
   /// In en, this message translates to:
-  /// **'not reported by this firmware'**
+  /// **'Not reported'**
   String get radioHealthNotReported;
 
   /// No description provided for @radioHealthUptime.
   ///
   /// In en, this message translates to:
-  /// **'up {uptime} — the radio\'s uptime counter, which resets when it power-cycles'**
+  /// **'Up {uptime}'**
   String radioHealthUptime(String uptime);
 
   /// No description provided for @radioHealthSource.
   ///
   /// In en, this message translates to:
-  /// **'All values are the radio\'s own counters; nothing here is measured by the phone.'**
+  /// **'From the radio'**
   String get radioHealthSource;
 
   /// No description provided for @deviceLoadFromDevice.
@@ -5165,7 +5099,7 @@ abstract class AppLocalizations {
   /// No description provided for @otherTelemetryModeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Who can read this radio\'s readings'**
+  /// **'Who may read telemetry'**
   String get otherTelemetryModeTitle;
 
   /// No description provided for @otherTelemetryBase.
@@ -6254,6 +6188,78 @@ abstract class AppLocalizations {
   /// **'Already added.'**
   String get archiveRefusalDuplicate;
 
+  /// No description provided for @archiveStateWaitingWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Wi-Fi'**
+  String get archiveStateWaitingWifi;
+
+  /// No description provided for @archiveRefusalNoSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough free space. Free up some and try again.'**
+  String get archiveRefusalNoSpace;
+
+  /// No description provided for @mapsPacksPublished.
+  ///
+  /// In en, this message translates to:
+  /// **'Available packs'**
+  String get mapsPacksPublished;
+
+  /// No description provided for @mapsPacksEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No offline maps published yet. You can still install one from a link.'**
+  String get mapsPacksEmpty;
+
+  /// No description provided for @mapsPacksFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'List from {source}'**
+  String mapsPacksFrom(String source);
+
+  /// No description provided for @mapsPacksBundle.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in list'**
+  String get mapsPacksBundle;
+
+  /// No description provided for @mapsPacksUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'The published list could not be read. Showing the built-in one.'**
+  String get mapsPacksUnreadable;
+
+  /// No description provided for @mapsPackInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get mapsPackInstall;
+
+  /// No description provided for @mapsPackLicence.
+  ///
+  /// In en, this message translates to:
+  /// **'{licence} · {attribution}'**
+  String mapsPackLicence(String licence, String attribution);
+
+  /// No description provided for @mapsWifiOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Download over Wi-Fi only'**
+  String get mapsWifiOnly;
+
+  /// No description provided for @mapsWifiOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A pack can be hundreds of megabytes.'**
+  String get mapsWifiOnlyHint;
+
+  /// No description provided for @mapsOutsidePacks.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside your offline maps, the map needs a connection.'**
+  String get mapsOutsidePacks;
+
   /// No description provided for @mapsLayers.
   ///
   /// In en, this message translates to:
@@ -6755,7 +6761,7 @@ abstract class AppLocalizations {
   /// No description provided for @locGroupAutoPublish.
   ///
   /// In en, this message translates to:
-  /// **'Auto-publish'**
+  /// **'Publishing'**
   String get locGroupAutoPublish;
 
   /// No description provided for @locGroupBeacon.
@@ -6781,13 +6787,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Using: {name} · channels and keys'**
   String deviceActiveChannelSub(String name);
-
-  /// No description provided for @deviceNowParams.
-  ///
-  /// In en, this message translates to:
-  /// **'device now: {freq}MHz {bw}kHz SF{sf} CR{cr} {tx}dBm'**
-  String deviceNowParams(
-      String freq, String bw, String sf, String cr, String tx);
 
   /// No description provided for @locationSourceDevice.
   ///
@@ -6992,6 +6991,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Paired: {name} — auto-reconnects on startup'**
   String diagnosticsPairedLine(String name);
+
+  /// No description provided for @diagnosticsSectionDeveloper.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer'**
+  String get diagnosticsSectionDeveloper;
+
+  /// No description provided for @diagnosticsPairRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair a radio'**
+  String get diagnosticsPairRadio;
+
+  /// No description provided for @diagnosticsForgetConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Forget this radio?'**
+  String get diagnosticsForgetConfirmTitle;
+
+  /// No description provided for @diagnosticsForgetConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You will need to pair it again, and this clears its bond. Do not do this while the radio is out of reach.'**
+  String get diagnosticsForgetConfirmBody;
+
+  /// No description provided for @diagnosticsSectionSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get diagnosticsSectionSend;
+
+  /// No description provided for @diagnosticsSendSelfAdvert.
+  ///
+  /// In en, this message translates to:
+  /// **'Send self-advert'**
+  String get diagnosticsSendSelfAdvert;
+
+  /// No description provided for @diagnosticsReadClock.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the radio\'s clock'**
+  String get diagnosticsReadClock;
+
+  /// No description provided for @diagnosticsPullMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull the next message'**
+  String get diagnosticsPullMessage;
+
+  /// No description provided for @diagnosticsTestMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Public-channel test message'**
+  String get diagnosticsTestMessage;
+
+  /// No description provided for @diagnosticsSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get diagnosticsSend;
+
+  /// No description provided for @diagnosticsSentWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent {what}'**
+  String diagnosticsSentWhat(String what);
+
+  /// No description provided for @diagnosticsSendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The send failed: {error}'**
+  String diagnosticsSendFailed(String error);
+
+  /// No description provided for @diagnosticsSectionM6.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel-tail evidence'**
+  String get diagnosticsSectionM6;
+
+  /// No description provided for @diagnosticsResolveTail.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve channel-tail'**
+  String get diagnosticsResolveTail;
+
+  /// No description provided for @diagnosticsExportFixture.
+  ///
+  /// In en, this message translates to:
+  /// **'Export fixture'**
+  String get diagnosticsExportFixture;
+
+  /// No description provided for @diagnosticsCopyFixture.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy fixture JSON'**
+  String get diagnosticsCopyFixture;
+
+  /// No description provided for @diagnosticsFixtureCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied. Save it under the protocol package\'s captured vectors.'**
+  String get diagnosticsFixtureCopied;
+
+  /// No description provided for @diagnosticsNoRfLog.
+  ///
+  /// In en, this message translates to:
+  /// **'No RF-log frame captured yet'**
+  String get diagnosticsNoRfLog;
+
+  /// No description provided for @diagnosticsNotRfLog.
+  ///
+  /// In en, this message translates to:
+  /// **'The last RF-log frame did not decode'**
+  String get diagnosticsNotRfLog;
+
+  /// No description provided for @diagnosticsNotGrpTxt.
+  ///
+  /// In en, this message translates to:
+  /// **'That packet is not a group text. Send on the Public channel and try again.'**
+  String get diagnosticsNotGrpTxt;
+
+  /// No description provided for @diagnosticsExportNeedsCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a captured RF-log frame first'**
+  String get diagnosticsExportNeedsCapture;
+
+  /// No description provided for @diagnosticsNoFrames.
+  ///
+  /// In en, this message translates to:
+  /// **'No frames yet'**
+  String get diagnosticsNoFrames;
+
+  /// No description provided for @diagnosticsFramesCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied {count} frames'**
+  String diagnosticsFramesCopied(String count);
+
+  /// No description provided for @diagnosticsSectionSoak.
+  ///
+  /// In en, this message translates to:
+  /// **'Soak'**
+  String get diagnosticsSectionSoak;
+
+  /// No description provided for @diagnosticsSoakEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No scopes bound'**
+  String get diagnosticsSoakEmpty;
+
+  /// No description provided for @diagnosticsCopySoak.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy soak report'**
+  String get diagnosticsCopySoak;
+
+  /// No description provided for @diagnosticsSoakCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Soak report copied'**
+  String get diagnosticsSoakCopied;
 
   /// No description provided for @nodesClearSearch.
   ///
@@ -8356,6 +8517,30 @@ abstract class AppLocalizations {
   /// **'Coverage'**
   String get coverageTitle;
 
+  /// No description provided for @coverageCountsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Coverage'**
+  String get coverageCountsTitle;
+
+  /// No description provided for @fieldExportSummaryLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Trail and field record'**
+  String get fieldExportSummaryLine;
+
+  /// No description provided for @diagnosticsRadioHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio health'**
+  String get diagnosticsRadioHealth;
+
+  /// No description provided for @radioHealthSummaryLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery, noise floor, last packet'**
+  String get radioHealthSummaryLine;
+
   /// No description provided for @coverageBeforeStart.
   ///
   /// In en, this message translates to:
@@ -8835,6 +9020,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Report a place'**
   String get mapReportPlace;
+
+  /// No description provided for @settingsAppGroupRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio'**
+  String get settingsAppGroupRadio;
+
+  /// No description provided for @settingsAppGroupSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading and sound'**
+  String get settingsAppGroupSound;
+
+  /// No description provided for @settingsAppGroupData.
+  ///
+  /// In en, this message translates to:
+  /// **'Data'**
+  String get settingsAppGroupData;
+
+  /// No description provided for @settingsAppGroupSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get settingsAppGroupSystem;
+
+  /// No description provided for @aboutReplayIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay the first-run screens'**
+  String get aboutReplayIntro;
+
+  /// No description provided for @toolsGroupDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio diagnostics'**
+  String get toolsGroupDiagnostics;
+
+  /// No description provided for @nodeMarkerSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} — tap for details'**
+  String nodeMarkerSemantics(String name);
+
+  /// No description provided for @placePinSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}, {expiry}'**
+  String placePinSemantics(String label, String expiry);
+
+  /// No description provided for @placeClusterSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} places here'**
+  String placeClusterSemantics(int count);
+
+  /// No description provided for @mapCanvasSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a marker on the map to open it'**
+  String get mapCanvasSemantics;
+
+  /// No description provided for @gridLegendSignalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Hollow · no position'**
+  String get gridLegendSignalOnly;
+
+  /// No description provided for @gridOpenMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the map'**
+  String get gridOpenMap;
+
+  /// No description provided for @gridMoreViews.
+  ///
+  /// In en, this message translates to:
+  /// **'More views'**
+  String get gridMoreViews;
+
+  /// No description provided for @gridLegendMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Full legend'**
+  String get gridLegendMore;
+
+  /// No description provided for @gridLegendRingsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Rings · distance'**
+  String get gridLegendRingsShort;
+
+  /// No description provided for @gridLegendSelfShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Centre · you'**
+  String get gridLegendSelfShort;
+
+  /// No description provided for @gridLegendDotShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Dot · heard here'**
+  String get gridLegendDotShort;
+
+  /// No description provided for @gridLegendKnownShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Pulse · known'**
+  String get gridLegendKnownShort;
+
+  /// No description provided for @gridLegendFavShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Blink · favourite'**
+  String get gridLegendFavShort;
+
+  /// No description provided for @gridLegendRippleShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Ripple · channel message'**
+  String get gridLegendRippleShort;
+
+  /// No description provided for @gridLegendTapShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap · details'**
+  String get gridLegendTapShort;
+
+  /// No description provided for @treeSelfShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Centre · you'**
+  String get treeSelfShort;
+
+  /// No description provided for @treeRepeaterShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Square · repeater'**
+  String get treeRepeaterShort;
+
+  /// No description provided for @treeRoomShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Diamond · room'**
+  String get treeRoomShort;
+
+  /// No description provided for @treeChatShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle · chat'**
+  String get treeChatShort;
+
+  /// No description provided for @treeSensorShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Wave · sensor'**
+  String get treeSensorShort;
+
+  /// No description provided for @treeFloodShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Dots · flood hop'**
+  String get treeFloodShort;
+
+  /// No description provided for @treeArrowShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrow · route out'**
+  String get treeArrowShort;
+
+  /// No description provided for @fabricCellShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Cell · mesh heard here'**
+  String get fabricCellShort;
+
+  /// No description provided for @fabricRecencyShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Brighter · more recent'**
+  String get fabricRecencyShort;
+
+  /// No description provided for @fabricMarkerShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin · peer now'**
+  String get fabricMarkerShort;
+
+  /// No description provided for @snsHotShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Red · busy now'**
+  String get snsHotShort;
+
+  /// No description provided for @snsCoolShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Fading · cooling'**
+  String get snsCoolShort;
+
+  /// No description provided for @snsToastShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Flash · new message'**
+  String get snsToastShort;
+
+  /// No description provided for @snsDecayShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Last hour only'**
+  String get snsDecayShort;
+
+  /// No description provided for @fujiMeShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashed · you'**
+  String get fujiMeShort;
+
+  /// No description provided for @fujiRefsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Silhouettes · scale'**
+  String get fujiRefsShort;
+
+  /// No description provided for @fujiPeersShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Dots · peers'**
+  String get fujiPeersShort;
+
+  /// No description provided for @fujiUnknownShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Striped · no altitude'**
+  String get fujiUnknownShort;
+
+  /// No description provided for @chatSpeechOffAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech is off in App settings'**
+  String get chatSpeechOffAction;
+
+  /// No description provided for @nodeDetailAltitudeNotReported.
+  ///
+  /// In en, this message translates to:
+  /// **'not reported'**
+  String get nodeDetailAltitudeNotReported;
 }
 
 class _AppLocalizationsDelegate
