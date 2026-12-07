@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 import 'radio_lease.dart';
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:collection';
 
 import '../chat/composer_budget.dart';
 import '../chat/friendly_ack.dart';
@@ -40,6 +42,7 @@ import 'radio_config_transaction.dart';
 import 'radio_identity_store.dart';
 import 'chat_store.dart';
 import 'discovered_node.dart';
+import 'dm_thread.dart';
 import 'topology_hop.dart';
 import 'dm_read_store.dart';
 import 'favorite_store.dart';
@@ -90,6 +93,9 @@ String deviceErrorReason(int? code) => switch (code) {
 /// [CommandAnswer] carries that distinction into the ledger.
 /// What a Retry did, so the screen can say it rather than guess.
 enum RetryOutcome { refused, sent, sentAfterPathReset }
+
+/// Lower-case hex only, for the key builders that parse a caller's string.
+final RegExp _kHexOnly = RegExp(r'^[0-9a-f]+$');
 
 class MeshcoreController extends ChangeNotifier with SafeNotifier {
   MeshcoreController({
@@ -307,7 +313,13 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
 
   final Set<String> _known = <String>{};
 
-  Set<String> get known => Set<String>.unmodifiable(_known);
+  /// A read-only *view*, not a copy.
+  ///
+  /// `Set.unmodifiable` copies the whole set on every read, and six screens
+  /// read it inside a loop over every node: 475 nodes x 2 sets x 350 keys is
+  /// 332,500 hash inserts per build, on a map that rebuilds up to twenty times
+  /// a second. `UnmodifiableSetView` is the same guarantee without the copy.
+  Set<String> get known => UnmodifiableSetView<String>(_known);
 
   bool isKnown(String pubKeyHex) => _known.contains(pubKeyHex);
 
@@ -354,15 +366,60 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
 
   /// Read-only view of favourited node pubkey-hexes (the user's
   /// **contacts** in our UX sense; **fabric** = all seen).
-  Set<String> get favorites => Set<String>.unmodifiable(_favorites);
+  Set<String> get favorites => UnmodifiableSetView<String>(_favorites);
 
   bool isFavorite(String pubKeyHex) => _favorites.contains(pubKeyHex);
 
   /// Toggle, persist, notify.
+  ///
+  /// A star is also the radio's own favourite flag when the node is a device
+  /// contact. The firmware's overwrite-oldest rule skips contacts whose
+  /// `flags & 0x01` is set (`BaseChatMesh.cpp:88-95`), so a star that lived only
+  /// in this app protected nothing: the radio would evict a node the reader had
+  /// marked, and the DM thread with it. The local set stays the source of truth
+  /// for the UI, and the flag is written through on a best-effort basis.
   Future<void> toggleFavorite(String pubKeyHex) async {
-    if (!_favorites.add(pubKeyHex)) _favorites.remove(pubKeyHex);
+    final bool nowFavourite = _favorites.add(pubKeyHex);
+    if (!nowFavourite) _favorites.remove(pubKeyHex);
     notifyListeners();
     await FavoriteStore.save(_favorites);
+    if (isSyncedContact(pubKeyHex)) {
+      unawaited(setDeviceContactFavourite(pubKeyHex, nowFavourite));
+    }
+  }
+
+  /// Write the radio's favourite bit for a contact it already holds.
+  ///
+  /// `CMD_ADD_UPDATE_CONTACT` is the only way to change a contact's flags, so
+  /// the whole record is re-sent with the one bit changed. A node that is not a
+  /// device contact has no record to change and is left alone.
+  Future<bool> setDeviceContactFavourite(String pubKeyHex, bool favourite) async {
+    final Contact? cur = _contacts[pubKeyHex];
+    if (!isReady || cur == null) return false;
+    final int flags = favourite ? (cur.flags | 0x01) : (cur.flags & ~0x01);
+    if (flags == cur.flags) return true;
+    final Contact updated = Contact(
+      publicKey: cur.publicKey,
+      type: cur.type,
+      flags: flags,
+      outPathLen: cur.outPathLen,
+      outPath: cur.outPath,
+      name: cur.name,
+      lastAdvertTimestamp: cur.lastAdvertTimestamp,
+      latitudeMicros: cur.latitudeMicros,
+      longitudeMicros: cur.longitudeMicros,
+      lastMod: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    );
+    try {
+      await send(MeshcoreFrameCodec.addUpdateContact(updated));
+      _contacts[pubKeyHex] = updated;
+      _saveContactsSoon();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      _emitTaskError('addContact');
+      return false;
+    }
   }
 
   Future<void> _loadFavorites() async {
@@ -1050,12 +1107,14 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   bool _coverageDirty = false;
   Timer? _coverageSaveTimer;
 
-  /// Read-only snapshot of observed coverage cells, keyed by
+  /// Read-only view of observed coverage cells, keyed by
   /// `latBucket,lonBucket` strings (see [CoverageStore.cellKey]).
   /// Each value is the most-recent UNIX-second timestamp the cell
   /// was observed.
-  Map<String, int> get coverageCells =>
-      Map<String, int>.unmodifiable(_coverage);
+  ///
+  /// A view, not a copy: `Map.unmodifiable` copies the whole record on every
+  /// read, and the reception quilt that read it per build has left the map.
+  Map<String, int> get coverageCells => UnmodifiableMapView<String, int>(_coverage);
 
   Future<void> _loadCoverage() async {
     final Map<String, int> v = await CoverageStore.load();
@@ -1136,6 +1195,15 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   /// FAR is informative.
   static const double _nearThresholdMeters = 10000;
   static const double _farThresholdMeters = 50000;
+
+  /// Whether this node counts as "in range" for a count on a screen.
+  ///
+  /// The predicate was re-spelled at eight call sites, so a change to what
+  /// counts had to be made in eight places or the screens disagreed.
+  bool inRangeNow(DiscoveredNode n) {
+    final NodeProximity p = proximityFor(n);
+    return p == NodeProximity.near || p == NodeProximity.recent;
+  }
 
   NodeProximity proximityFor(DiscoveredNode n) {
     if (n.hasLocation) {
@@ -1278,6 +1346,11 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
       _gaveUp = false;
       _reconnectAttempt = 0;
       _reconnectGen++;
+      // A hand-asked connect is a new decision: give the bond repair its budget
+      // back, so a mistyped PIN or a radio that has since been power-cycled is
+      // not a permanent lockout. The automatic retry loop does not come through
+      // here, which is what keeps it from prompting for a PIN on every attempt.
+      BleConnector.resetRepairBudget();
     }
     _error = null;
     _failure = null;
@@ -1835,6 +1908,15 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   static const String _configMarker = '\u0000cfg';
   static const String _contactAddMarker = '\u0000cadd';
 
+  /// The key an add is about, so a refusal can take back the row it added.
+  ///
+  /// The add is reflected locally before the radio answers, which is right for
+  /// the common case and wrong for the one that matters: a full table refuses
+  /// the add, and the app kept listing a contact the radio does not have. A DM
+  /// to that peer is then dropped by the firmware, which only delivers from
+  /// senders in its own table, and nothing in the app said so.
+  String? _contactAddPending;
+
   /// How long a config write waits for the radio's answer.
   static const Duration _configAnswerTimeout = Duration(seconds: 5);
   final Duration? _radioConfigTimeoutOverride;
@@ -1940,6 +2022,10 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   /// reused instead of rebuilt.
   int _nodesRevision = 0;
 
+  /// The revision of the node map. A cache keyed on this cannot go stale, and
+  /// it is cheaper than comparing the nodes themselves.
+  int get nodesRevision => _nodesRevision;
+
   /// The repeater prefix map, per route width, and the revision it was built
   /// from.
   ///
@@ -1959,13 +2045,29 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     _nodesRevision++;
   }
 
+  /// The sorted list, and the revision it was sorted from.
+  ///
+  /// The getter used to allocate and sort the whole fabric on every read, and
+  /// the map reads it three times per build while the dashboards read it twice
+  /// in one function. At 475 nodes and twenty notifications a second that is
+  /// sixty sorts a second for a list that changes only when a node does.
+  List<DiscoveredNode>? _nodesCache;
+  int _nodesCacheRevision = -1;
+
   /// Discovered nodes, most-recently-heard first.
   List<DiscoveredNode> get nodes {
+    final List<DiscoveredNode>? cached = _nodesCache;
+    if (cached != null && _nodesCacheRevision == _nodesRevision) return cached;
     final List<DiscoveredNode> v = _nodes.values.toList()
       ..sort((DiscoveredNode a, DiscoveredNode b) =>
           b.lastHeardUnix.compareTo(a.lastHeardUnix));
+    _nodesCache = v;
+    _nodesCacheRevision = _nodesRevision;
     return v;
   }
+
+  /// How many nodes are known, without sorting them.
+  int get nodeCount => _nodes.length;
 
   /// The node with this pubkey, or null when it has not been discovered.
   ///
@@ -2169,8 +2271,10 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
       ev = skew > 5
           ? MeshEvent(
               kind: MeshEventKind.deviceClockSkew,
+              // The magnitude, not the signed offset: "off" is a size, and a
+              // radio 30 s ahead rendered "the clock is -30s off".
               args: <String, String>{
-                'seconds': '$_deviceClockOffsetSec',
+                'seconds': '$skew',
               })
           : MeshEvent(kind: MeshEventKind.deviceClockSynced);
     } else if (f is MsgSentFrame) {
@@ -2928,6 +3032,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
         return;
       }
       if (p.id == _contactAddMarker) {
+        _contactAddPending = null;
         _clearContactsFull();
         notifyListeners();
         return;
@@ -2967,6 +3072,14 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
         // The radio refused the add. `ERR_CODE_TABLE_FULL` is the one that a
         // user can act on, so it becomes state rather than a silent refusal.
         if (f.code == kErrTableFull) _contactsFull = true;
+        // Take back the row the optimistic add wrote. Leaving it there claimed
+        // a contact the radio does not have, and a DM to that peer is dropped
+        // by the firmware without a word.
+        final String? pending = _contactAddPending;
+        _contactAddPending = null;
+        if (pending != null && _contacts.remove(pending) != null) {
+          _saveContactsSoon();
+        }
         _emitTaskError('addContact');
         notifyListeners();
         return;
@@ -3378,28 +3491,96 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   /// is worse than a refused send the caller can see.
   static const int kMaxInFlightMessages = 4;
 
+  /// Messages the **current link** still owes an answer for.
+  ///
+  /// `unknown` is deliberately not counted. It means the app cannot vouch for
+  /// the send — the link went before the answer arrived — and a late ack may
+  /// still resolve it. Counting it made a replaced or disconnected radio block
+  /// every later DM and every radio switch forever: nothing can ever settle a
+  /// row whose link is gone.
   int get unsettledOutgoingCount {
     int n = 0;
     for (final ChatMessage m in _messages) {
-      if (!m.outgoing) continue;
-      if (m.delivery == MessageDelivery.sending ||
-          m.delivery == MessageDelivery.sent ||
-          m.delivery == MessageDelivery.unknown) {
-        n++;
-      }
+      if (!m.outgoing || m.hidden) continue;
+      if (_inFlight(m)) n++;
     }
     return n;
+  }
+
+  /// How long a send can still be in the radio's acknowledgement table.
+  ///
+  /// The firmware's own window is a few seconds (`RESP_CODE_SENT` reports it,
+  /// measured at 4 s on the handset). A row that has said `sent` for longer than
+  /// this is not in flight any more: the answer is not coming, and treating it
+  /// as pending blocked every later message to that contact for the rest of the
+  /// session.
+  static const Duration kAckWindow = Duration(minutes: 2);
+
+  bool _inFlight(ChatMessage m) {
+    if (m.delivery != MessageDelivery.sending &&
+        m.delivery != MessageDelivery.sent) {
+      return false;
+    }
+    return DateTime.now().difference(m.at) < kAckWindow;
+  }
+
+  /// Every DM conversation, newest first, as the chat strip lists it.
+  ///
+  /// A DM is stored with `channelIdx: -1` and the peer's key, so the strip had
+  /// no way to name one: an inbound DM from a peer the reader had never written
+  /// to was stored, notified, and then unreachable, because the only routes to
+  /// a thread were a node's own sheet and a search hit. This is the list that
+  /// makes a new conversation appear where conversations appear.
+  List<DmThread> get dmThreads {
+    final Map<String, DmThread> byPeer = <String, DmThread>{};
+    for (final ChatMessage m in _messages) {
+      final String? peer = m.peerPubKeyHex;
+      if (peer == null || peer.isEmpty) continue;
+      final String key = peer.toLowerCase();
+      final bool unread = !m.outgoing &&
+          m.at.millisecondsSinceEpoch > _dmReadStore.lastReadAtMs(key);
+      final DmThread? cur = byPeer[key];
+      if (cur == null) {
+        byPeer[key] = DmThread(
+          peerPubKeyHex: key,
+          name: dmPeerName(key),
+          lastAt: m.at,
+          unread: unread ? 1 : 0,
+        );
+      } else {
+        byPeer[key] = DmThread(
+          peerPubKeyHex: key,
+          name: cur.name,
+          lastAt: m.at.isAfter(cur.lastAt) ? m.at : cur.lastAt,
+          unread: cur.unread + (unread ? 1 : 0),
+        );
+      }
+    }
+    return byPeer.values.toList()
+      ..sort((DmThread a, DmThread b) => b.lastAt.compareTo(a.lastAt));
+  }
+
+  /// What to call a peer: the node's own name when it has been heard, else the
+  /// key prefix, which is the only handle a DM carries.
+  String dmPeerName(String pubKeyHex) {
+    final String key = pubKeyHex.toLowerCase();
+    final DiscoveredNode? exact = _nodes[key];
+    if (exact != null && exact.name.isNotEmpty) return exact.name;
+    for (final DiscoveredNode n in _nodes.values) {
+      if (n.pubKeyHex.startsWith(key) && n.name.isNotEmpty) return n.name;
+    }
+    return key.length >= 12 ? key.substring(0, 12) : key;
   }
 
   bool hasUnsettledDmTo(String peerPubKeyHex) {
     final String peer = peerPubKeyHex.toLowerCase();
     for (final ChatMessage m in _messages) {
-      if (!m.outgoing || m.peerPubKeyHex?.toLowerCase() != peer) continue;
-      if (m.delivery == MessageDelivery.sending ||
-          m.delivery == MessageDelivery.sent ||
-          m.delivery == MessageDelivery.unknown) {
-        return true;
-      }
+      // A hidden row is a reaction's wire line, not something the reader is
+      // waiting on, and it must not hold the thread hostage.
+      if (!m.outgoing || m.hidden) continue;
+      if (m.peerPubKeyHex?.toLowerCase() != peer) continue;
+      // In flight on this link, not `unknown`: see [unsettledOutgoingCount].
+      if (_inFlight(m)) return true;
     }
     return false;
   }
@@ -3641,6 +3822,31 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     final ContactMessage cm = f.message;
     final String prefixHex = _hex(cm.pubKeyPrefix);
     if (_seenInbound('d|$prefixHex|${cm.timestamp}|${cm.text}')) return;
+    // A reaction is a gesture on a message, not a message of its own, and a
+    // direct one is the same line without the author: the envelope already says
+    // who sent it. The channel path folded these in and this one did not, so a
+    // reaction that arrived in a direct message was stored as chat text and the
+    // reader saw an emoji and a code instead of a chip.
+    final ({String hash, String emoji, String? author, bool isOpen})? rx =
+        Reactions.parse(cm.text.trim());
+    if (rx != null) {
+      String? peerForReaction;
+      for (final DiscoveredNode n in _nodes.values) {
+        if (!n.pubKeyHex.startsWith(prefixHex)) continue;
+        if (peerForReaction != null) {
+          peerForReaction = null;
+          break;
+        }
+        peerForReaction = n.pubKeyHex;
+      }
+      if (_applyReaction(-1, peerForReaction ?? prefixHex, rx)) {
+        notifyListeners();
+        return;
+      }
+      _reactionsWithoutTarget++;
+      notifyListeners();
+      return;
+    }
     // A six-byte prefix that matches two nodes is not evidence for either: the
     // first match used to win, so one peer's message was filed under another's
     // key, and the thread, its read mark and any block decision followed the
@@ -3835,10 +4041,9 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
         return c;
       }
     }
-    if (snrDb == null) return null;
-    for (int i = 0; i < _rxCaptures.length; i++) {
-      if (sameChannel(_rxCaptures[i])) return _rxCaptures.removeAt(i);
-    }
+    // No SNR match means this message's own capture is not here. Taking the
+    // next capture on the channel attached another packet's RSSI and hop route
+    // to the row, so the row disagreed with itself.
     return null;
   }
 
@@ -3851,6 +4056,15 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   /// Returns false when nothing in this channel matches the hash, which is the
   /// common case for a client that did not hold the original message: the line
   /// is then kept as an ordinary message rather than swallowed.
+  /// Whether two peer handles name the same node, by the prefix a DM carries.
+  static bool _samePeer(String? a, String? b) {
+    if (a == null || b == null) return a == b;
+    final int n = a.length < b.length ? a.length : b.length;
+    final int take = n < 12 ? n : 12;
+    return a.substring(0, take).toLowerCase() ==
+        b.substring(0, take).toLowerCase();
+  }
+
   bool _applyReaction(
     int channelIdx,
     String? peerHex,
@@ -3859,7 +4073,13 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     for (int i = _messages.length - 1; i >= 0; i--) {
       final ChatMessage m = _messages[i];
       if (m.channelIdx != channelIdx) continue;
-      if ((m.peerPubKeyHex ?? '') != (peerHex ?? '')) continue;
+      // Compare on the six-byte prefix, not the whole key. A row is stored with
+      // the full key when the prefix resolved to exactly one node and with the
+      // bare prefix when it did not, and the reaction line resolves the same
+      // prefix against whatever the node list holds at that moment. Requiring
+      // the two spellings to be identical meant a reaction silently found no
+      // target whenever the two resolutions disagreed.
+      if (!_samePeer(m.peerPubKeyHex, peerHex)) continue;
       final String hash = Reactions.hashFor(
         timestampSeconds: m.at.millisecondsSinceEpoch ~/ 1000,
         text: m.text,
@@ -4431,6 +4651,11 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
         n.lastHeardUnix = adv + _deviceClockOffsetSec;
       }
     }
+    // `nodes` is sorted by `lastHeardUnix` and memoised on the revision, and
+    // this loop rewrites that field on every node. Without the bump the list
+    // kept the order it was sorted in under the old offset, so the Nodes screen
+    // and the map showed a stale order until some other write happened.
+    _nodesChanged();
   }
 
   // --- Battery (R16) ---
@@ -5710,6 +5935,11 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     if (!isReady || _pathDiscoveryInFlight) return null;
     final String hex = pubKeyHex.toLowerCase();
     if (hex.length < kPubKeyPrefixSize * 2) return null;
+    // A length check is not a hex check: an odd length throws RangeError at the
+    // last `substring`, and a non-hex character throws FormatException, both
+    // before this method's own `try`. The caller awaits with no try, so the
+    // button stayed disabled for the life of the sheet.
+    if (hex.length.isOdd || !_kHexOnly.hasMatch(hex)) return null;
     final String prefix = hex.substring(0, kPubKeyPrefixSize * 2);
     final Uint8List key = Uint8List.fromList(<int>[
       for (int i = 0; i < hex.length; i += 2)
@@ -5741,6 +5971,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     if (!isReady || _advertPathInFlight) return null;
     final String hex = pubKeyHex.toLowerCase();
     if (hex.length != kPubKeySize * 2) return null;
+    if (!_kHexOnly.hasMatch(hex)) return null;
     final Uint8List key = Uint8List.fromList(<int>[
       for (int i = 0; i < hex.length; i += 2)
         int.parse(hex.substring(i, i + 2), radix: 16),
@@ -5815,7 +6046,18 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   /// True while the radio has told us its contact table is full and it is not
   /// overwriting the oldest entry, so every new advert is being dropped.
   bool _contactsFull = false;
-  bool get contactsFull => _contactsFull;
+  /// True when the radio's table has no room for another contact.
+  ///
+  /// The refusal flag alone is not enough: a radio that filled its table before
+  /// this app ever tried to add anything never sets it, and that is exactly the
+  /// state that silently drops direct messages. The count the radio reports is
+  /// the other half of the answer.
+  bool get contactsFull {
+    if (_contactsFull) return true;
+    final int? n = _deviceContactCount;
+    final int? max = maxContacts;
+    return n != null && max != null && max > 0 && n >= max;
+  }
 
   void _clearContactsFull() {
     if (!_contactsFull) return;
@@ -5897,9 +6139,17 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
       // not carry is preserved from the previous entry, exactly as the rest of
       // this method does with RSSI, SNR and altitude; failing that it stays
       // unknown and the list says so.
+      // A contact sync is not a hearing, so it must never make a node look
+      // *less* recently heard than a live advert already did. The radio's
+      // `last_advert_timestamp` is the sender's own clock, and a freshly
+      // flashed radio has no RTC: measured on the handset, a node one metre
+      // away read "260 d ago" and counted as out of range, because its advert
+      // carried a date from months earlier. The later of the two is the honest
+      // answer, and a node that really has gone quiet still ages out, because
+      // nothing refreshes the live value.
       lastHeardUnix: adv == 0
           ? (prev?.lastHeardUnix ?? 0)
-          : adv + _deviceClockOffsetSec,
+          : math.max(adv + _deviceClockOffsetSec, prev?.lastHeardUnix ?? 0),
       deviceAdvertUnix: adv == 0 ? null : adv,
       latitude:
           c.latitudeMicros == 0 ? prev?.latitude : c.latitudeMicros / 1e6,
@@ -5987,6 +6237,9 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   final List<Contact> _probedContacts = <Contact>[];
   bool _probing = false;
   int? _deviceContactCount;
+
+  /// One full re-sync per session when the radio's count outruns ours.
+  bool _fullResyncTried = false;
   Completer<void>? _contactSyncDone;
 
   /// The radio's reported total contact count (from `CONTACTS_START`).
@@ -6559,6 +6812,25 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
       // The radio finished the table, so whatever an earlier stalled attempt
       // missed is now supplied.
       _contactsIncomplete = false;
+      // An incremental sync asks only for contacts modified since the last one,
+      // and that watermark is persisted. When the radio's table is rebuilt
+      // underneath it — a reflash, a factory reset, a clock that moved — the
+      // watermark is newer than every row, the radio answers with nothing, and
+      // the app holds an empty table while the radio holds hundreds. Every DM
+      // from a peer then fails, because the firmware only delivers from senders
+      // in its own table, and the app cannot see that it is the one that is
+      // wrong. The count in CONTACTS_START is the check: if the radio says it
+      // has more than we hold, ask for the whole table once.
+      final int? claimed = _deviceContactCount;
+      if (!_fullResyncTried &&
+          claimed != null &&
+          claimed > _contacts.length &&
+          _contactsSince > 0) {
+        _fullResyncTried = true;
+        _contactsSince = 0;
+        unawaited(_persistContactsSince(0));
+        unawaited(requestContacts());
+      }
       _completeContactSync();
       // The radio states the newest `lastmod` it sent, so the next request can
       // be incremental. Persisted, because a reconnect after a restart is the
@@ -6640,6 +6912,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     // (3) becomes state the device page can show instead of a silent refusal,
     // and a caller is not blocked waiting for a reply that is normally immediate.
     _registerMarker(_contactAddMarker, CommandAnswer.ok);
+    _contactAddPending = hex;
     try {
       await send(MeshcoreFrameCodec.addUpdateContact(c));
       _contacts[hex] = c; // reflect locally; device confirms on next sync
@@ -6959,9 +7232,8 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   bool get hasPairedDevice => _pairedName != null;
 
   /// Saved remote ID for the currently-paired device, or null when
-  /// nothing is paired. Hydrated alongside [_pairedName]; used by
-  /// the device-manager UI to highlight which history row is
-  /// "current".
+  /// nothing is paired. Hydrated alongside [_pairedName]; it is what
+  /// [forgetDevice] clears and what the OS bond is forgotten under.
   String? get pairedRemoteId => _pairedRemoteId;
   String? _pairedRemoteId;
 
@@ -7010,9 +7282,9 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
       notifyListeners();
       return;
     }
-    // Eagerly hydrate the history alongside the active pair so the
-    // device-manager sheet has its "Recently paired" list ready on
-    // first open — no second roundtrip needed.
+    // Eagerly hydrate the history alongside the active pair: it is the list of
+    // bonds this app owns, which is what `adoptableBond` may adopt and what
+    // forgetting a radio removes from.
     PairedDevice? p = await PairedDeviceStore.read();
     _pairedHistory = await PairedDeviceHistoryStore.load();
     // **A bond is a pairing, whichever menu made it.** Pairing a radio from

@@ -166,7 +166,7 @@ class PlaceDetailSheet extends StatelessWidget {
                   l.placeUnkeyedIdentity,
                   key: const ValueKey<String>('place-unkeyed-note'),
                   style: TextStyle(
-                      color: skin.color.alert, fontSize: skin.type.sizeSm),
+                      color: skin.color.alertInk, fontSize: skin.type.sizeSm),
                 ),
               ),
             if (!PlaceType.isKnownToken(place.typeToken))
@@ -197,7 +197,7 @@ class PlaceDetailSheet extends StatelessWidget {
                 padding: EdgeInsets.only(top: skin.space.step(1)),
                 child: Text(l.placeHiddenByRefutation,
                     style: TextStyle(
-                        color: skin.color.alert, fontSize: skin.type.sizeSm)),
+                        color: skin.color.alertInk, fontSize: skin.type.sizeSm)),
               ),
             SizedBox(height: skin.space.step(3)),
             Wrap(
@@ -260,6 +260,16 @@ class PlaceDetailSheet extends StatelessWidget {
                   label: l.placeShareAddress,
                   onPressed: () => _share(context),
                 ),
+                // A place is a claim about the world, and a claim the reader
+                // does not want on their map is theirs to drop, whoever
+                // reported it. Blocking the reporter is a different decision
+                // and stays where it is.
+                MmAction(
+                  key: const ValueKey<String>('place-remove'),
+                  icon: Icons.delete_outline,
+                  label: l.placeRemove,
+                  onPressed: () => _remove(context),
+                ),
               ],
             ),
           ],
@@ -276,7 +286,9 @@ class PlaceDetailSheet extends StatelessWidget {
     if (!context.mounted) return;
     final String text = result.sent
         ? l.placeSent
-        : l.placeBudgetRefused(
+        : result.failed
+            ? l.placeSendFailed
+            : l.placeBudgetRefused(
             6,
             MaterialLocalizations.of(context).formatTimeOfDay(
               TimeOfDay.fromDateTime(result.allowedAt ?? DateTime.now()),
@@ -305,7 +317,9 @@ class PlaceDetailSheet extends StatelessWidget {
         ? l.placeNoSenderKey
         : result.sent
             ? l.placeSentDirect
-            : l.placeBudgetRefused(
+            : result.failed
+                ? l.placeSendFailed
+                : l.placeBudgetRefused(
                 6,
                 MaterialLocalizations.of(context).formatTimeOfDay(
                   TimeOfDay.fromDateTime(result.allowedAt ?? DateTime.now()),
@@ -347,6 +361,28 @@ class PlaceDetailSheet extends StatelessWidget {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(content: Text(l.placeFenceMade(fences.fences.length))));
     }
+  }
+
+  /// Take this place off the map, after asking.
+  Future<void> _remove(BuildContext context) async {
+    final AppLocalizations l = AppLocalizations.of(context);
+    final bool? go = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(l.placeRemoveTitle),
+        content: Text(l.placeRemoveBody(place.label)),
+        actions: <Widget>[
+          MmAction(
+              label: l.actionCancel, onPressed: () => Navigator.pop(ctx, false)),
+          MmAction(
+              label: l.placeRemove,
+              onPressed: () => Navigator.pop(ctx, true)),
+        ],
+      ),
+    );
+    if (go != true || !context.mounted) return;
+    store.remove(place.id);
+    if (context.mounted) Navigator.of(context).maybePop();
   }
 
   Future<void> _share(BuildContext context) async {

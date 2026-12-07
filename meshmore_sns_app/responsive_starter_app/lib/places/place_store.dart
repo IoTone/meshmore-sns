@@ -1,5 +1,6 @@
 // Copyright (c) 2026 IoTone, Inc.
 // SPDX-License-Identifier: MIT
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -74,6 +75,11 @@ final class PlaceStore extends ChangeNotifier with SafeNotifier {
   @visibleForTesting
   static Directory? directoryOverride;
 
+  /// The sealed store, for a test that has to read a record the store keeps
+  /// aside rather than through the store's own API.
+  @visibleForTesting
+  static EncryptedStore sealedStoreForTest() => _sealedStore();
+
   static EncryptedStore _sealedStore() {
     final Directory? dir = directoryOverride;
     return EncryptedStore(
@@ -119,6 +125,63 @@ final class PlaceStore extends ChangeNotifier with SafeNotifier {
 
   bool _loaded = false;
   bool _dirty = false;
+
+  /// Fires at the moment the next live place stops being live.
+  ///
+  /// A place leaves the map on its own clock, and nothing was watching that
+  /// clock: the layer, the badge and the list all read "live" against `now`,
+  /// and a reader who left the screen open kept seeing a pin whose life had
+  /// ended until some unrelated write happened to notify. One timer, armed for
+  /// the soonest expiry and re-armed after it fires, is enough — and it is only
+  /// armed while something is live.
+  Timer? _expiry;
+
+  void _armExpiry() {
+    _expiry?.cancel();
+    _expiry = null;
+    // Only while something is watching. A store with no listeners is a store
+    // whose owner is gone, and a timer kept alive for it would outlive the
+    // screen it was meant to repaint.
+    if (!hasListeners) return;
+    final DateTime at = now;
+    DateTime? soonest;
+    for (final Place p in _rows) {
+      if (!p.isLiveAt(at)) continue;
+      if (soonest == null || p.expiresAt.isBefore(soonest)) {
+        soonest = p.expiresAt;
+      }
+    }
+    if (soonest == null) return;
+    final Duration wait = soonest.difference(at);
+    _expiry = Timer(wait.isNegative ? Duration.zero : wait, () {
+      _armExpiry();
+      notifyListeners();
+    });
+  }
+
+  /// Releases the expiry timer. A store that outlives its screen would
+  /// otherwise hold a timer open for as long as the process lives.
+  @override
+  void addListener(VoidCallback listener) {
+    super.addListener(listener);
+    _armExpiry();
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (!hasListeners) {
+      _expiry?.cancel();
+      _expiry = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _expiry?.cancel();
+    _expiry = null;
+    super.dispose();
+  }
 
   bool get loaded => _loaded;
 
@@ -179,6 +242,24 @@ final class PlaceStore extends ChangeNotifier with SafeNotifier {
     }
   }
 
+  /// Take one place off the map, whoever reported it.
+  ///
+  /// A place is a claim about the world, and a claim the reader does not want
+  /// on their map is theirs to drop: the row, its votes and its seen mark go
+  /// together, so a re-delivery of the same report does not bring it back as
+  /// new. Blocking a reporter is a different decision and stays separate.
+  bool remove(String id) {
+    final int before = _rows.length;
+    _rows.removeWhere((Place p) => p.id == id);
+    if (_rows.length == before) return false;
+    _seen.remove(id);
+    _votes.remove(id);
+    _rebuildTally();
+    _save();
+    notifyListeners();
+    return true;
+  }
+
   void setBlockFilter(bool Function(String reporterKeyHex)? isBlocked) {
     _isBlocked = isBlocked;
   }
@@ -214,15 +295,73 @@ final class PlaceStore extends ChangeNotifier with SafeNotifier {
         kept: row.kept || incoming.kept,
       );
       _pruneAndSave();
+      _armExpiry();
       notifyListeners();
       return PlaceUpsert.renewed;
     }
     _rows.insert(0, incoming);
     _pruneAndSave();
+    _armExpiry();
     notifyListeners();
     return _rows.where((Place p) => p.id == incoming.id).length > 1
         ? PlaceUpsert.collided
         : PlaceUpsert.added;
+  }
+
+  /// Store a position a message carried as a bare coordinate pair.
+  ///
+  /// The tagged form is the protocol. This is the other thing people send, and
+  /// it is a fact rather than a guess, so it goes on the map without asking.
+  /// The label is the coordinate itself, which is what the sender wrote, and the
+  /// type is [PlaceType.other] because a bare pair says nothing about what is
+  /// there. The id is derived the same way a report's is, so the same sender
+  /// repeating the same position renews one pin instead of stacking them.
+  Place? ingestBarePosition({
+    required double latitude,
+    required double longitude,
+    required DateTime receivedAt,
+    String reporterName = '',
+    String? reporterKeyHex,
+    int? channelIdx,
+  }) {
+    if (latitude.abs() > 90 || longitude.abs() > 180) return null;
+    if ((reporterKeyHex == null || reporterKeyHex.isEmpty) &&
+        reporterName.isEmpty) {
+      return null;
+    }
+    final int latE6 = (latitude * 1e6).round();
+    final int lonE6 = (longitude * 1e6).round();
+    final List<int>? key = reporterKeyHex == null
+        ? null
+        : _bytesOf(reporterKeyHex);
+    final String label =
+        '${latitude.toStringAsFixed(5)}, ${longitude.toStringAsFixed(5)}';
+    final PlaceTtl ttl = PlaceType.other.defaultTtl;
+    final Place place = Place(
+      id: placeIdFor(
+        reporterKey: key,
+        reporterName: reporterName,
+        latE6: latE6,
+        lonE6: lonE6,
+        typeToken: PlaceType.other.token,
+      ),
+      type: PlaceType.other,
+      typeToken: PlaceType.other.token,
+      label: label,
+      latE6: latE6,
+      lonE6: lonE6,
+      decimals: 5,
+      reporterName: reporterName,
+      reporterKey: key == null ? null : Uint8List.fromList(key),
+      provenance: PlaceProvenance.received,
+      ttl: ttl,
+      sentAt: receivedAt,
+      expiresAt: receivedAt.add(ttl.life),
+      lastSeen: receivedAt,
+      channelIdx: channelIdx,
+    );
+    upsert(place);
+    return place;
   }
 
   /// Reads a received message as a place report and stores it when it is one.
@@ -446,7 +585,20 @@ final class PlaceStore extends ChangeNotifier with SafeNotifier {
         // the bytes are kept aside first: a parse failure is evidence, and
         // overwriting it with an empty document destroys the only copy that
         // could have been recovered by hand.
-        await Prefs.setString(p, '$_kKey.bad', raw);
+        //
+        // Kept inside the sealed store, not in preferences. `raw` is the
+        // decrypted document, so the preferences copy was a plaintext list of
+        // every saved place with its coordinates, in a file the terms text says
+        // is encrypted, and nothing ever read it or removed it.
+        try {
+          await _sealedStore().write(
+              '$recordName.bad', Uint8List.fromList(utf8.encode(raw)));
+        } on EncryptedStoreUnavailable {
+          // No key: there is nowhere sealed to put it, and a plaintext copy is
+          // the thing this is avoiding.
+        } on EncryptedStoreKeyLost {
+          // Same: the store cannot be opened, so the evidence cannot be kept.
+        }
         _rows.clear();
         _seen.clear();
         _votes.clear();
@@ -455,10 +607,13 @@ final class PlaceStore extends ChangeNotifier with SafeNotifier {
     _rebuildTally();
     _pruneAndSave();
     _loaded = true;
+    _armExpiry();
     notifyListeners();
   }
 
   Future<void> clear() async {
+    _expiry?.cancel();
+    _expiry = null;
     _rows.clear();
     _seen.clear();
     _votes.clear();
@@ -466,8 +621,12 @@ final class PlaceStore extends ChangeNotifier with SafeNotifier {
     notifyListeners();
     final SharedPreferences p = await SharedPreferences.getInstance();
     await p.remove(_kKey);
+    // The pre-2026-11-05 plaintext copy and the quarantine copy an older build
+    // wrote beside it. Neither is read any more, and both are location data.
+    await p.remove('$_kKey.bad');
     try {
       await _sealedStore().write(recordName, Uint8List(0));
+      await _sealedStore().remove('$recordName.bad');
     } on EncryptedStoreUnavailable {
       // No key: nothing was sealed, so there is nothing to clear.
     }

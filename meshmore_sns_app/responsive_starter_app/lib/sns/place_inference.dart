@@ -387,6 +387,15 @@ class PlaceInferenceEngine {
     return c.clamp(0.0, 1.0);
   }
 
+  /// The explicit coordinates and grid locators in [message], strongest first.
+  ///
+  /// Public because a coordinate is not a guess: a message that carries one has
+  /// already said where it is, and the reader should be able to put it on the
+  /// map without the app inventing anything. The gazetteer-based [infer] needs
+  /// an origin and a region, which a direct message from a stranger has neither
+  /// of.
+  List<InferredPlace> coordinatesIn(String message) => _coordinates(message);
+
   List<InferredPlace> _coordinates(String message) {
     final List<InferredPlace> out = <InferredPlace>[];
     for (final RegExpMatch m in _decimalRe.allMatches(message)) {
@@ -742,8 +751,14 @@ final RegExp _properRe =
 
 // Decimal "lat, lon" — both with a fractional part to avoid matching
 // plain integers.
-final RegExp _decimalRe =
-    RegExp(r'(-?\d{1,2}\.\d{2,}),?\s+(-?\d{1,3}\.\d{2,})');
+/// A decimal coordinate pair, however it was written.
+///
+/// The separator is a comma, whitespace, or both. It used to require whitespace
+/// after the comma, so the form people actually type and paste — `38.91993,-104.77313`,
+/// with no space — matched nothing, and a message that carried a position was
+/// read as prose.
+final RegExp _decimalRe = RegExp(
+    r'(-?\d{1,2}\.\d{2,})(?:\s*,\s*|\s+)(-?\d{1,3}\.\d{2,})');
 
 // Maidenhead grid locator (4 or 6 char), as a standalone token.
 final RegExp _gridRe =

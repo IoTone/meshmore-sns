@@ -83,8 +83,17 @@ class DashboardModel {
 
   final List<({String time, String text})> events;
 
-  static DashboardModel gather(MeshcoreController mc, AppLocalizations l) {
-    final ({String label, bool alert, bool busy}) st = switch (mc.state) {
+  /// The link's own words, without gathering the rest of the model.
+  ///
+  /// The dashboard host announces this as a live region, so a screen-reader
+  /// user is told the radio dropped; every layout draws it as plain text, and
+  /// nothing announced it before.
+  static String statusFor(MeshcoreController mc, AppLocalizations l) =>
+      _status(mc, l).label;
+
+  static ({String label, bool alert, bool busy}) _status(
+      MeshcoreController mc, AppLocalizations l) {
+    return switch (mc.state) {
       MeshcoreConnectionState.ready =>
         (label: l.statusLinked, alert: false, busy: false),
       MeshcoreConnectionState.handshaking =>
@@ -99,11 +108,18 @@ class DashboardModel {
           busy: mc.isConnecting,
         ),
     };
+  }
 
-    final int inRange = mc.nodes.where((DiscoveredNode n) {
-      final NodeProximity p = mc.proximityFor(n);
-      return p == NodeProximity.near || p == NodeProximity.recent;
-    }).length;
+  static DashboardModel gather(MeshcoreController mc, AppLocalizations l) {
+    final ({String label, bool alert, bool busy}) st = _status(mc, l);
+
+    // Our own node can be in the fabric, and the Nodes screen excludes it, so
+    // the two counts differed by one for the same moment.
+    final String? selfPk = mc.ownPubKeyHex;
+    final int inRange = mc.nodes
+        .where((DiscoveredNode n) =>
+            n.pubKeyHex != selfPk && mc.inRangeNow(n))
+        .length;
 
     final SelfInfo? si = mc.selfInfo;
     final RegionPreset? rp = si == null
@@ -151,8 +167,14 @@ class DashboardModel {
           : (mc.maxContacts == null
               ? '${mc.deviceContactCount}'
               : '${mc.deviceContactCount}/${mc.maxContacts}'),
+      // Sorted by the stamp each row prints, not by arrival. A queued message
+      // is logged when it is drained, so its event can arrive after a newer
+      // one: the list read 17:32:43, 17:32:38, 17:32:23, 17:32:40, which is a
+      // clock that goes backwards on the one screen that is a log.
       events: <({String time, String text})>[
-        for (final MeshEvent e in mc.recentEvents.take(8))
+        for (final MeshEvent e in (mc.recentEvents.toList()
+          ..sort((MeshEvent a, MeshEvent b) => b.at.compareTo(a.at)))
+            .take(8))
           (
             time: '${e.at.hour.toString().padLeft(2, '0')}:'
                 '${e.at.minute.toString().padLeft(2, '0')}:'
@@ -184,7 +206,7 @@ String _eventLine(AppLocalizations l, MeshEvent e) {
     MeshEventKind.deviceInfo => l.eventDeviceInfo(a['version'] ?? '?'),
     MeshEventKind.selfInfo => l.eventSelfInfo(a['name'] ?? '?'),
     MeshEventKind.queuedWaiting => a.containsKey('count')
-        ? l.eventQueuedWaitingN(a['count']!)
+        ? l.eventQueuedWaitingN(int.tryParse(a['count'] ?? '') ?? 0)
         : l.eventQueuedWaiting,
     MeshEventKind.oneKeyRejected => l.eventOneKeyRejected(a['key'] ?? '?'),
     MeshEventKind.radioRefused => l.eventRadioRefused,

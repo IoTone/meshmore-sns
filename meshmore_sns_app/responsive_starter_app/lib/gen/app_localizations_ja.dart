@@ -48,7 +48,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String dashboardKnownAndContacts(int n, String contacts) {
-    return '$n件 既知 · 連絡先 $contacts';
+    return '$n件 既知 · MeshCore 無線機の表 $contacts';
   }
 
   @override
@@ -299,60 +299,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dashboardDevice => 'デバイス';
 
   @override
-  String get deviceMgrTitle => 'デバイス';
-
-  @override
-  String get deviceMgrNoPair => 'デバイス未ペアリング';
-
-  @override
-  String get deviceMgrStateConnected => '接続済み';
-
-  @override
-  String get deviceMgrStateConnecting => '接続中…';
-
-  @override
-  String get deviceMgrStateReconnecting => '再接続中…';
-
-  @override
-  String get deviceMgrStateDisconnected => '切断';
-
-  @override
-  String get deviceMgrStateFailed => '失敗';
-
-  @override
-  String get deviceMgrDisconnect => '切断';
-
-  @override
-  String get deviceMgrReconnect => '再接続';
-
-  @override
-  String get deviceMgrForget => 'ペアリング解除';
-
-  @override
-  String get deviceMgrPick => 'デバイスを選択';
-
-  @override
-  String get deviceMgrScan => 'スキャン';
-
-  @override
-  String get deviceMgrStopScan => '停止';
-
-  @override
-  String get deviceMgrScanHint =>
-      '「スキャン」をタップして近くの MeshCore デバイスを探します。2 台以上ある場合はリストから選んでください。';
-
-  @override
-  String deviceMgrScanFailed(String message) {
-    return 'スキャン失敗: $message';
-  }
-
-  @override
-  String get deviceMgrRecent => '最近のペアリング';
-
-  @override
-  String get deviceMgrAgoNever => '未使用';
-
-  @override
   String get deviceMgrAgoNow => 'たった今';
 
   @override
@@ -369,9 +315,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String deviceMgrAgoDays(int n) {
     return '$n 日前';
   }
-
-  @override
-  String get deviceMgrPairNew => '新しい MeshCore 無線機をペアリング';
 
   @override
   String get pairTitle => 'MeshCore 無線機をペアリング';
@@ -536,7 +479,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get termsLeavesBody =>
-      'この端末から出るのは2つだけです。送信したもの（メッセージ・位置・リアクション）は接続中のMeshCore 無線から送られます。そして地図はタイルサーバーに地図の区画を要求するため、おおよそどこを見ているかがそのサーバーに伝わります。地図には取得元を表示します。オフライン地図パックは既定でオフで、有効にしたときだけ取得します。それ以外は出ません。書き出したファイルの保管先はあなたが決めます。';
+      '送信したものは、接続している MeshCore 無線機から出ていきます: メッセージ、位置、リアクション。地図はタイルサーバーに地図の区画を要求するため、そのサーバーにはおおよそどこを見ているかが伝わります。使用中の提供元は地図に表示されます。オフライン地図パックは既定で無効で、有効にしたときだけ取得します。ほかに三つ、あなたが求めたときだけ出ていくものがあります: 「経路案内」は場所を端末の地図アプリに渡し、ニューラル画像コーデックは huggingface.co から、内蔵ドキュメントは raw.githubusercontent.com から読み込みます。それ以外は出ていきません。書き出したファイルの扱いはあなた次第です。';
 
   @override
   String get termsSectionPermissions => '権限とその理由';
@@ -668,7 +611,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get personalizationAudioMaster => '音声アラート';
 
   @override
-  String get personalizationAudioMasterDisabled => '「視覚 + 触覚のみ」により無効';
+  String get personalizationAudioMasterDisabled => '「視覚 + 触覚のみ」が有効なため無効';
 
   @override
   String get personalizationAudioMasterEnabled => '既定で ON。 補助としてのみ';
@@ -889,7 +832,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String nodesStatusReady(int shown, int total, int inRange, int favs) {
-    return '$shown/$total件 表示 · $inRange件 範囲内 · $favs件 連絡先';
+    return '$shown/$total件 表示 · $inRange件 範囲内 · $favs件 お気に入り';
   }
 
   @override
@@ -976,7 +919,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gridZoomTighter => '狭く（ズームイン）';
 
   @override
-  String get gridNeedsFix => 'この表示には自分の位置が必要です。GPS 取得待ち（スマートフォンまたはデバイス）。';
+  String get gridNeedsFix => 'この表示には自分の位置が必要です。スマートフォンか無線機が位置を報告するのを待っています。';
 
   @override
   String get gridViewElevation => '高度';
@@ -991,6 +934,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get elevationProfileTitle => 'MESHMORE :: 高度';
 
   @override
+  String elevationProfileSemantics(int low, int high, int count) {
+    return '高度は $low メートルから $high メートル、$count 台のピアです。';
+  }
+
+  @override
   String get elevationProfileAltLabel => '高度';
 
   @override
@@ -1001,7 +949,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String elevationProfilePeers(int n) {
-    return '$n 個のノードを追跡中';
+    return '$n 台のノードを追跡中';
   }
 
   @override
@@ -1357,8 +1305,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventQueuedWaiting => 'MeshCore 無線機に未配信のメッセージがあります';
 
   @override
-  String eventQueuedWaitingN(String count) {
-    return 'MeshCore 無線機に $count 件の未配信メッセージがあります';
+  String eventQueuedWaitingN(int count) {
+    return 'MeshCore 無線機に $count 件のメッセージが待機中です';
   }
 
   @override
@@ -1426,7 +1374,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get chatRestoreFailed => 'パスフレーズかファイルが違う';
+  String get chatRestoreFailed => 'そのパスフレーズではファイルを開けませんでした。';
 
   @override
   String get diagnosticsPlaceStore => 'プレイスストア';
@@ -1466,7 +1414,14 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get chatSendNotSent => '未送信：MeshCore 無線機なし';
+  String get chatSendNotSent => '送信できません。MeshCore 無線機の準備ができていないか、受け付けませんでした。';
+
+  @override
+  String get dmSendNotSent => '送信していません。MeshCore 無線機が接続されていません。';
+
+  @override
+  String get dmWaitingForAck =>
+      '送信していません。この相手への前回のメッセージがまだ応答待ちで、無線機は同時に 1 件しか保持できません。';
 
   @override
   String get chatSend => '送信';
@@ -1478,7 +1433,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String chatBudgetTooLong(int over) {
-    return '$over バイト超過 、 無線機は残りを通知せずに切り捨てます';
+    return '$over バイト超過しています。無線機は残りを通知せずに切り捨てます。';
   }
 
   @override
@@ -1571,6 +1526,17 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get actionDeleteConfirmBody =>
       'ローカル履歴からこの行を削除します。MeshCore に取り消しはなく、受信者側には残ります。';
+
+  @override
+  String get chatLinkOpenTitle => 'このリンクを開きますか？';
+
+  @override
+  String chatLinkOpenBody(String url) {
+    return '$url\n\nブラウザで開きます。アプリの外に出ます。';
+  }
+
+  @override
+  String get chatLinkOpen => '開く';
 
   @override
   String get actionCancel => 'キャンセル';
@@ -1806,7 +1772,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nodeDetailContactBadge => 'お気に入り';
 
   @override
-  String get nodeDetailShortIdKv => 'shortId';
+  String get nodeDetailShortIdKv => '短縮ID';
 
   @override
   String get nodeDetailPubkeyKv => '公開鍵';
@@ -1925,7 +1891,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get weatherEmpty =>
-      '環境データを報告しているノードはまだありません。\nセンサー搭載ノードが照会されると表示されます 、 アプリ設定で「ノードのテレメトリを収集」を有効にしてください。';
+      '環境データを報告しているノードはまだありません。\nセンサー付きのノードを取得すると表示されます。設定の「各ノードの気温と高度を取得」を有効にしてください。';
 
   @override
   String get weatherSelfNoTelemetry =>
@@ -2273,6 +2239,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get channelCreateTitle => '新しいチャンネル';
 
   @override
+  String get channelRemoveSection => 'チャンネルをリセット';
+
+  @override
+  String get channelRemoveBody =>
+      'スロットには必ずチャンネルが入るため、ここでは共有の Public チャンネルに戻します。この端末に残っているメッセージは消えません。';
+
+  @override
+  String get channelRemoveAction => 'リセット';
+
+  @override
   String get channelCreateIntro => '名前を決めて、誰が読めるかを選びます。';
 
   @override
@@ -2353,7 +2329,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String channelsSetSnack(int idx) {
-    return 'スロット $idx を保存しました';
+    return 'チャンネル $idx を保存しました。';
   }
 
   @override
@@ -2387,10 +2363,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get notifBodySos => 'アプリで位置を確認してください。';
 
   @override
-  String get notifAlarmRunningBody => '警報を繰り返し中。開いて停止。';
+  String notifBodySosAck(String name) {
+    return '$name が警報に応答しました。';
+  }
 
   @override
-  String get notifBodyFence => '最新の位置情報で検知。';
+  String notifBodySosSafe(String name) {
+    return '$name は無事だと伝えています。';
+  }
+
+  @override
+  String notifBodySosCheckin(String name) {
+    return '$name がチェックインしました。';
+  }
+
+  @override
+  String get notifAlarmRunningBody => '警報はまだ繰り返しています。アプリを開いて停止してください。';
+
+  @override
+  String get notifBodyFence => 'スマートフォンが最後に報告した位置で判定しています。少し前に起きた可能性があります。';
 
   @override
   String get settingsBatteryOptimisedTitle => 'Android が接続を止める場合あり';
@@ -2447,7 +2438,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get notifQuietBanner => 'Android 設定で通知が消音です。';
 
   @override
-  String get notifMissingChannelBanner => '通知チャンネルを再作成しました。';
+  String get notifMissingChannelBanner =>
+      'Android がこのアプリの通知設定を削除していたため、設定し直しました。';
 
   @override
   String get channelsKeyPublic => 'Public';
@@ -2495,7 +2487,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get channelsHexCopy => 'コピー';
 
   @override
-  String get channelsHexCopied => '鍵をコピーしました';
+  String get channelsHexCopied => 'チャンネル鍵をコピーしました。クリップボード上にあり、他のアプリから読めます。';
 
   @override
   String get channelsTagWeakShort => '短いタグは推測されやすい。12 文字以上または独自の表現を使用してください。';
@@ -2540,7 +2532,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String channelsClearSnack(int idx) {
-    return 'チャンネル $idx を公開の既定値に戻しました';
+    return 'チャンネル $idx を共有の既定値に戻しました。';
   }
 
   @override
@@ -2743,22 +2735,22 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String deviceRadioRefused(String param, String code) {
-    return '無線機が $param を拒否しました(エラー $code)。以降の書き込みは送信していません。';
+    return '無線機が $param を拒否しました(エラー $code)。それ以降は送信していません。';
   }
 
   @override
   String deviceRadioSilent(String param) {
-    return '$param の応答が5秒以内にありません。書き込みが反映されていない可能性があります。';
+    return '$param の応答が5秒以内にありませんでした。変更が反映されていない可能性があります。';
   }
 
   @override
   String deviceRadioUnsupported(String param) {
-    return '$param はこのファームウェアにありません。';
+    return 'この無線機のファームウェアに $param はありません。';
   }
 
   @override
   String get deviceRadioUnknownState =>
-      '無線設定を変更できません: この無線機はパスハッシュ長をまだ報告していないため、戻す値がありません。';
+      'この無線機はまだ経路のラベルの付け方を報告していないため、戻す値がありません。再接続してお試しください。';
 
   @override
   String get deviceRadioRevert => '無線設定を元に戻す';
@@ -2767,7 +2759,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get deviceRadioReverted => '以前の設定に戻しました。';
 
   @override
-  String get deviceRadioRevertUnavailable => '元に戻せるのは一度だけです。';
+  String get deviceRadioRevertUnavailable => '元に戻せるのは一度だけです。その後は手動で値を設定してください。';
 
   @override
   String get deviceRadioRevertFailed => '元に戻せませんでした 、 MeshCore 無線機は直前の値のままです。';
@@ -2822,7 +2814,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get deviceApplyRadio => 'MeshCore 無線機パラメータを適用';
 
   @override
-  String get deviceConnectFirst => '先に MeshCore 無線機に接続してください（診断と接続）。';
+  String get deviceConnectFirst => '先に無線機に接続してください。設定の「MeshCore 無線接続」から行えます。';
 
   @override
   String get deviceAdvertName => 'アドバート名';
@@ -2861,44 +2853,46 @@ class AppLocalizationsJa extends AppLocalizations {
   String get deviceToastNameEmpty => 'ノード名を入力してください';
 
   @override
-  String get deviceToastNameSet => '名前を更新 、 隣接ノードへ再アドバート中';
+  String get deviceToastNameSet => '名前を更新しました。次回の通知で隣接ノードに届きます。';
 
   @override
   String deviceToastSendFailed(String error) {
-    return '送信失敗: $error';
+    return '無線機が受け付けませんでした: $error';
   }
 
   @override
-  String get deviceToastNoDeviceYet => 'デバイス未応答 、 接続後に再試行';
+  String get deviceToastNoDeviceYet => '無線機がまだ応答していません。接続してからもう一度お試しください。';
 
   @override
-  String get deviceToastNoGpsYet => 'デバイスにまだ位置情報がありません (GPS 未取得)';
+  String get deviceToastNoGpsYet => '無線機はまだ自分の位置を特定していません。';
 
   @override
   String get deviceToastLoadedDeviceLoc =>
-      'デバイス位置を読込 · ブロードキャストするには「アドバート位置を設定」をタップ';
+      '無線機の位置を読み込みました。「アドバート位置を設定」をタップして送信してください。';
 
   @override
-  String get deviceToastGettingPhoneFix => 'スマートフォン GPS を取得中…';
+  String get deviceToastGettingPhoneFix => '位置を取得しています…';
 
   @override
-  String get deviceToastPhoneFixFailed => 'スマートフォン GPS の取得失敗 (サービス無効またはタイムアウト)';
+  String get deviceToastPhoneFixFailed =>
+      'スマートフォンが位置を取得できませんでした。位置情報がオンか確認して、もう一度お試しください。';
 
   @override
-  String get deviceToastNoFixReturned => '位置情報が返されませんでした';
+  String get deviceToastNoFixReturned =>
+      'スマートフォンが位置を取得できませんでした。屋外でもう一度お試しください。';
 
   @override
-  String get deviceToastGotPhoneLoc =>
-      'スマートフォン位置を取得 · ブロードキャストするには「アドバート位置を設定」をタップ';
+  String get deviceToastGotPhoneLoc => '位置を取得しました。「アドバート位置を設定」をタップして送信してください。';
 
   @override
-  String get deviceToastInvalidLatLon => '有効な緯度 (−90..90) と経度 (−180..180) を入力';
+  String get deviceToastInvalidLatLon =>
+      '緯度は -90 から 90、経度は -180 から 180 で入力してください。';
 
   @override
-  String get deviceToastAdvertLocSet => 'アドバート位置を設定しました';
+  String get deviceToastAdvertLocSet => '無線機はこの位置を通知するようになりました。';
 
   @override
-  String get deviceToastInvalidRadio => 'freq/BW/SF/CR に有効な数値を入力';
+  String get deviceToastInvalidRadio => '周波数、帯域幅、拡散率、符号化率を入力してください。';
 
   @override
   String get deviceLocPermDenied => '位置情報の許可が必要';
@@ -3352,7 +3346,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get traceReset => '経路をリセット';
 
   @override
-  String get traceResetDone => '経路をリセットしました 、 次のメッセージはフラッドします。';
+  String get traceResetDone => '経路を消去しました。次のメッセージは範囲内のすべての無線機に送られます。';
 
   @override
   String get traceNoRepeaters =>
@@ -4047,7 +4041,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String diagnosticsSendFailed(String error) {
-    return '送信に失敗しました: $error';
+    return '無線機が受け付けませんでした: $error';
   }
 
   @override
@@ -4067,6 +4061,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diagnosticsErrorsNone => '記録はありません。';
 
   @override
+  String diagnosticsAgo(String age) {
+    return '$age 前';
+  }
+
+  @override
   String get diagnosticsSectionM6 => 'チャンネル末尾の証跡';
 
   @override
@@ -4076,10 +4075,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diagnosticsExportFixture => 'フィクスチャを書き出す';
 
   @override
-  String get diagnosticsCopyFixture => 'フィクスチャ JSON をコピー';
+  String get diagnosticsCopyFixture => 'フィクスチャ JSON をコピー（自分のメッセージ本文を含みます）';
 
   @override
-  String get diagnosticsFixtureCopied => 'コピーしました。プロトコルパッケージの取得済みベクタに保存してください。';
+  String get diagnosticsFixtureCopied => 'コピーしました。';
 
   @override
   String get diagnosticsNoRfLog => 'RF ログのフレームがまだありません';
@@ -4239,11 +4238,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get networksApplyConfirm => '適用';
 
   @override
-  String get networksApplied => '適用しました。';
+  String get networksApplied => 'ネットワークを適用しました。';
 
   @override
   String networksApplyFailed(String error) {
-    return '適用できません: $error';
+    return 'ネットワークを適用できませんでした: $error';
   }
 
   @override
@@ -4344,6 +4343,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get placeSent => 'タグ付けしました。期限が来ると自動で消えます。';
 
   @override
+  String get placeSendFailed => 'MeshCore 無線機が受け付けませんでした。何も送信していません。';
+
+  @override
   String placeBudgetRefused(int n, String time) {
     return '直近1時間に $n 件送信しました。次は $time に送れます。';
   }
@@ -4436,6 +4438,17 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get placeDirectionsCopied => '座標をコピーしました';
+
+  @override
+  String get placeRemove => '地図から削除';
+
+  @override
+  String get placeRemoveTitle => 'この場所を削除しますか？';
+
+  @override
+  String placeRemoveBody(String name) {
+    return '「$name」を地図から削除します。報告自体はメッシュ上に残るため、他の人には見えます。';
+  }
 
   @override
   String get placeShareAddress => '住所を共有';
@@ -4558,6 +4571,9 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get failurePairingNotKept =>
       '無線機はペアリングできましたが、次の接続で暗号化できず、ペアリングが保存されていません。電源を入れ直して再ペアリングしてください。繰り返す場合は無線機側の問題です。';
+
+  @override
+  String get connectForgetRadio => 'この無線機を忘れてやり直す';
 
   @override
   String get failureServiceMissing =>
@@ -4711,8 +4727,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '無線機はペアリングされていますが応答しません。直前の要求は実行済みの可能性があります。再試行の前に無線機を確認してください。';
 
   @override
-  String get degradedNoLocation =>
-      '位置情報が無効のため、距離・方位・場所のタグの基準がありません。それ以外は動作します。';
+  String get degradedNoLocation => '位置情報が無効のため、距離・方位・場所のタグを計算できません。それ以外は動作します。';
 
   @override
   String get degradedMapOffline => '地図タイルを取得できません。同梱のベースマップと保存済みのタイルは表示されます。';
@@ -4902,7 +4917,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get checkinAnsweredDirect => '応答あり（直接メッセージ）。';
 
   @override
-  String get checkinAnsweredChannel => 'チャンネルで応答がありました（名前だけで、鍵による確認はありません）。';
+  String get checkinAnsweredChannel => 'チャンネルで名前だけの応答がありました。アプリは相手を証明できません。';
 
   @override
   String get checkinSent => 'チェックインを送信しました。繰り返しはしません。';
@@ -4990,7 +5005,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mediaFullPictureOnChannel =>
-      '写真は小さなプレビューで通知され、希望した1人にのみ送信されます。チャンネルにブロードキャストされることはありません。';
+      '写真は小さなプレビューで通知され、希望した一人にだけ送られます。このモードではチャンネルに同報されません。';
 
   @override
   String get mediaOffOnPublic =>
@@ -5376,7 +5391,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String chatSearchRetention(int cap) {
-    return 'この端末は最新の$cap件を保持するため、それより古いメッセージは検索されません。';
+    return 'この端末は会話ごとに最新 $cap 件を保持するため、それより古いものは検索されません。';
   }
 
   @override
@@ -6122,6 +6137,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'どのノードを保持するかはMeshCore 無線機が決めます。これはアプリではなく無線機の設定です。';
 
   @override
+  String get autoAddFullDropsDms =>
+      '表がいっぱいで、MeshCore 無線機は最も古い項目を上書きしていません。まだ会っていない無線機は追加できないため、その相手からのダイレクトメッセージはアプリに届く前に破棄されます。';
+
+  @override
   String get autoAddOverwriteOldest => '満杯なら最も古いものを置き換える';
 
   @override
@@ -6205,7 +6224,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shareLinkSheetTitle => '連絡先リンク';
 
   @override
-  String get shareLinkCopied => 'コピーしました。';
+  String get shareLinkCopied => 'コピーしました。このリンクには無線機の公開鍵と、最後に通知した位置が含まれます。';
 
   @override
   String get deviceContactsImport => 'リンクを取り込む';
@@ -6227,10 +6246,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'この無線機を今すぐ再起動しますか？起動の間リンクは数秒切れ、無線機に溜まっていたものは失われます。';
 
   @override
-  String get diagnosticsRestartSent => '再起動を送信。接続は切れます';
+  String get diagnosticsRestartSent => '再起動を送信しました。接続は切れます。';
 
   @override
-  String get diagnosticsRestartNoReply => '再起動を送信。確認なし';
+  String get diagnosticsRestartNoReply => '再起動を送信しましたが、無線機は確認していません。';
 
   @override
   String get settingsSecuritySection => 'MeshCore 無線機へのアクセス';
@@ -6585,27 +6604,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get connectTitle => 'MeshCore 無線機に接続';
 
   @override
-  String get radioSwitchTitle => 'ペアリング済みの無線機';
-
-  @override
-  String get radioSwitchCurrent => '使用中';
-
-  @override
-  String get radioSwitchAction => '切り替え';
-
-  @override
-  String radioSwitchDone(String name) {
-    return '$name に切り替えています。';
-  }
-
-  @override
-  String get radioSwitchSame => 'その無線機はすでに使用中です。';
-
-  @override
-  String get radioSwitchWaiting =>
-      '切り替えませんでした。応答待ちのメッセージがあり、その応答は送信した無線機に属します。';
-
-  @override
   String get mapKeyTitle => '地図の凡例';
 
   @override
@@ -6622,6 +6620,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mapKeyReach => 'ピアを聞き取れた距離';
+
+  @override
+  String get mapKeySelfReach => '自分の無線機が届くおよその距離';
+
+  @override
+  String mapSelfReachLabel(String km) {
+    return '約 $km km';
+  }
 
   @override
   String get mapKeyDensity => 'セルあたりのノード数';
@@ -6691,7 +6697,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String mapDensityCellSize(String size) {
-    return 'セル: $size あたりのノード数';
+    return 'セル: $size のセルあたりのノード数';
   }
 
   @override
@@ -6750,7 +6756,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get geofenceReshapeGone => 'そのフェンスはありません';
+  String get geofenceReshapeGone => 'そのフェンスは削除されました。';
 
   @override
   String mediaReceivedForeign(int n) {
@@ -6790,6 +6796,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String eventContactBatch(int count) {
-    return 'MeshCore 無線機の連絡先が読み込まれました · $count 件';
+    return 'MeshCore 無線機の連絡先テーブルを読み込みました · $count 件';
   }
 }

@@ -22,8 +22,11 @@ import '../chat/composer_offline.dart';
 import '../chat/draft_store.dart';
 import '../chat/report_flow.dart';
 import '../chat/place_suggestion_line.dart';
+import '../chat/reaction_chips.dart';
 import '../chat/studio_message_row.dart';
 import '../chat/history_unreadable_notice.dart';
+import '../chat/linkified_text.dart';
+import '../meshcore/dm_thread.dart';
 import '../chat/export_passphrase_dialog.dart';
 import '../cue/cue_service.dart';
 import '../gen/app_localizations.dart';
@@ -660,6 +663,17 @@ class _ChatScreenState extends State<ChatScreen>
   void _send(MeshcoreController mc) {
     final String t = _input.text;
     if (t.trim().isEmpty) return;
+    // The send button is disabled while the radio is not ready, but the text
+    // field's own send action is not: it reached the controller, got null, and
+    // said "not sent" with no reason.
+    if (!mc.isReady) {
+      context.cue?.play(CueKind.taskError);
+      ScaffoldMessenger.maybeOf(context)
+        ?..clearSnackBars()
+        ..showSnackBar(
+            SnackBar(content: Text(AppLocalizations.of(context).chatSendNotSent)));
+      return;
+    }
     final ComposerBudget budget = _budget;
     if (!budget.canSend(t)) {
       final AppLocalizations l = AppLocalizations.of(context);
@@ -836,6 +850,22 @@ class _ChatScreenState extends State<ChatScreen>
     final List<ChatMessage> msgs =
         context.select<MeshcoreController, List<ChatMessage>>(
             (MeshcoreController mc) => mc.messagesFor(active));
+    // DM conversations, as a signature rather than the list: `dmThreads` builds
+    // a fresh list on every read, so selecting it directly would rebuild this
+    // screen on every notification. The signature moves only when a thread
+    // appears, gains an unread, or takes a newer message.
+    context.select<MeshcoreController, String>((MeshcoreController mc) {
+      final StringBuffer b = StringBuffer();
+      for (final DmThread t in mc.dmThreads) {
+        b.write(t.peerPubKeyHex);
+        b.write(':');
+        b.write(t.unread);
+        b.write(':');
+        b.write(t.lastAt.millisecondsSinceEpoch);
+        b.write('|');
+      }
+      return b.toString();
+    });
     // Delivery glyphs change inside the same message objects, which the
     // list selector above cannot see (it deep-compares identical
     // elements); this counter is what repaints them.
@@ -992,6 +1022,39 @@ class _ChatScreenState extends State<ChatScreen>
                         // is one mark too many beside a channel name.
                         showCheckmark: false,
                         onSelected: (_) => mc.setActiveChannel(ch.key),
+                      ),
+                    ),
+                  ),
+                // Direct messages sit at the end of the strip, after the channels
+                // and before the way to make one. Before this an inbound DM from a
+                // peer the reader had never written to was stored and notified and
+                // then had no way in at all: the only routes to a thread were the
+                // peer's own node sheet and a search hit.
+                for (final DmThread t in mc.dmThreads)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Semantics(
+                      label: t.unread > 0
+                          ? '${t.name}, ${l.chatUnread(t.unread)}'
+                          : t.name,
+                      button: true,
+                      excludeSemantics: true,
+                      child: ActionChip(
+                        key: ValueKey<String>('chat-dm-chip-${t.peerPubKeyHex}'),
+                        avatar: Icon(
+                          t.unread > 0
+                              ? Icons.mark_chat_unread_outlined
+                              : Icons.person_outline,
+                          size: 16,
+                        ),
+                        label: _ChannelChipLabel(
+                          name: t.name,
+                          unread: t.unread,
+                          badgeKey:
+                              ValueKey<String>('dm-unread-${t.peerPubKeyHex}'),
+                        ),
+                        onPressed: () =>
+                            context.push('/dm/${t.peerPubKeyHex}'),
                       ),
                     ),
                   ),
@@ -1596,7 +1659,7 @@ class _MessageRowState extends State<_MessageRow> {
     // does not rebuild the list.
     final String? suggested = context.select<MeshcoreController, String?>(
         (MeshcoreController mc) => mc.placeSuggestionFor(m));
-    final Widget? chips = m.reactions.isEmpty ? null : _ReactionChips(m.reactions);
+    final Widget? chips = m.reactions.isEmpty ? null : ReactionChips(m.reactions);
     if (suggested == null && chips == null) return row;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1685,7 +1748,8 @@ class _MessageRowState extends State<_MessageRow> {
                         child: BotTag(),
                       ),
                     if (m.text.isNotEmpty)
-                      Text(stripBotMarker(m.text),
+                      LinkifiedText(
+                          text: stripBotMarker(m.text),
                           style: TextStyle(
                               color: skin.color.fg, fontFamily: mono)),
                     if (_picture(skin) case final Widget picture) picture,
@@ -1838,7 +1902,7 @@ class _MessageRowState extends State<_MessageRow> {
       Flexible(
         child: ConstrainedBox(
           constraints:
-              BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.6),
+              BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.6),
           child: field,
         ),
       ),
@@ -1882,7 +1946,7 @@ class _MessageRowState extends State<_MessageRow> {
       alignment: m.outgoing ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints:
-            BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+            BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
         child: InkWell(
           onLongPress: _revealThenAct,
           child: Container(
@@ -2342,7 +2406,8 @@ class _MessagePicture extends StatefulWidget {
 }
 
 class _MessagePictureState extends State<_MessagePicture> {
-  /// Grey until App settings says otherwise, which is also the default.
+  /// Grey until Settings → Chat & photos says otherwise, which is also the
+  /// default.
   bool _color = false;
 
   @override
@@ -2427,39 +2492,3 @@ class _MessagePictureState extends State<_MessagePicture> {
 /// chip, it is a paragraph, and the sheet that opens on tap is where the names
 /// belong. The sender is null for MeshCore Open's shorthand, which carries no
 /// identity, so the count is all the information there is.
-class _ReactionChips extends StatelessWidget {
-  const _ReactionChips(this.reactions);
-
-  final Map<String, List<String?>> reactions;
-
-  @override
-  Widget build(BuildContext context) {
-    final MmSkin skin = context.skin;
-    return Padding(
-      padding: EdgeInsets.only(left: skin.space.rowInset, top: skin.space.rowGap),
-      child: Wrap(
-        spacing: skin.space.rowGap,
-        runSpacing: skin.space.insideText,
-        children: <Widget>[
-          for (final MapEntry<String, List<String?>> e in reactions.entries)
-            Container(
-              key: ValueKey<String>('reaction-${e.key}'),
-              padding: EdgeInsets.symmetric(
-                  horizontal: skin.space.labelToControl,
-                  vertical: skin.space.insideText),
-              decoration: ShapeDecoration(
-                color: skin.color.surfaceAlt,
-                shape: mmShapeBorder(skin.shape,
-                    side: BorderSide(color: skin.color.line)),
-              ),
-              child: Text(
-                e.value.length > 1 ? '${e.key} ${e.value.length}' : e.key,
-                style: TextStyle(
-                    color: skin.color.fg, fontSize: skin.type.sizeBody),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}

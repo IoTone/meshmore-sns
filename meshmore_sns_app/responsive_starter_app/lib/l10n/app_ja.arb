@@ -19,7 +19,7 @@
       }
     }
   },
-  "dashboardKnownAndContacts": "{n}件 既知 · 連絡先 {contacts}",
+  "dashboardKnownAndContacts": "{n}件 既知 · MeshCore 無線機の表 {contacts}",
   "@dashboardKnownAndContacts": {
     "placeholders": {
       "n": {
@@ -148,30 +148,6 @@
   "actionRetry": "再試行",
   "actionRetrySend": "再送",
   "dashboardDevice": "デバイス",
-  "deviceMgrTitle": "デバイス",
-  "deviceMgrNoPair": "デバイス未ペアリング",
-  "deviceMgrStateConnected": "接続済み",
-  "deviceMgrStateConnecting": "接続中…",
-  "deviceMgrStateReconnecting": "再接続中…",
-  "deviceMgrStateDisconnected": "切断",
-  "deviceMgrStateFailed": "失敗",
-  "deviceMgrDisconnect": "切断",
-  "deviceMgrReconnect": "再接続",
-  "deviceMgrForget": "ペアリング解除",
-  "deviceMgrPick": "デバイスを選択",
-  "deviceMgrScan": "スキャン",
-  "deviceMgrStopScan": "停止",
-  "deviceMgrScanHint": "「スキャン」をタップして近くの MeshCore デバイスを探します。2 台以上ある場合はリストから選んでください。",
-  "deviceMgrScanFailed": "スキャン失敗: {message}",
-  "@deviceMgrScanFailed": {
-    "placeholders": {
-      "message": {
-        "type": "String"
-      }
-    }
-  },
-  "deviceMgrRecent": "最近のペアリング",
-  "deviceMgrAgoNever": "未使用",
   "deviceMgrAgoNow": "たった今",
   "deviceMgrAgoMinutes": "{n} 分前",
   "@deviceMgrAgoMinutes": {
@@ -197,7 +173,6 @@
       }
     }
   },
-  "deviceMgrPairNew": "新しい MeshCore 無線機をペアリング",
   "pairTitle": "MeshCore 無線機をペアリング",
   "pairStepOf": "ステップ {step} / {total}",
   "@pairStepOf": {
@@ -277,7 +252,7 @@
   "termsSectionLocal": "この端末に残るもの",
   "termsLocalBody": "メッセージ、連絡先、チャンネル、設定はこの端末に保存されます。メッセージ履歴・地点・移動軌跡・ジオフェンスは、この端末が保持し書き出せない鍵で暗号化されます。受信範囲のセルと直近1日分のチャンネル活動も保存されるため、再起動後もマップと活動レポートは残ります。これらは暗号化されず、「すべて削除」で他と合わせて削除されます。クラウドバックアップと端末間の移行はすべて無効なので、新しい端末が知らないうちに引き継ぐことはありません。アプリを削除すると、そのデータも削除されます。",
   "termsSectionLeaves": "端末の外に出るもの",
-  "termsLeavesBody": "この端末から出るのは2つだけです。送信したもの（メッセージ・位置・リアクション）は接続中のMeshCore 無線から送られます。そして地図はタイルサーバーに地図の区画を要求するため、おおよそどこを見ているかがそのサーバーに伝わります。地図には取得元を表示します。オフライン地図パックは既定でオフで、有効にしたときだけ取得します。それ以外は出ません。書き出したファイルの保管先はあなたが決めます。",
+  "termsLeavesBody": "送信したものは、接続している MeshCore 無線機から出ていきます: メッセージ、位置、リアクション。地図はタイルサーバーに地図の区画を要求するため、そのサーバーにはおおよそどこを見ているかが伝わります。使用中の提供元は地図に表示されます。オフライン地図パックは既定で無効で、有効にしたときだけ取得します。ほかに三つ、あなたが求めたときだけ出ていくものがあります: 「経路案内」は場所を端末の地図アプリに渡し、ニューラル画像コーデックは huggingface.co から、内蔵ドキュメントは raw.githubusercontent.com から読み込みます。それ以外は出ていきません。書き出したファイルの扱いはあなた次第です。",
   "termsSectionPermissions": "権限とその理由",
   "termsPermissionsBody": "Bluetooth はMeshCore 無線に接続するために使います。位置情報は自分の現在地と、古い Android で Bluetooth スキャンを許可するために使います。通知はバックグラウンドで届いたメッセージを知らせるために使います。いずれを拒否しても、無線を使わない範囲でアプリは動作します。",
   "termsSectionRetention": "保存される量",
@@ -324,7 +299,7 @@
   "personalizationVisualHapticOnlySubtitle": "通知は振動のみ",
   "personalizationAudioAlerts": "音声アラート",
   "personalizationAudioMaster": "音声アラート",
-  "personalizationAudioMasterDisabled": "「視覚 + 触覚のみ」により無効",
+  "personalizationAudioMasterDisabled": "「視覚 + 触覚のみ」が有効なため無効",
   "personalizationAudioMasterEnabled": "既定で ON。 補助としてのみ",
   "personalizationCueVolume": "通知音の音量",
   "personalizationCueVolumeSubtitle": "スマートフォンのメディア音量の {percent} %",
@@ -423,7 +398,7 @@
   "nodesDist500m": "500 m 以内",
   "nodesDist5km": "5 km 以内",
   "nodesDist25km": "25 km 以内",
-  "nodesStatusReady": "{shown}/{total}件 表示 · {inRange}件 範囲内 · {favs}件 連絡先",
+  "nodesStatusReady": "{shown}/{total}件 表示 · {inRange}件 範囲内 · {favs}件 お気に入り",
   "@nodesStatusReady": {
     "placeholders": {
       "shown": {
@@ -474,15 +449,16 @@
   "gridViewPicker": "表示",
   "gridZoomWider": "広く（ズームアウト）",
   "gridZoomTighter": "狭く（ズームイン）",
-  "gridNeedsFix": "この表示には自分の位置が必要です。GPS 取得待ち（スマートフォンまたはデバイス）。",
+  "gridNeedsFix": "この表示には自分の位置が必要です。スマートフォンか無線機が位置を報告するのを待っています。",
   "gridViewElevation": "高度",
   "fujiLegendTitle": "高度",
   "fujiLegendAutoQuery": "高度はゆっくり届きます。枠をタップすると再び問い合わせます。",
   "elevationProfileTitle": "MESHMORE :: 高度",
-  "elevationProfileAltLabel": "高度",
+
+  "elevationProfileSemantics": "高度は {low} メートルから {high} メートル、{count} 台のピアです。",  "elevationProfileAltLabel": "高度",
   "elevationProfileMeLabel": "現在地",
   "elevationProfileUnknownLabel": "高度不明",
-  "elevationProfilePeers": "{n} 個のノードを追跡中",
+  "elevationProfilePeers": "{n} 台のノードを追跡中",
   "@elevationProfilePeers": {
     "placeholders": {
       "n": {
@@ -764,11 +740,11 @@
     }
   },
   "eventQueuedWaiting": "MeshCore 無線機に未配信のメッセージがあります",
-  "eventQueuedWaitingN": "MeshCore 無線機に {count} 件の未配信メッセージがあります",
+  "eventQueuedWaitingN": "MeshCore 無線機に {count} 件のメッセージが待機中です",
   "@eventQueuedWaitingN": {
     "placeholders": {
       "count": {
-        "type": "String"
+        "type": "int"
       }
     }
   },
@@ -799,7 +775,7 @@
   "chatRestorePassphrase": "書き出しのパスフレーズ",
   "chatRestoreConfirm": "復元",
   "chatRestoreDone": "{count, plural, =1{メッセージ1件を復元しました} other{メッセージ{count}件を復元しました}}",
-  "chatRestoreFailed": "パスフレーズかファイルが違う",
+  "chatRestoreFailed": "そのパスフレーズではファイルを開けませんでした。",
   "diagnosticsPlaceStore": "プレイスストア",
   "diagnosticsPlaceStoreWriteFailed": "最後の保存が届きませんでした 、 ピンは再起動後に残りません",
   "diagnosticsPlaceStoreOk": "保存済み",
@@ -822,10 +798,12 @@
       }
     }
   },
-  "chatSendNotSent": "未送信：MeshCore 無線機なし",
-  "chatSend": "送信",
+  "chatSendNotSent": "送信できません。MeshCore 無線機の準備ができていないか、受け付けませんでした。",
+  "dmSendNotSent": "送信していません。MeshCore 無線機が接続されていません。",
+
+  "dmWaitingForAck": "送信していません。この相手への前回のメッセージがまだ応答待ちで、無線機は同時に 1 件しか保持できません。",  "chatSend": "送信",
   "chatBudgetNear": "上限が近いです:無線機は自分の名前もこのバイト数に含めます",
-  "chatBudgetTooLong": "{over} バイト超過 、 無線機は残りを通知せずに切り捨てます",
+  "chatBudgetTooLong": "{over} バイト超過しています。無線機は残りを通知せずに切り捨てます。",
   "chatMessageActions": "メッセージ操作",
   "chatSinceNow": "今",
   "chatSinceMinutes": "{m}分",
@@ -894,6 +872,9 @@
   "actionCopied": "クリップボードにコピーしました",
   "actionDeleteConfirmTitle": "このメッセージをローカルから削除しますか?",
   "actionDeleteConfirmBody": "ローカル履歴からこの行を削除します。MeshCore に取り消しはなく、受信者側には残ります。",
+  "chatLinkOpenTitle": "このリンクを開きますか？",
+  "chatLinkOpenBody": "{url}\n\nブラウザで開きます。アプリの外に出ます。",
+  "chatLinkOpen": "開く",
   "actionCancel": "キャンセル",
   "actionDelete": "削除",
   "nodeDetailSelf": "自分のノードです。",
@@ -1067,7 +1048,7 @@
   "nodeDetailInRange": "範囲内",
   "nodeDetailKnown": "既知",
   "nodeDetailContactBadge": "お気に入り",
-  "nodeDetailShortIdKv": "shortId",
+  "nodeDetailShortIdKv": "短縮ID",
   "nodeDetailPubkeyKv": "公開鍵",
   "nodeDetailSignalKv": "信号",
   "nodeDetailLastHeardKv": "最終受信",
@@ -1134,7 +1115,7 @@
   "wxCondStorm": "嵐",
   "wxCondHeat": "暑い",
   "wxCondCold": "寒い",
-  "weatherEmpty": "環境データを報告しているノードはまだありません。\nセンサー搭載ノードが照会されると表示されます 、 アプリ設定で「ノードのテレメトリを収集」を有効にしてください。",
+  "weatherEmpty": "環境データを報告しているノードはまだありません。\nセンサー付きのノードを取得すると表示されます。設定の「各ノードの気温と高度を取得」を有効にしてください。",
   "weatherSelfNoTelemetry": "このデバイスはまだテレメトリを返していません。接続を確認してから、この画面を開き直してください。",
   "weatherSelfNoEnv": "このデバイスのファームウェアは環境テレメトリに対応していません。\n報告内容: {types}。\nセンサー（例: T1000-E の BME280）には MeshCore センサーファームウェアが必要です。標準ビルドはバッテリーと GPS のみを送信します。これはデバイス側の制限で、アプリの設定ではありません。",
   "@weatherSelfNoEnv": {
@@ -1406,7 +1387,10 @@
   "channelsOfflineHint": "チャンネルを編集するには MeshCore 無線機に接続してください（診断）。",
   "channelCreateCreated": "チャンネルを作成しました。",
   "channelCreateTitle": "新しいチャンネル",
-  "channelCreateIntro": "名前を決めて、誰が読めるかを選びます。",
+
+  "channelRemoveSection": "チャンネルをリセット",
+  "channelRemoveBody": "スロットには必ずチャンネルが入るため、ここでは共有の Public チャンネルに戻します。この端末に残っているメッセージは消えません。",
+  "channelRemoveAction": "リセット",  "channelCreateIntro": "名前を決めて、誰が読めるかを選びます。",
   "channelCreateNameHint": "例: basecamp",
   "channelCreateNameKeyedTitle": "名前を知っている人",
   "channelCreateNameKeyedBody": "名前から鍵を作るので、同じ名前を入力したMeshCore 無線機だけが参加できます。それ以外は読めません。",
@@ -1449,7 +1433,7 @@
     }
   },
   "channelsEdit": "編集",
-  "channelsSetSnack": "スロット {idx} を保存しました",
+  "channelsSetSnack": "チャンネル {idx} を保存しました。",
   "@channelsSetSnack": {
     "placeholders": {
       "idx": {
@@ -1472,8 +1456,11 @@
   "notifTitleDirect": "{name} からのダイレクトメッセージ",
   "notifTitleSos": "緊急アラート",
   "notifBodySos": "アプリで位置を確認してください。",
-  "notifAlarmRunningBody": "警報を繰り返し中。開いて停止。",
-  "notifBodyFence": "最新の位置情報で検知。",
+  "notifBodySosAck": "{name} が警報に応答しました。",
+  "notifBodySosSafe": "{name} は無事だと伝えています。",
+  "notifBodySosCheckin": "{name} がチェックインしました。",
+  "notifAlarmRunningBody": "警報はまだ繰り返しています。アプリを開いて停止してください。",
+  "notifBodyFence": "スマートフォンが最後に報告した位置で判定しています。少し前に起きた可能性があります。",
   "settingsBatteryOptimisedTitle": "Android が接続を止める場合あり",
   "settingsBatteryOptimisedSub": "一部の端末は背景アプリを停止",
   "settingsBatteryAllow": "許可する",
@@ -1492,7 +1479,7 @@
   "notifKeySuffixSub": "誰でも選べる 4 文字",
   "notifDeniedBanner": "通知がオフです",
   "notifQuietBanner": "Android 設定で通知が消音です。",
-  "notifMissingChannelBanner": "通知チャンネルを再作成しました。",
+  "notifMissingChannelBanner": "Android がこのアプリの通知設定を削除していたため、設定し直しました。",
   "channelsKeyPublic": "Public",
   "channelsKeyHashtag": "#タグ",
   "channelsKeyHex": "Hex",
@@ -1508,7 +1495,7 @@
   "channelsHelpEncryption": "チャンネル 0 の鍵は公開です。他のチャンネルは設定した鍵を使います。",
   "channelsHexGenerate": "ランダムな鍵を作る",
   "channelsHexCopy": "コピー",
-  "channelsHexCopied": "鍵をコピーしました",
+  "channelsHexCopied": "チャンネル鍵をコピーしました。クリップボード上にあり、他のアプリから読めます。",
   "channelsTagWeakShort": "短いタグは推測されやすい。12 文字以上または独自の表現を使用してください。",
   "channelsTagWeakCommon": "一般的な単語は推測されやすい 、 攻撃者にタグ総当りを許します。独自の表現を使用してください。",
   "channelsSlot0WarnTitle": "Public チャンネルを上書きしますか?",
@@ -1528,7 +1515,7 @@
     }
   },
   "channelsClearConfirmBody": "MeshCore 無線機に空のチャンネルはないので、このチャンネルは公開の名前と鍵に戻ります。他の無線機も同じにしないと、ここで通信できません。",
-  "channelsClearSnack": "チャンネル {idx} を公開の既定値に戻しました",
+  "channelsClearSnack": "チャンネル {idx} を共有の既定値に戻しました。",
   "@channelsClearSnack": {
     "placeholders": {
       "idx": {
@@ -1638,13 +1625,13 @@
   "devicePathHashUnread": "無線機はまだハッシュ長を伝えていません。",
   "devicePathHashMismatch": "無線: {device}。この画面: {form}。適用を押すと画面の値が送られます。",
   "deviceRadioApplied": "無線機が変更を確認しました。",
-  "deviceRadioRefused": "無線機が {param} を拒否しました(エラー {code})。以降の書き込みは送信していません。",
-  "deviceRadioSilent": "{param} の応答が5秒以内にありません。書き込みが反映されていない可能性があります。",
-  "deviceRadioUnsupported": "{param} はこのファームウェアにありません。",
-  "deviceRadioUnknownState": "無線設定を変更できません: この無線機はパスハッシュ長をまだ報告していないため、戻す値がありません。",
+  "deviceRadioRefused": "無線機が {param} を拒否しました(エラー {code})。それ以降は送信していません。",
+  "deviceRadioSilent": "{param} の応答が5秒以内にありませんでした。変更が反映されていない可能性があります。",
+  "deviceRadioUnsupported": "この無線機のファームウェアに {param} はありません。",
+  "deviceRadioUnknownState": "この無線機はまだ経路のラベルの付け方を報告していないため、戻す値がありません。再接続してお試しください。",
   "deviceRadioRevert": "無線設定を元に戻す",
   "deviceRadioReverted": "以前の設定に戻しました。",
-  "deviceRadioRevertUnavailable": "元に戻せるのは一度だけです。",
+  "deviceRadioRevertUnavailable": "元に戻せるのは一度だけです。その後は手動で値を設定してください。",
   "deviceRadioRevertFailed": "元に戻せませんでした 、 MeshCore 無線機は直前の値のままです。",
   "radioHealthTitle": "MeshCore 無線機の状態",
   "radioHealthRead": "取得",
@@ -1666,7 +1653,7 @@
   },
   "deviceLoadFromDevice": "デバイスから読込",
   "deviceApplyRadio": "MeshCore 無線機パラメータを適用",
-  "deviceConnectFirst": "先に MeshCore 無線機に接続してください（診断と接続）。",
+  "deviceConnectFirst": "先に無線機に接続してください。設定の「MeshCore 無線接続」から行えます。",
   "deviceAdvertName": "アドバート名",
   "deviceSetName": "名前を設定",
   "deviceAdvertLatitude": "アドバート緯度 (°)",
@@ -1679,8 +1666,8 @@
   "deviceAdvertSourcePinned": "ピン留め",
   "deviceAdvertSourceGps": "デバイス GPS",
   "deviceToastNameEmpty": "ノード名を入力してください",
-  "deviceToastNameSet": "名前を更新 、 隣接ノードへ再アドバート中",
-  "deviceToastSendFailed": "送信失敗: {error}",
+  "deviceToastNameSet": "名前を更新しました。次回の通知で隣接ノードに届きます。",
+  "deviceToastSendFailed": "無線機が受け付けませんでした: {error}",
   "@deviceToastSendFailed": {
     "placeholders": {
       "error": {
@@ -1688,16 +1675,16 @@
       }
     }
   },
-  "deviceToastNoDeviceYet": "デバイス未応答 、 接続後に再試行",
-  "deviceToastNoGpsYet": "デバイスにまだ位置情報がありません (GPS 未取得)",
-  "deviceToastLoadedDeviceLoc": "デバイス位置を読込 · ブロードキャストするには「アドバート位置を設定」をタップ",
-  "deviceToastGettingPhoneFix": "スマートフォン GPS を取得中…",
-  "deviceToastPhoneFixFailed": "スマートフォン GPS の取得失敗 (サービス無効またはタイムアウト)",
-  "deviceToastNoFixReturned": "位置情報が返されませんでした",
-  "deviceToastGotPhoneLoc": "スマートフォン位置を取得 · ブロードキャストするには「アドバート位置を設定」をタップ",
-  "deviceToastInvalidLatLon": "有効な緯度 (−90..90) と経度 (−180..180) を入力",
-  "deviceToastAdvertLocSet": "アドバート位置を設定しました",
-  "deviceToastInvalidRadio": "freq/BW/SF/CR に有効な数値を入力",
+  "deviceToastNoDeviceYet": "無線機がまだ応答していません。接続してからもう一度お試しください。",
+  "deviceToastNoGpsYet": "無線機はまだ自分の位置を特定していません。",
+  "deviceToastLoadedDeviceLoc": "無線機の位置を読み込みました。「アドバート位置を設定」をタップして送信してください。",
+  "deviceToastGettingPhoneFix": "位置を取得しています…",
+  "deviceToastPhoneFixFailed": "スマートフォンが位置を取得できませんでした。位置情報がオンか確認して、もう一度お試しください。",
+  "deviceToastNoFixReturned": "スマートフォンが位置を取得できませんでした。屋外でもう一度お試しください。",
+  "deviceToastGotPhoneLoc": "位置を取得しました。「アドバート位置を設定」をタップして送信してください。",
+  "deviceToastInvalidLatLon": "緯度は -90 から 90、経度は -180 から 180 で入力してください。",
+  "deviceToastAdvertLocSet": "無線機はこの位置を通知するようになりました。",
+  "deviceToastInvalidRadio": "周波数、帯域幅、拡散率、符号化率を入力してください。",
   "deviceLocPermDenied": "位置情報の許可が必要",
   "deviceLocPermDeniedPerm": "位置情報が永続的に拒否されました 、 OS 設定で許可してください。",
   "deviceOpenSettings": "設定を開く",
@@ -1894,7 +1881,7 @@
   "traceToUs": "→ 自分",
   "traceWeakest": "最弱: {hop}, {snr} dB",
   "traceReset": "経路をリセット",
-  "traceResetDone": "経路をリセットしました 、 次のメッセージはフラッドします。",
+  "traceResetDone": "経路を消去しました。次のメッセージは範囲内のすべての無線機に送られます。",
   "traceNoRepeaters": "トレースには経路上のリピーターが必要です: リピーターか、リピーター経由のコンタクトを選んでください。",
   "discoverStart": "探索",
   "discoverListening": "受信待ち… {s} 秒",
@@ -2103,16 +2090,17 @@
   "diagnosticsTestMessage": "公開チャンネルのテストメッセージ",
   "diagnosticsSend": "送信",
   "diagnosticsSentWhat": "{what} を送信しました",
-  "diagnosticsSendFailed": "送信に失敗しました: {error}",
+  "diagnosticsSendFailed": "無線機が受け付けませんでした: {error}",
   "diagnosticsSectionErrors": "アプリ自体の失敗",
   "diagnosticsErrorsCurrent": "今回の実行で {count} 件",
   "diagnosticsErrorsPrevious": "前回の実行で {count} 件",
   "diagnosticsErrorsNone": "記録はありません。",
-  "diagnosticsSectionM6": "チャンネル末尾の証跡",
+
+  "diagnosticsAgo": "{age} 前",  "diagnosticsSectionM6": "チャンネル末尾の証跡",
   "diagnosticsResolveTail": "チャンネル末尾を解決",
   "diagnosticsExportFixture": "フィクスチャを書き出す",
-  "diagnosticsCopyFixture": "フィクスチャ JSON をコピー",
-  "diagnosticsFixtureCopied": "コピーしました。プロトコルパッケージの取得済みベクタに保存してください。",
+  "diagnosticsCopyFixture": "フィクスチャ JSON をコピー（自分のメッセージ本文を含みます）",
+  "diagnosticsFixtureCopied": "コピーしました。",
   "diagnosticsNoRfLog": "RF ログのフレームがまだありません",
   "diagnosticsNotRfLog": "最後の RF ログフレームをデコードできませんでした",
   "diagnosticsNotGrpTxt": "このパケットはグループテキストではありません。公開チャンネルで送信して再試行してください。",
@@ -2159,8 +2147,8 @@
   "networksApplyBodyShared": "この無線機を {summary} に切り替えます。",
   "networksApplyBodyIsolated": "この無線機を {summary} に切り替えます。元に戻すまで公開メッシュは聞こえなくなります。",
   "networksApplyConfirm": "適用",
-  "networksApplied": "適用しました。",
-  "networksApplyFailed": "適用できません: {error}",
+  "networksApplied": "ネットワークを適用しました。",
+  "networksApplyFailed": "ネットワークを適用できませんでした: {error}",
   "networksCurrent": "このMeshCore 無線機はこのネットワークです",
   "networksDelete": "ネットワークを削除",
   "networksDeleteTitle": "{name} を削除しますか?",
@@ -2191,7 +2179,8 @@
   "placeImportOutOfRange": "この緯度経度は地球上の位置ではありません。",
   "placeImportLabelCut": "名前が報告に載る長さを超えていたため、短くしました。",
   "placeSent": "タグ付けしました。期限が来ると自動で消えます。",
-  "placeBudgetRefused": "直近1時間に {n} 件送信しました。次は {time} に送れます。",
+
+  "placeSendFailed": "MeshCore 無線機が受け付けませんでした。何も送信していません。",  "placeBudgetRefused": "直近1時間に {n} 件送信しました。次は {time} に送れます。",
   "placeNoIdentity": "先にMeshCore 無線機に接続してください。場所はあなたの名前でタグ付けされます。",
   "placeLabelEmpty": "場所には短い言葉が必要です。",
   "placeLabelTooLong": "ラベルは60文字までです。",
@@ -2217,6 +2206,9 @@
   "placeFenceMade": "作成しました。一覧に {n} 件あります。",
   "placeDirections": "経路",
   "placeDirectionsCopied": "座標をコピーしました",
+  "placeRemove": "地図から削除",
+  "placeRemoveTitle": "この場所を削除しますか？",
+  "placeRemoveBody": "「{name}」を地図から削除します。報告自体はメッシュ上に残るため、他の人には見えます。",
   "placeShareAddress": "住所を共有",
   "placeShareSubject": "メッシュ上の地点",
   "placeShareFailed": "住所を引き受けるアプリがありません。",
@@ -2253,7 +2245,8 @@
   "failurePairingFailed": "ペアリングが完了しませんでした。無線機の画面に表示された PIN を入力し（画面のない無線機は 123456）、再試行してください。",
   "failureStalePairing": "無線機はこのペアリングを保持していません。Android の Bluetooth 設定で削除し、無線機の電源を入れ直してから再ペアリングしてください。",
   "failurePairingNotKept": "無線機はペアリングできましたが、次の接続で暗号化できず、ペアリングが保存されていません。電源を入れ直して再ペアリングしてください。繰り返す場合は無線機側の問題です。",
-  "failureServiceMissing": "このデバイスは MeshCore サービスを公開していないため、MeshCore 無線機ではない可能性があります。",
+
+  "connectForgetRadio": "この無線機を忘れてやり直す",  "failureServiceMissing": "このデバイスは MeshCore サービスを公開していないため、MeshCore 無線機ではない可能性があります。",
   "failureCharacteristicMissing": "無線機のリンクに、アプリが必要とするキャラクタリスティックがありません。ファームウェアがこのアプリの想定より古い可能性があります。",
   "failureMtuTooSmall": "この無線機のリンクは {mtu} バイトで、1フレームには {need} バイト必要です。小さい値を要求するファームウェアもあるため、この無線機は最大サイズのフレームを運べません。ファームウェアを新しくするか、再接続してください。",
   "failureFrameTruncated": "メッセージの一部が届きませんでした。件数は診断ページにあります。",
@@ -2319,7 +2312,7 @@
   "degradedBatteryCritical": "無線機の電池残量が少なく、送信が途中で切れる可能性があります。長い送信の前に充電してください。",
   "degradedRadioAbsent": "無線機が接続されていません。受信済みの内容は読めます。送信・テレメトリ・プレイスは無線機が接続するまで待機します。",
   "degradedRadioSilent": "無線機はペアリングされていますが応答しません。直前の要求は実行済みの可能性があります。再試行の前に無線機を確認してください。",
-  "degradedNoLocation": "位置情報が無効のため、距離・方位・場所のタグの基準がありません。それ以外は動作します。",
+  "degradedNoLocation": "位置情報が無効のため、距離・方位・場所のタグを計算できません。それ以外は動作します。",
   "degradedMapOffline": "地図タイルを取得できません。同梱のベースマップと保存済みのタイルは表示されます。",
   "sosTitle": "緊急",
   "sosEntryTooltip": "緊急警報",
@@ -2379,7 +2372,7 @@
   "checkinWatching": "応答待ち",
   "checkinOverdue": "期限切れ。期限を過ぎても返事がありません。",
   "checkinAnsweredDirect": "応答あり（直接メッセージ）。",
-  "checkinAnsweredChannel": "チャンネルで応答がありました（名前だけで、鍵による確認はありません）。",
+  "checkinAnsweredChannel": "チャンネルで名前だけの応答がありました。アプリは相手を証明できません。",
   "checkinSent": "チェックインを送信しました。繰り返しはしません。",
   "checkinNeedsRadio": "チェックインにはMeshCore 無線の接続と無線の名前が必要です。",
   "photoAnnounceLoad": "受信 · {n} パケット",
@@ -2404,7 +2397,7 @@
   "mediaSend": "送信",
   "mediaRetrySend": "再試行",
   "mediaClose": "閉じる",
-  "mediaFullPictureOnChannel": "写真は小さなプレビューで通知され、希望した1人にのみ送信されます。チャンネルにブロードキャストされることはありません。",
+  "mediaFullPictureOnChannel": "写真は小さなプレビューで通知され、希望した一人にだけ送られます。このモードではチャンネルに同報されません。",
   "mediaOffOnPublic": "パブリックチャンネルではメディアは送信できません。プライベートなチャンネルで送ってください。",
   "mediaPayloadUnusable": "送信する内容がありません。",
   "mediaChannelUnknown": "チャンネルが選択されていないため、送信先がありません。",
@@ -2527,7 +2520,7 @@
   "chatSearchNoResults": "「{query}」に一致するメッセージはありません。",
   "chatSearchHidden": "{count, plural, other{ブロックにより{count}件の一致を非表示}}",
   "chatSearchTruncated": "最新の{count}件を表示しています。絞り込むと残りを確認できます。",
-  "chatSearchRetention": "この端末は最新の{cap}件を保持するため、それより古いメッセージは検索されません。",
+  "chatSearchRetention": "この端末は会話ごとに最新 {cap} 件を保持するため、それより古いものは検索されません。",
   "chatSearchDm": "ダイレクトメッセージ",
   "chatUnread": "{count, plural, other{未読{count}件}}",
   "blockedKeysTitle": "ブロックした相手",
@@ -2778,6 +2771,7 @@
   "mediaReachUnknown": "到達範囲はMeshCore 無線機のスコープ次第で、まだ報告されていません。写真は受信確認されません。",
   "deviceContactsSection": "連絡先テーブル",
   "autoAddIntro": "どのノードを保持するかはMeshCore 無線機が決めます。これはアプリではなく無線機の設定です。",
+  "autoAddFullDropsDms": "表がいっぱいで、MeshCore 無線機は最も古い項目を上書きしていません。まだ会っていない無線機は追加できないため、その相手からのダイレクトメッセージはアプリに届く前に破棄されます。",
   "autoAddOverwriteOldest": "満杯なら最も古いものを置き換える",
   "autoAddOverwriteOldestHint": "お気に入りは置き換えられません。",
   "autoAddChat": "チャットノード",
@@ -2804,15 +2798,15 @@
   "nodeShareContactHint": "リンクをコピーします。",
   "nodeShareContactFailed": "MeshCore 無線機が連絡先を返しませんでした。",
   "shareLinkSheetTitle": "連絡先リンク",
-  "shareLinkCopied": "コピーしました。",
+  "shareLinkCopied": "コピーしました。このリンクには無線機の公開鍵と、最後に通知した位置が含まれます。",
   "deviceContactsImport": "リンクを取り込む",
   "deviceContactsImportHint": "meshcore:// リンクを貼り付け",
   "deviceContactsImportBad": "連絡先リンクではありません。",
   "deviceContactsImportDone": "送信済み。無線機が確認",
   "diagnosticsRestartRadio": "無線機を再起動",
   "diagnosticsRestartConfirm": "この無線機を今すぐ再起動しますか？起動の間リンクは数秒切れ、無線機に溜まっていたものは失われます。",
-  "diagnosticsRestartSent": "再起動を送信。接続は切れます",
-  "diagnosticsRestartNoReply": "再起動を送信。確認なし",
+  "diagnosticsRestartSent": "再起動を送信しました。接続は切れます。",
+  "diagnosticsRestartNoReply": "再起動を送信しましたが、無線機は確認していません。",
   "settingsSecuritySection": "MeshCore 無線機へのアクセス",
   "settingsPinIntro": "ペアリングPINは、この無線機への新しいBluetoothペアリングを制限します。接続済み端末の一覧は無線機側が保持します。",
   "settingsPinCurrent": "ペアリングPIN",
@@ -3013,12 +3007,6 @@
   "elevationEmpty": "まだ誰も高度を報告していません。センサーを持つ相手に問い合わせるか、広告を待ってください。",
   "mapOverlaysTitle": "レイヤー",
   "connectTitle": "MeshCore 無線機に接続",
-  "radioSwitchTitle": "ペアリング済みの無線機",
-  "radioSwitchCurrent": "使用中",
-  "radioSwitchAction": "切り替え",
-  "radioSwitchDone": "{name} に切り替えています。",
-  "radioSwitchSame": "その無線機はすでに使用中です。",
-  "radioSwitchWaiting": "切り替えませんでした。応答待ちのメッセージがあり、その応答は送信した無線機に属します。",
   "mapKeyTitle": "地図の凡例",
   "mapKeyRepeater": "中継機",
   "mapKeyClient": "クライアント無線機",
@@ -3028,6 +3016,8 @@
   "mapKeyGeofence": "設定したフェンス",
   "mapKeyTrail": "自分の軌跡",
   "mapKeyMessage": "直前にメッセージを送ったノード",
+  "mapKeySelfReach": "自分の無線機が届くおよその距離",
+  "mapSelfReachLabel": "約 {km} km",
   "mapKeyDensity": "セルあたりのノード数",
   "mapMessageBubble": "{name} からメッセージが届きました",
   "mapDensityShow": "セルごとのノード密度",
@@ -3046,7 +3036,7 @@
       }
     }
   },
-  "mapDensityCellSize": "セル: {size} あたりのノード数",
+  "mapDensityCellSize": "セル: {size} のセルあたりのノード数",
   "actionReplyMention": "{name} に返信",
   "actionQuote": "このメッセージを引用",
   "actionReact": "リアクション",
@@ -3086,7 +3076,7 @@
       }
     }
   },
-  "geofenceReshapeGone": "そのフェンスはありません",
+  "geofenceReshapeGone": "そのフェンスは削除されました。",
   "mediaReceivedForeign": "このビルドが対応していないコーデックで {n} 件届いたため、ここには表示できません。",
   "@mediaReceivedForeign": {
     "placeholders": {
@@ -3140,7 +3130,7 @@
     }
   },
   "mapsEtaUnknown": "残り時間を計算中",
-  "eventContactBatch": "MeshCore 無線機の連絡先が読み込まれました · {count} 件",
+  "eventContactBatch": "MeshCore 無線機の連絡先テーブルを読み込みました · {count} 件",
   "@eventContactBatch": {
     "placeholders": {
       "count": {

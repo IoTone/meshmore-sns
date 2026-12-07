@@ -62,7 +62,7 @@ class AppLocalizationsEn extends AppLocalizations {
       one: '1 known',
       zero: '0 known',
     );
-    return '$_temp0 · contacts $contacts';
+    return '$_temp0 · MeshCore radio\'s table $contacts';
   }
 
   @override
@@ -319,60 +319,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dashboardDevice => 'Device';
 
   @override
-  String get deviceMgrTitle => 'DEVICE';
-
-  @override
-  String get deviceMgrNoPair => 'No device paired';
-
-  @override
-  String get deviceMgrStateConnected => 'CONNECTED';
-
-  @override
-  String get deviceMgrStateConnecting => 'CONNECTING…';
-
-  @override
-  String get deviceMgrStateReconnecting => 'RECONNECTING…';
-
-  @override
-  String get deviceMgrStateDisconnected => 'DISCONNECTED';
-
-  @override
-  String get deviceMgrStateFailed => 'FAILED';
-
-  @override
-  String get deviceMgrDisconnect => 'Disconnect';
-
-  @override
-  String get deviceMgrReconnect => 'Reconnect';
-
-  @override
-  String get deviceMgrForget => 'Forget';
-
-  @override
-  String get deviceMgrPick => 'PICK A DEVICE';
-
-  @override
-  String get deviceMgrScan => 'Scan';
-
-  @override
-  String get deviceMgrStopScan => 'Stop';
-
-  @override
-  String get deviceMgrScanHint =>
-      'Tap Scan to look for nearby MeshCore devices. When two are in range, pick the one you want.';
-
-  @override
-  String deviceMgrScanFailed(String message) {
-    return 'Scan failed: $message';
-  }
-
-  @override
-  String get deviceMgrRecent => 'RECENTLY PAIRED';
-
-  @override
-  String get deviceMgrAgoNever => 'never';
-
-  @override
   String get deviceMgrAgoNow => 'just now';
 
   @override
@@ -389,9 +335,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String deviceMgrAgoDays(int n) {
     return '$n d ago';
   }
-
-  @override
-  String get deviceMgrPairNew => 'Pair a new MeshCore radio';
 
   @override
   String get pairTitle => 'Pair a MeshCore radio';
@@ -562,7 +505,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get termsLeavesBody =>
-      'Two things leave this device. What you send goes out over the MeshCore radio you are connected to: messages, positions and reactions. And the map asks a tile server for map squares, which tells that server roughly where you are looking. The map names the source it is using. Offline map packs are off by default and are fetched only after you turn them on. Nothing else leaves. Files you export are yours to place.';
+      'What you send goes out over the MeshCore radio you are connected to: messages, positions and reactions. The map asks a tile server for map squares, which tells that server roughly where you are looking, and it names the source it is using. Offline map packs are off by default and are fetched only after you turn them on. Three other things leave, each only when you ask for it: Directions hands the place to your phone\'s map app, the neural image codec is downloaded from huggingface.co, and the built-in docs are read from raw.githubusercontent.com. Nothing else leaves. Files you export are yours to place.';
 
   @override
   String get termsSectionPermissions => 'PERMISSIONS AND WHY';
@@ -700,7 +643,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get personalizationAudioMasterDisabled =>
-      'Disabled by \"visual + haptic only\"';
+      'Disabled by \"Visual + haptic only\"';
 
   @override
   String get personalizationAudioMasterEnabled =>
@@ -927,9 +870,9 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       favs,
       locale: localeName,
-      other: '$favs contacts',
-      one: '1 contact',
-      zero: '0 contacts',
+      other: '$favs favourites',
+      one: '1 favourite',
+      zero: '0 favourites',
     );
     return '$shown of $total shown · $inRange in range · $_temp0';
   }
@@ -1021,7 +964,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gridNeedsFix =>
-      'This view needs your own position. Waiting for a GPS fix (phone or device).';
+      'This view needs your position. Waiting for the phone or the MeshCore radio to report one.';
 
   @override
   String get gridViewElevation => 'Altitude';
@@ -1037,6 +980,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get elevationProfileTitle => 'MESHMORE :: ALTITUDE';
 
   @override
+  String elevationProfileSemantics(int low, int high, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count peers',
+      one: '1 peer',
+    );
+    return 'Altitudes from $low to $high metres, $_temp0.';
+  }
+
+  @override
   String get elevationProfileAltLabel => 'Altitude';
 
   @override
@@ -1047,7 +1001,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String elevationProfilePeers(int n) {
-    return '$n nodes tracked';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n nodes tracked',
+      one: '1 node tracked',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1407,8 +1367,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eventQueuedWaiting => 'messages are queued on the MeshCore radio';
 
   @override
-  String eventQueuedWaitingN(String count) {
-    return '$count messages are queued on the MeshCore radio';
+  String eventQueuedWaitingN(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages are queued on the MeshCore radio',
+      one: '1 message is queued on the MeshCore radio',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1478,7 +1444,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get chatRestoreFailed => 'Wrong passphrase or file';
+  String get chatRestoreFailed => 'That passphrase did not open the file.';
 
   @override
   String get diagnosticsPlaceStore => 'Places store';
@@ -1527,7 +1493,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get chatSendNotSent => 'Not sent: no MeshCore radio.';
+  String get chatSendNotSent =>
+      'Not sent. The MeshCore radio is not ready, or it refused the message.';
+
+  @override
+  String get dmSendNotSent => 'Not sent. The MeshCore radio is not connected.';
+
+  @override
+  String get dmWaitingForAck =>
+      'Not sent. The last message to this contact is still waiting for its answer, and the MeshCore radio can only hold one at a time.';
 
   @override
   String get chatSend => 'Send';
@@ -1539,7 +1513,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String chatBudgetTooLong(int over) {
-    return 'Too long by $over bytes. The MeshCore radio would cut the rest without telling you';
+    return 'Too long by $over bytes. The MeshCore radio would cut the rest without telling you.';
   }
 
   @override
@@ -1634,6 +1608,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get actionDeleteConfirmBody =>
       'This removes the row from your local history. MeshCore has no recall. The recipient still has it.';
+
+  @override
+  String get chatLinkOpenTitle => 'Open this link?';
+
+  @override
+  String chatLinkOpenBody(String url) {
+    return '$url\n\nIt opens in your browser, outside the app.';
+  }
+
+  @override
+  String get chatLinkOpen => 'Open';
 
   @override
   String get actionCancel => 'Cancel';
@@ -1995,7 +1980,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get weatherEmpty =>
-      'No nodes are reporting environment data yet.\nReadings appear as sensor-equipped nodes are polled. Enable \"Gather node telemetry\" in App settings.';
+      'No nodes are reporting environment data yet.\nReadings appear as sensor-equipped nodes are polled. Enable \"Fetch node temperature and altitude\" in App settings.';
 
   @override
   String get weatherSelfNoTelemetry =>
@@ -2356,6 +2341,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channelCreateTitle => 'New channel';
 
   @override
+  String get channelRemoveSection => 'Reset a channel';
+
+  @override
+  String get channelRemoveBody =>
+      'A slot always holds a channel, so this puts the slot back to the shared Public channel. The messages already on this phone stay.';
+
+  @override
+  String get channelRemoveAction => 'Reset';
+
+  @override
   String get channelCreateIntro =>
       'Name it, then say who should be able to read it.';
 
@@ -2438,7 +2433,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String channelsSetSnack(int idx) {
-    return 'Slot $idx saved';
+    return 'Channel $idx saved.';
   }
 
   @override
@@ -2472,10 +2467,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notifBodySos => 'Open the app to see the position.';
 
   @override
-  String get notifAlarmRunningBody => 'Alarm repeating. Open to stop.';
+  String notifBodySosAck(String name) {
+    return '$name answered your alarm.';
+  }
 
   @override
-  String get notifBodyFence => 'Noticed on the latest position fix.';
+  String notifBodySosSafe(String name) {
+    return '$name says they are safe.';
+  }
+
+  @override
+  String notifBodySosCheckin(String name) {
+    return '$name checked in.';
+  }
+
+  @override
+  String get notifAlarmRunningBody =>
+      'The alarm is still repeating. Open the app to stop it.';
+
+  @override
+  String get notifBodyFence =>
+      'This is based on the last position your phone reported, so it may have happened a little earlier.';
 
   @override
   String get settingsBatteryOptimisedTitle => 'Android may stop the link';
@@ -2535,7 +2547,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Notifications are silent in Android settings.';
 
   @override
-  String get notifMissingChannelBanner => 'Notification channel recreated.';
+  String get notifMissingChannelBanner =>
+      'Android had removed this app\'s notification settings, so they were set up again.';
 
   @override
   String get channelsKeyPublic => 'Public';
@@ -2585,7 +2598,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channelsHexCopy => 'Copy';
 
   @override
-  String get channelsHexCopied => 'Key copied';
+  String get channelsHexCopied =>
+      'Channel key copied. It is on the clipboard now, where other apps can read it.';
 
   @override
   String get channelsTagWeakShort =>
@@ -2631,7 +2645,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String channelsClearSnack(int idx) {
-    return 'Channel $idx reset to the public defaults';
+    return 'Channel $idx reset to the shared defaults.';
   }
 
   @override
@@ -2837,22 +2851,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deviceRadioRefused(String param, String code) {
-    return 'The MeshCore radio refused $param (error $code). Later writes were not sent.';
+    return 'The MeshCore radio refused $param (error $code). Nothing after it was sent.';
   }
 
   @override
   String deviceRadioSilent(String param) {
-    return 'No answer for $param within five seconds. The write may not have applied.';
+    return 'The MeshCore radio did not answer $param within five seconds, so the change may not have taken.';
   }
 
   @override
   String deviceRadioUnsupported(String param) {
-    return '$param is not in this firmware build.';
+    return 'This MeshCore radio\'s firmware does not have $param.';
   }
 
   @override
   String get deviceRadioUnknownState =>
-      'Cannot change MeshCore radio settings yet: this radio has not reported its path-hash size, so there is no value to undo back to.';
+      'This MeshCore radio has not said how it labels routes yet, so there is nothing to undo back to. Reconnect and try again.';
 
   @override
   String get deviceRadioRevert => 'Undo MeshCore radio change';
@@ -2861,7 +2875,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceRadioReverted => 'Previous operating point restored.';
 
   @override
-  String get deviceRadioRevertUnavailable => 'Undo is one use only.';
+  String get deviceRadioRevertUnavailable =>
+      'Undo works once. After that, set the value again by hand.';
 
   @override
   String get deviceRadioRevertFailed =>
@@ -2918,7 +2933,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceConnectFirst =>
-      'Connect a MeshCore radio first (Diagnostics & connect).';
+      'Connect a MeshCore radio first, in Settings under MeshCore radio connection.';
 
   @override
   String get deviceAdvertName => 'Advert name';
@@ -2957,47 +2972,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceToastNameEmpty => 'Enter a node name';
 
   @override
-  String get deviceToastNameSet => 'Name updated. Re-advertising to neighbours';
+  String get deviceToastNameSet =>
+      'Name updated. Neighbours will hear it on the next announcement.';
 
   @override
   String deviceToastSendFailed(String error) {
-    return 'Send failed: $error';
+    return 'The MeshCore radio did not take it: $error';
   }
 
   @override
   String get deviceToastNoDeviceYet =>
-      'Device hasn\'t reported yet. Try once linked';
+      'The MeshCore radio has not answered yet. Try again once it is connected.';
 
   @override
-  String get deviceToastNoGpsYet => 'Device has no location yet (no GPS fix)';
+  String get deviceToastNoGpsYet =>
+      'The MeshCore radio has not worked out where it is yet.';
 
   @override
   String get deviceToastLoadedDeviceLoc =>
-      'Loaded device location · tap Set advert location to broadcast';
+      'Loaded the MeshCore radio\'s position. Tap Set advert location to send it.';
 
   @override
-  String get deviceToastGettingPhoneFix => 'Getting phone GPS fix…';
+  String get deviceToastGettingPhoneFix => 'Getting your position…';
 
   @override
   String get deviceToastPhoneFixFailed =>
-      'Phone GPS fix failed (services off or timeout)';
+      'The phone could not get a position. Check that location is on, then try again.';
 
   @override
-  String get deviceToastNoFixReturned => 'No fix returned';
+  String get deviceToastNoFixReturned =>
+      'The phone did not get a position. Try again outdoors.';
 
   @override
   String get deviceToastGotPhoneLoc =>
-      'Got phone location · tap Set advert location to broadcast';
+      'Got your position. Tap Set advert location to send it.';
 
   @override
   String get deviceToastInvalidLatLon =>
-      'Enter valid lat (−90.90) and lon (−180.180)';
+      'Enter a latitude from -90 to 90 and a longitude from -180 to 180.';
 
   @override
-  String get deviceToastAdvertLocSet => 'Advert location set';
+  String get deviceToastAdvertLocSet =>
+      'The MeshCore radio will now announce this position.';
 
   @override
-  String get deviceToastInvalidRadio => 'Enter valid numbers for freq/BW/SF/CR';
+  String get deviceToastInvalidRadio =>
+      'Enter a frequency, a bandwidth, a spreading factor and a coding rate.';
 
   @override
   String get deviceLocPermDenied => 'Location permission needed';
@@ -3469,7 +3489,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get traceReset => 'Reset route';
 
   @override
-  String get traceResetDone => 'Route reset. The next message floods.';
+  String get traceResetDone =>
+      'Route cleared. The next message goes out to every MeshCore radio in range.';
 
   @override
   String get traceNoRepeaters =>
@@ -4185,7 +4206,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String diagnosticsSendFailed(String error) {
-    return 'The send failed: $error';
+    return 'The MeshCore radio did not take it: $error';
   }
 
   @override
@@ -4205,6 +4226,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diagnosticsErrorsNone => 'None recorded.';
 
   @override
+  String diagnosticsAgo(String age) {
+    return '$age ago';
+  }
+
+  @override
   String get diagnosticsSectionM6 => 'Channel-tail evidence';
 
   @override
@@ -4214,11 +4240,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diagnosticsExportFixture => 'Export fixture';
 
   @override
-  String get diagnosticsCopyFixture => 'Copy fixture JSON';
+  String get diagnosticsCopyFixture =>
+      'Copy fixture JSON (includes your own message text)';
 
   @override
-  String get diagnosticsFixtureCopied =>
-      'Copied. Save it under the protocol package\'s captured vectors.';
+  String get diagnosticsFixtureCopied => 'Copied.';
 
   @override
   String get diagnosticsNoRfLog => 'No RF-log frame captured yet';
@@ -4381,11 +4407,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get networksApplyConfirm => 'Apply';
 
   @override
-  String get networksApplied => 'Applied.';
+  String get networksApplied => 'The network was applied.';
 
   @override
   String networksApplyFailed(String error) {
-    return 'Could not apply: $error';
+    return 'The network was not applied: $error';
   }
 
   @override
@@ -4488,6 +4514,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get placeSent => 'Place tagged. It expires on its own.';
 
   @override
+  String get placeSendFailed =>
+      'The MeshCore radio did not take it. Nothing was sent.';
+
+  @override
   String placeBudgetRefused(int n, String time) {
     return 'You have sent $n in the last hour. The next one can go at $time.';
   }
@@ -4583,6 +4613,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get placeDirectionsCopied => 'Coordinates copied';
+
+  @override
+  String get placeRemove => 'Remove from the map';
+
+  @override
+  String get placeRemoveTitle => 'Remove this place?';
+
+  @override
+  String placeRemoveBody(String name) {
+    return '“$name” comes off your map. The report stays on the mesh, so someone else can still see it.';
+  }
 
   @override
   String get placeShareAddress => 'Share the address';
@@ -4707,6 +4748,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get failurePairingNotKept =>
       'The MeshCore radio paired but could not encrypt on the next connection, so the pairing is not kept. Power-cycle it and pair again. If it repeats, the fault is in the radio.';
+
+  @override
+  String get connectForgetRadio => 'Forget this MeshCore radio and start again';
 
   @override
   String get failureServiceMissing =>
@@ -4870,7 +4914,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get degradedNoLocation =>
-      'Location is off, so distances, bearings and place tags have no fix. Everything else works.';
+      'Location is off, so distances, bearings and place tags cannot be worked out. Everything else works.';
 
   @override
   String get degradedMapOffline =>
@@ -5071,7 +5115,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get checkinAnsweredChannel =>
-      'Answered on the channel by name only, not by their key.';
+      'Answered on the channel by name only, so the app cannot prove who it was.';
 
   @override
   String get checkinSent => 'Check-in sent. Nothing repeats.';
@@ -5164,7 +5208,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mediaFullPictureOnChannel =>
-      'A picture is announced with one small preview and then sent to one person who asks for it. It is never broadcast to a channel.';
+      'A picture is announced with one small preview and then sent to one person who asks for it. In this mode it is not broadcast to a channel.';
 
   @override
   String get mediaOffOnPublic =>
@@ -5583,7 +5627,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String chatSearchRetention(int cap) {
-    return 'This device keeps the newest $cap messages, so older ones are not searched.';
+    return 'This device keeps the newest $cap messages in each conversation, so older ones are not searched.';
   }
 
   @override
@@ -6352,6 +6396,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The MeshCore radio decides which nodes it keeps. These are its settings, not the app\'s.';
 
   @override
+  String get autoAddFullDropsDms =>
+      'The table is full and the MeshCore radio is not overwriting the oldest entry, so a radio it has not met cannot be added. A direct message from one is dropped before the app sees it.';
+
+  @override
   String get autoAddOverwriteOldest => 'Replace the oldest when full';
 
   @override
@@ -6438,7 +6486,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareLinkSheetTitle => 'Contact link';
 
   @override
-  String get shareLinkCopied => 'Copied.';
+  String get shareLinkCopied =>
+      'Copied. The link carries this MeshCore radio\'s public key and the position it last announced.';
 
   @override
   String get deviceContactsImport => 'Import a link';
@@ -6460,10 +6509,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Restart this MeshCore radio now? The link drops for a few seconds while it boots, and anything queued on it is lost.';
 
   @override
-  String get diagnosticsRestartSent => 'Restart sent, link will drop';
+  String get diagnosticsRestartSent =>
+      'Restart sent. The connection will drop.';
 
   @override
-  String get diagnosticsRestartNoReply => 'Restart sent, not confirmed';
+  String get diagnosticsRestartNoReply =>
+      'Restart sent, but the MeshCore radio did not confirm it.';
 
   @override
   String get settingsSecuritySection => 'MeshCore radio access';
@@ -6827,28 +6878,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectTitle => 'Connect a MeshCore radio';
 
   @override
-  String get radioSwitchTitle => 'Paired radios';
-
-  @override
-  String get radioSwitchCurrent => 'In use';
-
-  @override
-  String get radioSwitchAction => 'Switch';
-
-  @override
-  String radioSwitchDone(String name) {
-    return 'Switching to $name.';
-  }
-
-  @override
-  String get radioSwitchSame =>
-      'That MeshCore radio is already the one in use.';
-
-  @override
-  String get radioSwitchWaiting =>
-      'Not switched. A message is still waiting for an answer, and that answer belongs to the MeshCore radio it was sent on.';
-
-  @override
   String get mapKeyTitle => 'Map key';
 
   @override
@@ -6865,6 +6894,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mapKeyReach => 'How far away we heard a peer';
+
+  @override
+  String get mapKeySelfReach => 'How far your own MeshCore radio should reach';
+
+  @override
+  String mapSelfReachLabel(String km) {
+    return '~$km km';
+  }
 
   @override
   String get mapKeyDensity => 'Nodes per cell';
@@ -6935,7 +6972,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String mapDensityCellSize(String size) {
-    return 'Cells: nodes per $size';
+    return 'Cells: nodes per $size cell';
   }
 
   @override
@@ -6998,7 +7035,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get geofenceReshapeGone => 'That fence is gone';
+  String get geofenceReshapeGone => 'That fence has been deleted.';
 
   @override
   String mediaReceivedForeign(int n) {
@@ -7038,6 +7075,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventContactBatch(int count) {
-    return 'the MeshCore radio\'s contact table loaded · $count contacts';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count contacts',
+      one: '1 contact',
+    );
+    return 'the MeshCore radio\'s contact table loaded · $_temp0';
   }
 }

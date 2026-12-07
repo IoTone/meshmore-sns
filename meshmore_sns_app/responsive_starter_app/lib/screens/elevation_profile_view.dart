@@ -88,6 +88,21 @@ class _ElevationProfileViewState extends State<ElevationProfileView>
     });
   }
 
+  @override
+  void didUpdateWidget(ElevationProfileView old) {
+    super.didUpdateWidget(old);
+    // The shell keeps this view alive across a tab switch, so `initState` does
+    // not run again: a reader who turns "Remove animations" on while the grid
+    // is open kept the scan line running under a setting that promises it
+    // stops, and one who turns it off kept a frozen line.
+    if (old.reduceMotion == widget.reduceMotion) return;
+    if (widget.reduceMotion) {
+      _scan.stop();
+    } else if (!_scan.isAnimating) {
+      _scan.repeat();
+    }
+  }
+
   /// The polling indicator's reset. Held so a view that is closed before it
   /// fires cannot leave a timer behind: a delayed future that touches
   /// `setState` after disposal is a leak the harness (and a real device) sees.
@@ -220,7 +235,19 @@ class _ElevationProfileViewState extends State<ElevationProfileView>
                   // leaving only the parent Scaffold's banner visible.
                   // SizedBox.expand gives it the body's full constraints
                   // so the painter has somewhere to draw.
-                  return SizedBox.expand(
+                  // The chart is a painted picture with no text of its own,
+                  // and it is the only place the per-peer altitude spread is
+                  // drawn. One sentence states the range and the count.
+                  final List<double> alts = <double>[
+                    for (final DiscoveredNode n in peers)
+                      if (peerAlt[n.pubKeyHex] case final double a) a,
+                  ]..sort();
+                  return Semantics(
+                    label: alts.isEmpty
+                        ? l.elevationProfileTitle
+                        : l.elevationProfileSemantics(
+                            alts.first.round(), alts.last.round(), alts.length),
+                    child: SizedBox.expand(
                     child: CustomPaint(
                       painter: _ElevationProfilePainter(
                         type: context.skin.type,
@@ -253,6 +280,7 @@ class _ElevationProfileViewState extends State<ElevationProfileView>
                         format: context.formatPrefs,
                       ),
                     ),
+                  ),
                   );
                 },
               ),
@@ -464,6 +492,16 @@ class _ElevationProfilePainter extends CustomPainter {
 
   final double? selfAltMeters;
   final List<DiscoveredNode> peers;
+
+  /// One Paint per job, reused across the peer loop. The scan line animates, so
+  /// this painter repaints every frame while it runs, and a Paint per marker per
+  /// frame is three allocations per peer per frame on a mesh with hundreds.
+  final Paint _markerFill = Paint();
+  final Paint _markerRope = Paint()..strokeWidth = 1.0;
+  final Paint _pipFill = Paint();
+  final Paint _pipRing = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 0.8;
 
   /// R45+1 — resolved altitude per peer (keyed by pubKeyHex). Falls
   /// back through advert → telemetry cache → null in the caller; the
@@ -842,7 +880,7 @@ class _ElevationProfilePainter extends CustomPainter {
   void _drawPeerMarker(Canvas canvas, Offset at, DiscoveredNode n,
       {required bool isUnknownAlt, double groundY = 0}) {
     final Color base = n.type == 2 ? accent : warn;
-    final Paint fill = Paint()..color = base;
+    final Paint fill = _markerFill..color = base;
     if (n.type == 2) {
       // Repeater = triangle.
       const double s = 5.0;
@@ -858,9 +896,7 @@ class _ElevationProfilePainter extends CustomPainter {
     // Faint vertical "rope" from the marker to the ground for
     // known-altitude peers, so the height-above-horizon reads.
     if (!isUnknownAlt) {
-      final Paint rope = Paint()
-        ..color = base.withValues(alpha: .3)
-        ..strokeWidth = 1.0;
+      final Paint rope = _markerRope..color = base.withValues(alpha: .3);
       // To the ground, not to a fixed 200 px below the marker: on a short
       // viewport the rope hung in mid-air and on a tall one it stopped short of
       // the axis it is meant to reach.
@@ -869,15 +905,11 @@ class _ElevationProfilePainter extends CustomPainter {
     }
     // Star pip for favourite, dot for known.
     if (favPubKeys.contains(n.pubKeyHex)) {
-      canvas.drawCircle(at + const Offset(0, -8), 1.6, Paint()..color = warn);
+      canvas.drawCircle(
+          at + const Offset(0, -8), 1.6, _pipFill..color = warn);
     } else if (knownPubKeys.contains(n.pubKeyHex)) {
       canvas.drawCircle(
-          at + const Offset(0, -8),
-          1.6,
-          Paint()
-            ..color = accent
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 0.8);
+          at + const Offset(0, -8), 1.6, _pipRing..color = accent);
     }
   }
 

@@ -19,7 +19,7 @@
       }
     }
   },
-  "dashboardKnownAndContacts": "{n, plural, =0{0 known} =1{1 known} other{{n} known}} · contacts {contacts}",
+  "dashboardKnownAndContacts": "{n, plural, =0{0 known} =1{1 known} other{{n} known}} · MeshCore radio's table {contacts}",
   "@dashboardKnownAndContacts": {
     "description": "One line on the dashboard: how many nodes the app knows, and the radio's own contact table. One localised sentence rather than fragments joined with literal separators.",
     "placeholders": {
@@ -163,30 +163,6 @@
   "actionRetry": "Retry",
   "actionRetrySend": "Retry",
   "dashboardDevice": "Device",
-  "deviceMgrTitle": "DEVICE",
-  "deviceMgrNoPair": "No device paired",
-  "deviceMgrStateConnected": "CONNECTED",
-  "deviceMgrStateConnecting": "CONNECTING…",
-  "deviceMgrStateReconnecting": "RECONNECTING…",
-  "deviceMgrStateDisconnected": "DISCONNECTED",
-  "deviceMgrStateFailed": "FAILED",
-  "deviceMgrDisconnect": "Disconnect",
-  "deviceMgrReconnect": "Reconnect",
-  "deviceMgrForget": "Forget",
-  "deviceMgrPick": "PICK A DEVICE",
-  "deviceMgrScan": "Scan",
-  "deviceMgrStopScan": "Stop",
-  "deviceMgrScanHint": "Tap Scan to look for nearby MeshCore devices. When two are in range, pick the one you want.",
-  "deviceMgrScanFailed": "Scan failed: {message}",
-  "@deviceMgrScanFailed": {
-    "placeholders": {
-      "message": {
-        "type": "String"
-      }
-    }
-  },
-  "deviceMgrRecent": "RECENTLY PAIRED",
-  "deviceMgrAgoNever": "never",
   "deviceMgrAgoNow": "just now",
   "deviceMgrAgoMinutes": "{n} min ago",
   "@deviceMgrAgoMinutes": {
@@ -212,7 +188,6 @@
       }
     }
   },
-  "deviceMgrPairNew": "Pair a new MeshCore radio",
   "pairTitle": "Pair a MeshCore radio",
   "pairStepOf": "Step {step} of {total}",
   "@pairStepOf": {
@@ -292,7 +267,7 @@
   "termsSectionLocal": "WHAT STAYS ON THIS DEVICE",
   "termsLocalBody": "Messages, contacts, channels and settings are stored on this device. Message history, places, the movement trail and geofences are encrypted with a key this phone holds and cannot export. Coverage cells and the last day of channel activity are kept too, so the map and the activity report survive a restart: they are not encrypted, and Delete everything removes them with the rest. Cloud backup and device transfer are off for everything, so a new phone does not silently inherit it. Deleting the app deletes that data.",
   "termsSectionLeaves": "WHAT LEAVES THE DEVICE",
-  "termsLeavesBody": "Two things leave this device. What you send goes out over the MeshCore radio you are connected to: messages, positions and reactions. And the map asks a tile server for map squares, which tells that server roughly where you are looking. The map names the source it is using. Offline map packs are off by default and are fetched only after you turn them on. Nothing else leaves. Files you export are yours to place.",
+  "termsLeavesBody": "What you send goes out over the MeshCore radio you are connected to: messages, positions and reactions. The map asks a tile server for map squares, which tells that server roughly where you are looking, and it names the source it is using. Offline map packs are off by default and are fetched only after you turn them on. Three other things leave, each only when you ask for it: Directions hands the place to your phone's map app, the neural image codec is downloaded from huggingface.co, and the built-in docs are read from raw.githubusercontent.com. Nothing else leaves. Files you export are yours to place.",
   "termsSectionPermissions": "PERMISSIONS AND WHY",
   "termsPermissionsBody": "Bluetooth connects to the MeshCore radio. Location is used for your own position and, on older Android, to allow a Bluetooth scan. Notifications are used for messages that arrive while the app is in the background. Refusing any of them leaves the app usable without a radio.",
   "termsSectionRetention": "HOW MUCH IS KEPT",
@@ -360,7 +335,7 @@
   "personalizationVisualHapticOnlySubtitle": "Alerts by vibration only",
   "personalizationAudioAlerts": "AUDIO ALERTS",
   "personalizationAudioMaster": "Audio alerts",
-  "personalizationAudioMasterDisabled": "Disabled by \"visual + haptic only\"",
+  "personalizationAudioMasterDisabled": "Disabled by \"Visual + haptic only\"",
   "personalizationAudioMasterEnabled": "On by default. Augmentation only",
   "personalizationCueVolume": "Cue volume",
   "personalizationCueVolumeSubtitle": "{percent} % of the phone's media volume",
@@ -459,7 +434,7 @@
   "nodesDist500m": "≤ 500 m",
   "nodesDist5km": "≤ 5 km",
   "nodesDist25km": "≤ 25 km",
-  "nodesStatusReady": "{shown} of {total} shown · {inRange} in range · {favs, plural, =0{0 contacts} =1{1 contact} other{{favs} contacts}}",
+  "nodesStatusReady": "{shown} of {total} shown · {inRange} in range · {favs, plural, =0{0 favourites} =1{1 favourite} other{{favs} favourites}}",
   "@nodesStatusReady": {
     "placeholders": {
       "shown": {
@@ -510,15 +485,24 @@
   "gridViewPicker": "View",
   "gridZoomWider": "Wider (zoom out)",
   "gridZoomTighter": "Tighter (zoom in)",
-  "gridNeedsFix": "This view needs your own position. Waiting for a GPS fix (phone or device).",
+  "gridNeedsFix": "This view needs your position. Waiting for the phone or the MeshCore radio to report one.",
   "gridViewElevation": "Altitude",
   "fujiLegendTitle": "ALTITUDE",
   "fujiLegendAutoQuery": "Altitudes arrive slowly. Tap the box to ask again.",
   "elevationProfileTitle": "MESHMORE :: ALTITUDE",
-  "elevationProfileAltLabel": "Altitude",
+
+  "elevationProfileSemantics": "Altitudes from {low} to {high} metres, {count, plural, =1{1 peer} other{{count} peers}}.",
+  "@elevationProfileSemantics": {
+    "description": "Screen-reader description of the elevation chart, which is a painted picture with no text of its own.",
+    "placeholders": {
+      "low": {"type": "int"},
+      "high": {"type": "int"},
+      "count": {"type": "int"}
+    }
+  },  "elevationProfileAltLabel": "Altitude",
   "elevationProfileMeLabel": "Me",
   "elevationProfileUnknownLabel": "altitude unknown",
-  "elevationProfilePeers": "{n} nodes tracked",
+  "elevationProfilePeers": "{n, plural, =1{1 node tracked} other{{n} nodes tracked}}",
   "@elevationProfilePeers": {
     "placeholders": {
       "n": {
@@ -823,11 +807,11 @@
     }
   },
   "eventQueuedWaiting": "messages are queued on the MeshCore radio",
-  "eventQueuedWaitingN": "{count} messages are queued on the MeshCore radio",
+  "eventQueuedWaitingN": "{count, plural, =1{1 message is queued on the MeshCore radio} other{{count} messages are queued on the MeshCore radio}}",
   "@eventQueuedWaitingN": {
     "placeholders": {
       "count": {
-        "type": "String"
+        "type": "int"
       }
     }
   },
@@ -865,7 +849,7 @@
   "chatRestorePassphrase": "Passphrase for the export",
   "chatRestoreConfirm": "Restore",
   "chatRestoreDone": "{count, plural, =1{1 message restored} other{{count} messages restored}}",
-  "chatRestoreFailed": "Wrong passphrase or file",
+  "chatRestoreFailed": "That passphrase did not open the file.",
   "@chatRestoreDone": {
     "placeholders": {
       "count": {
@@ -902,10 +886,18 @@
       }
     }
   },
-  "chatSendNotSent": "Not sent: no MeshCore radio.",
-  "chatSend": "Send",
+  "chatSendNotSent": "Not sent. The MeshCore radio is not ready, or it refused the message.",
+
+  "dmSendNotSent": "Not sent. The MeshCore radio is not connected.",
+
+  "dmWaitingForAck": "Not sent. The last message to this contact is still waiting for its answer, and the MeshCore radio can only hold one at a time.",
+  "@dmWaitingForAck": {
+    "description": "Shown when the keyboard send action is used while an earlier direct message to the same contact is unsettled."
+  },  "@dmSendNotSent": {
+    "description": "Shown when a direct message produced no row: the radio is not ready, or the in-flight ceiling is reached."
+  },  "chatSend": "Send",
   "chatBudgetNear": "Nearly at the limit: the MeshCore radio counts its own name in these bytes",
-  "chatBudgetTooLong": "Too long by {over} bytes. The MeshCore radio would cut the rest without telling you",
+  "chatBudgetTooLong": "Too long by {over} bytes. The MeshCore radio would cut the rest without telling you.",
   "@chatBudgetTooLong": {
     "placeholders": {
       "over": {
@@ -981,6 +973,17 @@
   "actionCopied": "Copied to clipboard",
   "actionDeleteConfirmTitle": "Delete this message locally?",
   "actionDeleteConfirmBody": "This removes the row from your local history. MeshCore has no recall. The recipient still has it.",
+  "chatLinkOpenTitle": "Open this link?",
+  "chatLinkOpenBody": "{url}\n\nIt opens in your browser, outside the app.",
+  "@chatLinkOpenBody": {
+    "description": "The confirmation before a link in a message opens in the browser. The URL is shown in full so the reader can see where it goes.",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "chatLinkOpen": "Open",
   "actionCancel": "Cancel",
   "actionDelete": "Delete",
   "nodeDetailSelf": "Your own node.",
@@ -1221,7 +1224,7 @@
   "wxCondStorm": "Storm",
   "wxCondHeat": "Hot",
   "wxCondCold": "Cold",
-  "weatherEmpty": "No nodes are reporting environment data yet.\nReadings appear as sensor-equipped nodes are polled. Enable \"Gather node telemetry\" in App settings.",
+  "weatherEmpty": "No nodes are reporting environment data yet.\nReadings appear as sensor-equipped nodes are polled. Enable \"Fetch node temperature and altitude\" in App settings.",
   "weatherSelfNoTelemetry": "This device hasn't returned telemetry yet. Make sure you're connected, then reopen this view.",
   "weatherSelfNoEnv": "Environment telemetry isn't supported by this device's firmware.\nIt reported: {types}.\nThe sensor (e.g. The T1000-E's BME280) needs a MeshCore sensor build. The standard build sends only battery and GPS. This is the device, not a setting.",
   "@weatherSelfNoEnv": {
@@ -1505,7 +1508,19 @@
   "channelsOfflineHint": "Connect a MeshCore radio (Diagnostics) to edit channels.",
   "channelCreateCreated": "Channel created.",
   "channelCreateTitle": "New channel",
-  "channelCreateIntro": "Name it, then say who should be able to read it.",
+
+  "channelRemoveSection": "Reset a channel",
+  "@channelRemoveSection": {
+    "description": "Section in the add-a-channel sheet that lists the channels already configured, so removing one is in the same menu as adding one."
+  },
+  "channelRemoveBody": "A slot always holds a channel, so this puts the slot back to the shared Public channel. The messages already on this phone stay.",
+  "@channelRemoveBody": {
+    "description": "Explains what removing a channel does and does not do."
+  },
+  "channelRemoveAction": "Reset",
+  "@channelRemoveAction": {
+    "description": "The action on a configured channel row in the remove section."
+  },  "channelCreateIntro": "Name it, then say who should be able to read it.",
   "channelCreateNameHint": "e.g. Basecamp",
   "channelCreateNameKeyedTitle": "Anyone who knows the name",
   "channelCreateNameKeyedBody": "The key comes from the name, so every MeshCore radio that types the same name joins. Nothing else can read it.",
@@ -1555,7 +1570,7 @@
     }
   },
   "channelsEdit": "Edit",
-  "channelsSetSnack": "Slot {idx} saved",
+  "channelsSetSnack": "Channel {idx} saved.",
   "@channelsSetSnack": {
     "placeholders": {
       "idx": {
@@ -1597,11 +1612,38 @@
     "description": "OS notification title for an SOS or its acknowledgement."
   },
   "notifBodySos": "Open the app to see the position.",
-  "notifAlarmRunningBody": "Alarm repeating. Open to stop.",
+  "notifBodySosAck": "{name} answered your alarm.",
+  "@notifBodySosAck": {
+    "description": "OS notification body for an acknowledgement of an SOS. The wire form is [ACK:<id>] <callsign> <words>; the lock screen shows a sentence instead.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifBodySosSafe": "{name} says they are safe.",
+  "@notifBodySosSafe": {
+    "description": "OS notification body for a safe message. The wire form is [SAFE:<id>] <callsign>.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifBodySosCheckin": "{name} checked in.",
+  "@notifBodySosCheckin": {
+    "description": "OS notification body for a check-in. The wire form carries coordinates, which the lock screen must not publish.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifAlarmRunningBody": "The alarm is still repeating. Open the app to stop it.",
   "@notifAlarmRunningBody": {
     "description": "Ongoing notification shown while an SOS is running."
   },
-  "notifBodyFence": "Noticed on the latest position fix.",
+  "notifBodyFence": "This is based on the last position your phone reported, so it may have happened a little earlier.",
   "@notifBodyFence": {
     "description": "OS notification body for a fence crossing. States the limit: fences are evaluated against the position fixes the app already has, so a crossing can lag the walk."
   },
@@ -1665,7 +1707,7 @@
   "@notifQuietBanner": {
     "description": "Shown when one of the app's notification channels is below high importance."
   },
-  "notifMissingChannelBanner": "Notification channel recreated.",
+  "notifMissingChannelBanner": "Android had removed this app's notification settings, so they were set up again.",
   "@notifMissingChannelBanner": {
     "description": "Shown when a notification channel was deleted by the user."
   },
@@ -1687,7 +1729,7 @@
   "channelsHelpEncryption": "Channel 0's key is public. Other channels use the key you set.",
   "channelsHexGenerate": "Generate a random key",
   "channelsHexCopy": "Copy",
-  "channelsHexCopied": "Key copied",
+  "channelsHexCopied": "Channel key copied. It is on the clipboard now, where other apps can read it.",
   "channelsTagWeakShort": "Short tags are guessable. Use 12+ chars or unusual phrasing.",
   "channelsTagWeakCommon": "Common words are guessable. An attacker can grind tags. Use unusual phrasing.",
   "channelsSlot0WarnTitle": "Overwriting the Public channel?",
@@ -1707,7 +1749,7 @@
     }
   },
   "channelsClearConfirmBody": "The MeshCore radio has no empty channel, so this one goes back to the public name and key. Other radios need the same to talk here again.",
-  "channelsClearSnack": "Channel {idx} reset to the public defaults",
+  "channelsClearSnack": "Channel {idx} reset to the shared defaults.",
   "@channelsClearSnack": {
     "placeholders": {
       "idx": {
@@ -1830,7 +1872,7 @@
     }
   },
   "deviceRadioApplied": "The MeshCore radio confirmed the change.",
-  "deviceRadioRefused": "The MeshCore radio refused {param} (error {code}). Later writes were not sent.",
+  "deviceRadioRefused": "The MeshCore radio refused {param} (error {code}). Nothing after it was sent.",
   "@deviceRadioRefused": {
     "placeholders": {
       "param": {
@@ -1841,7 +1883,7 @@
       }
     }
   },
-  "deviceRadioSilent": "No answer for {param} within five seconds. The write may not have applied.",
+  "deviceRadioSilent": "The MeshCore radio did not answer {param} within five seconds, so the change may not have taken.",
   "@deviceRadioSilent": {
     "placeholders": {
       "param": {
@@ -1849,7 +1891,7 @@
       }
     }
   },
-  "deviceRadioUnsupported": "{param} is not in this firmware build.",
+  "deviceRadioUnsupported": "This MeshCore radio's firmware does not have {param}.",
   "@deviceRadioUnsupported": {
     "placeholders": {
       "param": {
@@ -1857,10 +1899,10 @@
       }
     }
   },
-  "deviceRadioUnknownState": "Cannot change MeshCore radio settings yet: this radio has not reported its path-hash size, so there is no value to undo back to.",
+  "deviceRadioUnknownState": "This MeshCore radio has not said how it labels routes yet, so there is nothing to undo back to. Reconnect and try again.",
   "deviceRadioRevert": "Undo MeshCore radio change",
   "deviceRadioReverted": "Previous operating point restored.",
-  "deviceRadioRevertUnavailable": "Undo is one use only.",
+  "deviceRadioRevertUnavailable": "Undo works once. After that, set the value again by hand.",
   "deviceRadioRevertFailed": "Undo did not apply. The MeshCore radio kept its last values.",
   "radioHealthTitle": "MeshCore radio health",
   "radioHealthRead": "Read",
@@ -1913,7 +1955,7 @@
   },
   "deviceLoadFromDevice": "Load from device",
   "deviceApplyRadio": "Apply MeshCore radio params",
-  "deviceConnectFirst": "Connect a MeshCore radio first (Diagnostics & connect).",
+  "deviceConnectFirst": "Connect a MeshCore radio first, in Settings under MeshCore radio connection.",
   "deviceAdvertName": "Advert name",
   "deviceSetName": "Set name",
   "deviceAdvertLatitude": "Advert latitude (°)",
@@ -1926,8 +1968,8 @@
   "deviceAdvertSourcePinned": "Pinned",
   "deviceAdvertSourceGps": "Device GPS",
   "deviceToastNameEmpty": "Enter a node name",
-  "deviceToastNameSet": "Name updated. Re-advertising to neighbours",
-  "deviceToastSendFailed": "Send failed: {error}",
+  "deviceToastNameSet": "Name updated. Neighbours will hear it on the next announcement.",
+  "deviceToastSendFailed": "The MeshCore radio did not take it: {error}",
   "@deviceToastSendFailed": {
     "placeholders": {
       "error": {
@@ -1935,16 +1977,16 @@
       }
     }
   },
-  "deviceToastNoDeviceYet": "Device hasn't reported yet. Try once linked",
-  "deviceToastNoGpsYet": "Device has no location yet (no GPS fix)",
-  "deviceToastLoadedDeviceLoc": "Loaded device location · tap Set advert location to broadcast",
-  "deviceToastGettingPhoneFix": "Getting phone GPS fix…",
-  "deviceToastPhoneFixFailed": "Phone GPS fix failed (services off or timeout)",
-  "deviceToastNoFixReturned": "No fix returned",
-  "deviceToastGotPhoneLoc": "Got phone location · tap Set advert location to broadcast",
-  "deviceToastInvalidLatLon": "Enter valid lat (−90.90) and lon (−180.180)",
-  "deviceToastAdvertLocSet": "Advert location set",
-  "deviceToastInvalidRadio": "Enter valid numbers for freq/BW/SF/CR",
+  "deviceToastNoDeviceYet": "The MeshCore radio has not answered yet. Try again once it is connected.",
+  "deviceToastNoGpsYet": "The MeshCore radio has not worked out where it is yet.",
+  "deviceToastLoadedDeviceLoc": "Loaded the MeshCore radio's position. Tap Set advert location to send it.",
+  "deviceToastGettingPhoneFix": "Getting your position…",
+  "deviceToastPhoneFixFailed": "The phone could not get a position. Check that location is on, then try again.",
+  "deviceToastNoFixReturned": "The phone did not get a position. Try again outdoors.",
+  "deviceToastGotPhoneLoc": "Got your position. Tap Set advert location to send it.",
+  "deviceToastInvalidLatLon": "Enter a latitude from -90 to 90 and a longitude from -180 to 180.",
+  "deviceToastAdvertLocSet": "The MeshCore radio will now announce this position.",
+  "deviceToastInvalidRadio": "Enter a frequency, a bandwidth, a spreading factor and a coding rate.",
   "deviceLocPermDenied": "Location permission needed",
   "deviceLocPermDeniedPerm": "Location permission permanently denied. Open OS settings to grant it.",
   "deviceOpenSettings": "Open settings",
@@ -2222,7 +2264,7 @@
     }
   },
   "traceReset": "Reset route",
-  "traceResetDone": "Route reset. The next message floods.",
+  "traceResetDone": "Route cleared. The next message goes out to every MeshCore radio in range.",
   "traceNoRepeaters": "Trace needs a repeater on the way: pick a repeater, or a contact reached through one.",
   "discoverStart": "Discover",
   "discoverListening": "Listening… {s} s",
@@ -2780,7 +2822,7 @@
       }
     }
   },
-  "diagnosticsSendFailed": "The send failed: {error}",
+  "diagnosticsSendFailed": "The MeshCore radio did not take it: {error}",
   "@diagnosticsSendFailed": {
     "placeholders": {
       "error": {
@@ -2806,11 +2848,18 @@
     }
   },
   "diagnosticsErrorsNone": "None recorded.",
-  "diagnosticsSectionM6": "Channel-tail evidence",
+
+  "diagnosticsAgo": "{age} ago",
+  "@diagnosticsAgo": {
+    "description": "A compact age in the Diagnostics error list, e.g. \"3m ago\".",
+    "placeholders": {
+      "age": {"type": "String"}
+    }
+  },  "diagnosticsSectionM6": "Channel-tail evidence",
   "diagnosticsResolveTail": "Resolve channel-tail",
   "diagnosticsExportFixture": "Export fixture",
-  "diagnosticsCopyFixture": "Copy fixture JSON",
-  "diagnosticsFixtureCopied": "Copied. Save it under the protocol package's captured vectors.",
+  "diagnosticsCopyFixture": "Copy fixture JSON (includes your own message text)",
+  "diagnosticsFixtureCopied": "Copied.",
   "diagnosticsNoRfLog": "No RF-log frame captured yet",
   "diagnosticsNotRfLog": "The last RF-log frame did not decode",
   "diagnosticsNotGrpTxt": "That packet is not a group text. Send on the Public channel and try again.",
@@ -2925,8 +2974,8 @@
     }
   },
   "networksApplyConfirm": "Apply",
-  "networksApplied": "Applied.",
-  "networksApplyFailed": "Could not apply: {error}",
+  "networksApplied": "The network was applied.",
+  "networksApplyFailed": "The network was not applied: {error}",
   "@networksApplyFailed": {
     "placeholders": {
       "error": {
@@ -2987,7 +3036,11 @@
   "placeImportOutOfRange": "Those coordinates are not on the earth.",
   "placeImportLabelCut": "The name was longer than a report can carry, so it was shortened.",
   "placeSent": "Place tagged. It expires on its own.",
-  "placeBudgetRefused": "You have sent {n} in the last hour. The next one can go at {time}.",
+
+  "placeSendFailed": "The MeshCore radio did not take it. Nothing was sent.",
+  "@placeSendFailed": {
+    "description": "Shown when a place confirmation or refutation was attempted and the radio refused it or the link was down."
+  },  "placeBudgetRefused": "You have sent {n} in the last hour. The next one can go at {time}.",
   "@placeBudgetRefused": {
     "placeholders": {
       "n": {
@@ -3068,6 +3121,16 @@
   "placeFenceMade": "Fenced. {n} in your list.",
   "placeDirections": "Directions",
   "placeDirectionsCopied": "Coordinates copied",
+  "placeRemove": "Remove from the map",
+  "placeRemoveTitle": "Remove this place?",
+  "placeRemoveBody": "“{name}” comes off your map. The report stays on the mesh, so someone else can still see it.",
+  "@placeRemoveBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "placeShareAddress": "Share the address",
   "placeShareSubject": "A place on the mesh",
   "placeShareFailed": "No app took the address.",
@@ -3129,7 +3192,11 @@
   "failureStalePairing": "The MeshCore radio no longer holds this pairing. Forget it in Android Bluetooth settings, power-cycle the radio, then pair again.",
   "@failureStalePairing": {},
   "failurePairingNotKept": "The MeshCore radio paired but could not encrypt on the next connection, so the pairing is not kept. Power-cycle it and pair again. If it repeats, the fault is in the radio.",
-  "@failurePairingNotKept": {},
+
+  "connectForgetRadio": "Forget this MeshCore radio and start again",
+  "@connectForgetRadio": {
+    "description": "Recovery action shown when the radio cannot keep a Bluetooth bond: forgets the OS pairing so the next scan pairs from scratch."
+  },  "@failurePairingNotKept": {},
   "failureServiceMissing": "This device does not expose the MeshCore service, so it is probably not a MeshCore radio.",
   "@failureServiceMissing": {},
   "failureCharacteristicMissing": "The MeshCore radio's link is missing a characteristic the app needs. Its firmware may be older than this app expects.",
@@ -3282,7 +3349,7 @@
   "@degradedRadioAbsent": {},
   "degradedRadioSilent": "The MeshCore radio is paired but has not answered. It may still have carried out the last request. Check the radio before retrying.",
   "@degradedRadioSilent": {},
-  "degradedNoLocation": "Location is off, so distances, bearings and place tags have no fix. Everything else works.",
+  "degradedNoLocation": "Location is off, so distances, bearings and place tags cannot be worked out. Everything else works.",
   "@degradedNoLocation": {},
   "degradedMapOffline": "Map tiles cannot be fetched. The bundled basemap and anything already on disk still draw.",
   "@degradedMapOffline": {},
@@ -3440,7 +3507,7 @@
   "checkinWatching": "Waiting for an answer",
   "checkinOverdue": "Overdue. The deadline passed and no answer came back.",
   "checkinAnsweredDirect": "Answered, by direct message.",
-  "checkinAnsweredChannel": "Answered on the channel by name only, not by their key.",
+  "checkinAnsweredChannel": "Answered on the channel by name only, so the app cannot prove who it was.",
   "checkinSent": "Check-in sent. Nothing repeats.",
   "checkinNeedsRadio": "A check-in needs a connected MeshCore radio and its name.",
   "photoAnnounceLoad": "Load · {n} packets",
@@ -3514,7 +3581,7 @@
   "@mediaRetrySend": {},
   "mediaClose": "Close",
   "@mediaClose": {},
-  "mediaFullPictureOnChannel": "A picture is announced with one small preview and then sent to one person who asks for it. It is never broadcast to a channel.",
+  "mediaFullPictureOnChannel": "A picture is announced with one small preview and then sent to one person who asks for it. In this mode it is not broadcast to a channel.",
   "mediaOffOnPublic": "Media stays off on the Public channel. Send it on a private channel instead.",
   "@mediaOffOnPublic": {},
   "mediaPayloadUnusable": "There is nothing to send.",
@@ -3843,7 +3910,7 @@
       }
     }
   },
-  "chatSearchRetention": "This device keeps the newest {cap} messages, so older ones are not searched.",
+  "chatSearchRetention": "This device keeps the newest {cap} messages in each conversation, so older ones are not searched.",
   "@chatSearchRetention": {
     "placeholders": {
       "cap": {
@@ -4218,6 +4285,14 @@
       }
     }
   },
+  "@placeSuggestHasPosition": {
+    "description": "Offer to put a position a message carries outright onto the map. The name is the coordinate pair as the message wrote it.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "placeSuggestLooksLike": "Looks like a place: {name}",
   "@placeSuggestLooksLike": {
     "placeholders": {
@@ -4353,6 +4428,7 @@
   },
   "deviceContactsSection": "Contact table",
   "autoAddIntro": "The MeshCore radio decides which nodes it keeps. These are its settings, not the app's.",
+  "autoAddFullDropsDms": "The table is full and the MeshCore radio is not overwriting the oldest entry, so a radio it has not met cannot be added. A direct message from one is dropped before the app sees it.",
   "autoAddOverwriteOldest": "Replace the oldest when full",
   "autoAddOverwriteOldestHint": "Favourites are never replaced.",
   "autoAddChat": "Chat nodes",
@@ -4379,15 +4455,15 @@
   "nodeShareContactHint": "Copies a link.",
   "nodeShareContactFailed": "The MeshCore radio did not hand over the contact.",
   "shareLinkSheetTitle": "Contact link",
-  "shareLinkCopied": "Copied.",
+  "shareLinkCopied": "Copied. The link carries this MeshCore radio's public key and the position it last announced.",
   "deviceContactsImport": "Import a link",
   "deviceContactsImportHint": "Paste a meshcore:// link",
   "deviceContactsImportBad": "That is not a contact link.",
   "deviceContactsImportDone": "Sent, MeshCore radio confirms",
   "diagnosticsRestartRadio": "Restart the MeshCore radio",
   "diagnosticsRestartConfirm": "Restart this MeshCore radio now? The link drops for a few seconds while it boots, and anything queued on it is lost.",
-  "diagnosticsRestartSent": "Restart sent, link will drop",
-  "diagnosticsRestartNoReply": "Restart sent, not confirmed",
+  "diagnosticsRestartSent": "Restart sent. The connection will drop.",
+  "diagnosticsRestartNoReply": "Restart sent, but the MeshCore radio did not confirm it.",
   "settingsSecuritySection": "MeshCore radio access",
   "settingsPinIntro": "A pairing PIN gates a new Bluetooth pairing to this MeshCore radio. The radio still keeps its own list of bonded devices.",
   "settingsPinCurrent": "Pairing PIN",
@@ -4645,41 +4721,21 @@
   "elevationEmpty": "Nobody has reported an altitude yet. Ask a peer that carries a sensor, or wait for one to advertise.",
   "mapOverlaysTitle": "Layers",
   "connectTitle": "Connect a MeshCore radio",
-  "radioSwitchTitle": "Paired radios",
-  "@radioSwitchTitle": {
-    "description": "Heading over the list of radios this phone has paired, on the connect screen."
-  },
-  "radioSwitchCurrent": "In use",
-  "@radioSwitchCurrent": {
-    "description": "Marks the radio the app is paired with now, in place of a switch action."
-  },
-  "radioSwitchAction": "Switch",
-  "@radioSwitchAction": {
-    "description": "Moves the one session to this radio."
-  },
-  "radioSwitchDone": "Switching to {name}.",
-  "@radioSwitchDone": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    },
-    "description": "Confirmation after the link was torn down and the new radio is connecting."
-  },
-  "radioSwitchSame": "That MeshCore radio is already the one in use.",
-  "@radioSwitchSame": {
-    "description": "The row was for the radio already paired, so nothing was touched."
-  },
-  "radioSwitchWaiting": "Not switched. A message is still waiting for an answer, and that answer belongs to the MeshCore radio it was sent on.",
-  "@radioSwitchWaiting": {
-    "description": "The switch was refused because a send is unsettled. Names why waiting is the honest answer rather than a rule for its own sake."
-  },
   "mapKeyTitle": "Map key",
   "mapKeyRepeater": "Repeater",
   "mapKeyClient": "Client radio",
   "mapKeyYou": "You",
   "mapKeyHeading": "Which way the phone points",
   "mapKeyReach": "How far away we heard a peer",
+  "mapKeySelfReach": "How far your own MeshCore radio should reach",
+  "mapSelfReachLabel": "~{km} km",
+  "@mapSelfReachLabel": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
   "mapKeyDensity": "Nodes per cell",
   "mapKeyGeofence": "A fence you set",
   "mapKeyTrail": "Your own track",
@@ -4733,7 +4789,7 @@
       }
     }
   },
-  "mapDensityCellSize": "Cells: nodes per {size}",
+  "mapDensityCellSize": "Cells: nodes per {size} cell",
   "@mapDensityCellSize": {
     "placeholders": {
       "size": {
@@ -4789,7 +4845,7 @@
       }
     }
   },
-  "geofenceReshapeGone": "That fence is gone",
+  "geofenceReshapeGone": "That fence has been deleted.",
   "mediaReceivedForeign": "{n} more arrived in a codec this build does not carry, so they cannot be shown here.",
   "@mediaReceivedForeign": {
     "description": "Names pictures that arrived in AEIC, MeshCore Open's neural codec, which this build does not ship. Without this line an arriving picture looks like nobody sending one.",
@@ -4848,7 +4904,7 @@
     }
   },
   "mapsEtaUnknown": "estimating the time left",
-  "eventContactBatch": "the MeshCore radio's contact table loaded · {count} contacts",
+  "eventContactBatch": "the MeshCore radio's contact table loaded · {count, plural, =1{1 contact} other{{count} contacts}}",
   "@eventContactBatch": {
     "description": "The feed's one line for a contact sync, which arrives as one frame per contact.",
     "placeholders": {
