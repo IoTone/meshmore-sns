@@ -221,6 +221,35 @@ extension type const MeshcoreCommand(int code) {
   /// `CMD_SET_OTHER_PARAMS` — manual-add / telemetry / loc policy.
   static const MeshcoreCommand setOtherParams = MeshcoreCommand(0x26);
 
+  // --- Network shaping. These are MeshCore's *own* mechanisms for making a
+  // network separate from the public mesh; none of them is a custom layer.
+  // All five exist at the pinned commit AND on 1.17.1 (the only commands
+  // added between them were CMD_DEVICE_QUERY and CMD_SEND_RAW_PACKET), so
+  // using them does not require a pin bump.
+
+  /// `CMD_SET_FLOOD_SCOPE_KEY` (54) — override the flood transport key, or
+  /// switch floods to unscoped (`[54][1]`, firmware ver 12+).
+  static const MeshcoreCommand setFloodScopeKey = MeshcoreCommand(0x36);
+
+  /// `CMD_GET_ALLOWED_REPEAT_FREQ` (60) — the frequencies this *companion*
+  /// build may repeat on. Not the same thing as what a `simple_repeater`
+  /// build may relay (that has no frequency gate at all).
+  static const MeshcoreCommand getAllowedRepeatFreq = MeshcoreCommand(0x3C);
+
+  /// `CMD_SET_PATH_HASH_MODE` (61) — `[61][0][mode]`, mode 0..2 meaning
+  /// 1/2/3-byte path hashes. Every node on a network must agree, and it
+  /// changes the raw-data payload budget (`174 − hops × size`).
+  static const MeshcoreCommand setPathHashMode = MeshcoreCommand(0x3D);
+
+  /// `CMD_SET_DEFAULT_FLOOD_SCOPE` (63) — empty frame clears it, otherwise
+  /// `[63][name 31][key 16]`.
+  static const MeshcoreCommand setDefaultFloodScope = MeshcoreCommand(0x3F);
+
+  /// `CMD_GET_DEFAULT_FLOOD_SCOPE` (64) — reply is
+  /// `RESP_CODE_DEFAULT_FLOOD_SCOPE` + 31-byte name + 16-byte key, or that
+  /// code alone when unset.
+  static const MeshcoreCommand getDefaultFloodScope = MeshcoreCommand(0x40);
+
   /// `CMD_SEND_TELEMETRY_REQ` (39 = 0x27). Frame is either
   /// `27 [0 0 0]` (self-telemetry, len == 4) or
   /// `27 [0 0 0] [pub_key 32B]` (peer-telemetry, len == 36).
@@ -242,6 +271,29 @@ extension type const MeshcoreCommand(int code) {
   static const MeshcoreCommand setCustomVar = MeshcoreCommand(0x29);
 
   static const MeshcoreCommand sendChannelDatagram = MeshcoreCommand(0x3E);
+
+  /// --- Binary / raw carriage (L1 for the LDMUX mesh profile).
+  /// Transcribed from `examples/companion_radio/MyMesh.cpp` at the same
+  /// pinned commit; layouts in `mesh_carry.dart`. ---
+
+  /// `CMD_SEND_BINARY_REQ` (50 = 0x32): `32 [pub_key 32] [app data]`.
+  /// The radio looks the peer up as a contact, encrypts the app data,
+  /// and replies `RESP_CODE_SENT` (0x06) with a firmware-chosen tag and
+  /// an estimated timeout, or `RESP_CODE_ERR` (0x01). The response
+  /// arrives later as `PUSH_CODE_BINARY_RESPONSE` (0x8C).
+  static const MeshcoreCommand sendBinaryReq = MeshcoreCommand(0x32);
+
+  /// `CMD_SEND_RAW_DATA` (25 = 0x19): `19 [path_len] [path] [payload]`.
+  /// Direct-route only: the firmware rejects a negative `path_len` with
+  /// `ERR_CODE_UNSUPPORTED_CMD` and the comment "flood, not supported
+  /// (yet)". No cipher and no padding are applied.
+  static const MeshcoreCommand sendRawData = MeshcoreCommand(0x19);
+
+  /// `CMD_SEND_RAW_PACKET` (65 = 0x41): `41 [priority] [packet]`.
+  /// The whole serialised MeshCore packet is supplied by the caller, so
+  /// no cipher and no padding are applied. Repeaters still will not
+  /// forward a `PAYLOAD_TYPE_RAW_CUSTOM` flood.
+  static const MeshcoreCommand sendRawPacket = MeshcoreCommand(0x41);
 
   /// --- R60 Tools. From `MyMesh.cpp` on meshcore-dev/MeshCore main
   /// (checked 2026-10-14), newer than the pin above; older firmware
@@ -265,6 +317,94 @@ extension type const MeshcoreCommand(int code) {
 
   /// `CMD_GET_STATS` (56): `38 [sub_type]` → `RESP_CODE_STATS` (0x18).
   static const MeshcoreCommand getStats = MeshcoreCommand(0x38);
+
+  // --- Contact lifecycle, identity, admin. Firmware companion-v1.17.1
+  // (d929643) `examples/companion_radio/MyMesh.cpp`; every opcode below
+  // is also present at the pin with the same number. ---
+
+  /// `CMD_SHARE_CONTACT` (16): `10 [pub_key 32]` → OK / ERR(not_found,
+  /// table_full). Re-broadcasts the stored advert zero-hop. `MyMesh.cpp:1319`.
+  static const MeshcoreCommand shareContact = MeshcoreCommand(0x10);
+
+  /// `CMD_EXPORT_CONTACT` (17): `11` (self) or `11 [pub_key 32]` →
+  /// `RESP_CODE_EXPORT_CONTACT` (0x0B). `MyMesh.cpp:1339`.
+  static const MeshcoreCommand exportContact = MeshcoreCommand(0x11);
+
+  /// `CMD_IMPORT_CONTACT` (18): `12 [advert packet]` → OK / ERR(illegal_arg).
+  /// `MyMesh.cpp:1369`.
+  static const MeshcoreCommand importContact = MeshcoreCommand(0x12);
+
+  /// `CMD_REBOOT` (19): `13 "reboot"`. No reply: the device resets.
+  /// `MyMesh.cpp:1474`.
+  static const MeshcoreCommand reboot = MeshcoreCommand(0x13);
+
+  /// `CMD_EXPORT_PRIVATE_KEY` (23): `17` → `RESP_CODE_PRIVATE_KEY` (0x0E)
+  /// or `RESP_CODE_DISABLED` (0x0F). `MyMesh.cpp:1490`.
+  static const MeshcoreCommand exportPrivateKey = MeshcoreCommand(0x17);
+
+  /// `CMD_IMPORT_PRIVATE_KEY` (24): `18 [key 64]` → OK / ERR / DISABLED.
+  /// Replaces the node's identity. `MyMesh.cpp:1499`.
+  static const MeshcoreCommand importPrivateKey = MeshcoreCommand(0x18);
+
+  /// `CMD_SEND_LOGIN` (26): `1A [pub_key 32] [password]` → SENT, then
+  /// `PUSH_CODE_LOGIN_SUCCESS` (0x85) / `PUSH_CODE_LOGIN_FAIL` (0x86).
+  /// `MyMesh.cpp:1535`.
+  static const MeshcoreCommand sendLogin = MeshcoreCommand(0x1A);
+
+  /// `CMD_HAS_CONNECTION` (28): `1C [pub_key 32]` → OK / ERR(not_found).
+  /// `MyMesh.cpp:1699`.
+  static const MeshcoreCommand hasConnection = MeshcoreCommand(0x1C);
+
+  /// `CMD_LOGOUT` (29): `1D [pub_key 32]` → OK (always). `MyMesh.cpp:1706`.
+  static const MeshcoreCommand logout = MeshcoreCommand(0x1D);
+
+  /// `CMD_GET_CONTACT_BY_KEY` (30): `1E [pub_key 32]` → `RESP_CODE_CONTACT`
+  /// (0x03) / ERR(not_found). `MyMesh.cpp:1331`.
+  static const MeshcoreCommand getContactByKey = MeshcoreCommand(0x1E);
+
+  /// `CMD_SIGN_START` (33): `21` → `RESP_CODE_SIGN_START` (0x13).
+  /// `MyMesh.cpp:1739`.
+  static const MeshcoreCommand signStart = MeshcoreCommand(0x21);
+
+  /// `CMD_SIGN_DATA` (34): `22 [chunk 1..175]` → OK / ERR(bad_state,
+  /// table_full). `MyMesh.cpp:1751`.
+  static const MeshcoreCommand signData = MeshcoreCommand(0x22);
+
+  /// `CMD_SIGN_FINISH` (35): `23` → `RESP_CODE_SIGNATURE` (0x14) /
+  /// ERR(bad_state). `MyMesh.cpp:1759`.
+  static const MeshcoreCommand signFinish = MeshcoreCommand(0x23);
+
+  /// `CMD_SET_DEVICE_PIN` (37): `25 [pin u32 LE]` → OK / ERR(illegal_arg).
+  /// `MyMesh.cpp:1797`.
+  static const MeshcoreCommand setDevicePin = MeshcoreCommand(0x25);
+
+  /// `CMD_GET_ADVERT_PATH` (42): `2A 00 [pub_key 32]` →
+  /// `RESP_CODE_ADVERT_PATH` (0x16) / ERR(not_found). `MyMesh.cpp:1851`.
+  static const MeshcoreCommand getAdvertPath = MeshcoreCommand(0x2A);
+
+  /// `CMD_GET_TUNING_PARAMS` (43): `2B` → `RESP_CODE_TUNING_PARAMS` (0x17).
+  /// `MyMesh.cpp:1443`.
+  static const MeshcoreCommand getTuningParams = MeshcoreCommand(0x2B);
+
+  /// `CMD_FACTORY_RESET` (51): `33 "reset"` → OK then reboot after 1 s.
+  /// Formats the filesystem. `MyMesh.cpp:1923`.
+  static const MeshcoreCommand factoryReset = MeshcoreCommand(0x33);
+
+  /// `CMD_SEND_PATH_DISCOVERY_REQ` (52): `34 00 [pub_key 32]` → SENT, then
+  /// `PUSH_CODE_PATH_DISCOVERY_RESPONSE` (0x8D). `MyMesh.cpp:1609`.
+  static const MeshcoreCommand sendPathDiscoveryReq = MeshcoreCommand(0x34);
+
+  /// `CMD_SEND_ANON_REQ` (57): `39 [pub_key 32] [data 1..132]` → SENT, then
+  /// `PUSH_CODE_BINARY_RESPONSE` (0x8C). `MyMesh.cpp:1557`.
+  static const MeshcoreCommand sendAnonReq = MeshcoreCommand(0x39);
+
+  /// `CMD_SET_AUTOADD_CONFIG` (58): `3A [flags] [max_hops]?` → OK.
+  /// `MyMesh.cpp:1981`.
+  static const MeshcoreCommand setAutoAddConfig = MeshcoreCommand(0x3A);
+
+  /// `CMD_GET_AUTOADD_CONFIG` (59): `3B` → `RESP_CODE_AUTOADD_CONFIG`
+  /// (0x19). `MyMesh.cpp:1988`.
+  static const MeshcoreCommand getAutoAddConfig = MeshcoreCommand(0x3B);
 }
 
 /// Response / push opcodes (Device → App). First byte of an inbound frame.
@@ -296,10 +436,62 @@ extension type const MeshcoreResponse(int code) {
   /// `RESP_CODE_STATS` (24 = 0x18) — reply to CMD_GET_STATS.
   static const MeshcoreResponse stats = MeshcoreResponse(0x18);
 
+  /// `RESP_ALLOWED_REPEAT_FREQ` (26) — one or more (lower u32, upper u32)
+  /// frequency ranges, in kHz.
+  static const MeshcoreResponse allowedRepeatFreq = MeshcoreResponse(0x1A);
+
+  /// `RESP_CODE_DEFAULT_FLOOD_SCOPE` (28).
+  static const MeshcoreResponse defaultFloodScope = MeshcoreResponse(0x1C);
+
+  /// `RESP_CODE_EXPORT_CONTACT` (11) — `[0B][raw advert packet]`.
+  /// `MyMesh.cpp:82`, written at `:1351` and `:1363`.
+  static const MeshcoreResponse exportContact = MeshcoreResponse(0x0B);
+
+  /// `RESP_CODE_PRIVATE_KEY` (14) — `[0E][key 64]`. `MyMesh.cpp:85,1492`.
+  static const MeshcoreResponse privateKey = MeshcoreResponse(0x0E);
+
+  /// `RESP_CODE_DISABLED` (15) — the command is compiled out
+  /// (`ENABLE_PRIVATE_KEY_EXPORT/IMPORT`). `MyMesh.cpp:86,160-163`.
+  static const MeshcoreResponse disabled = MeshcoreResponse(0x0F);
+
+  /// `RESP_CODE_SIGN_START` (19) — `[13][0][max_len u32]`. `MyMesh.cpp:1740`.
+  static const MeshcoreResponse signStart = MeshcoreResponse(0x13);
+
+  /// `RESP_CODE_SIGNATURE` (20) — `[14][signature 64]`. `MyMesh.cpp:1766`.
+  static const MeshcoreResponse signature = MeshcoreResponse(0x14);
+
+  /// `RESP_CODE_ADVERT_PATH` (22) — `[16][ts u32][path_len][path]`.
+  /// `MyMesh.cpp:1864`.
+  static const MeshcoreResponse advertPath = MeshcoreResponse(0x16);
+
+  /// `RESP_CODE_TUNING_PARAMS` (23) — `[17][rx u32][af u32]`.
+  /// `MyMesh.cpp:1446`.
+  static const MeshcoreResponse tuningParams = MeshcoreResponse(0x17);
+
+  /// `RESP_CODE_AUTOADD_CONFIG` (25) — `[19][flags][max_hops]`.
+  /// `MyMesh.cpp:1990`.
+  static const MeshcoreResponse autoAddConfig = MeshcoreResponse(0x19);
+
   /// --- Asynchronous push codes (>= 0x80) ---
   static const MeshcoreResponse advertisement = MeshcoreResponse(0x80);
   static const MeshcoreResponse ack = MeshcoreResponse(0x82);
   static const MeshcoreResponse messagesWaiting = MeshcoreResponse(0x83);
+
+  /// `PUSH_CODE_LOGIN_SUCCESS` (0x85). `MyMesh.cpp:686,695`.
+  static const MeshcoreResponse loginSuccess = MeshcoreResponse(0x85);
+
+  /// `PUSH_CODE_LOGIN_FAIL` (0x86). `MyMesh.cpp:704`.
+  static const MeshcoreResponse loginFail = MeshcoreResponse(0x86);
+
+  /// `PUSH_CODE_PATH_DISCOVERY_RESPONSE` (0x8D). `MyMesh.cpp:762`.
+  static const MeshcoreResponse pathDiscoveryResponse =
+      MeshcoreResponse(0x8D);
+
+  /// `PUSH_CODE_CONTACT_DELETED` (0x8F) — `[8F][pub_key 32]`, sent when a
+  /// contact is overwritten. `MyMesh.cpp:340`.
+  static const MeshcoreResponse contactDeleted = MeshcoreResponse(0x8F);
+
+  /// `PUSH_CODE_CONTACTS_FULL` (0x90) — bare code. `MyMesh.cpp:348`.
 
   /// RF log data — safely ignorable by the codec.
   static const MeshcoreResponse logData = MeshcoreResponse(0x88);
@@ -322,7 +514,38 @@ extension type const MeshcoreResponse(int code) {
   /// discover response) was heard.
   static const MeshcoreResponse controlData = MeshcoreResponse(0x8E);
 
+  /// `PUSH_CODE_BINARY_RESPONSE` (0x8C). Async push delivering a peer's
+  /// reply to a `CMD_SEND_BINARY_REQ`. Wire format:
+  /// `[0x8C][reserved 1B = 0][tag 4B LE][payload]`.
+  ///
+  /// The tag echoes the one `RESP_CODE_SENT` reported. Note what the
+  /// frame does _not_ carry: any sender public key. Responder identity is
+  /// only provable by an end-to-end layer above this one.
+  static const MeshcoreResponse binaryResponse = MeshcoreResponse(0x8C);
+
   bool get isPush => code >= 0x80;
+}
+
+/// `RESP_CODE_ERR` (0x01) error codes. Second byte of a 2-byte frame
+/// `[0x01][code]` (firmware: `MyMesh::writeErrFrame`).
+extension type const MeshcoreErrorCode(int code) {
+  static const MeshcoreErrorCode unsupportedCmd = MeshcoreErrorCode(1);
+  static const MeshcoreErrorCode notFound = MeshcoreErrorCode(2);
+  static const MeshcoreErrorCode tableFull = MeshcoreErrorCode(3);
+  static const MeshcoreErrorCode badState = MeshcoreErrorCode(4);
+  static const MeshcoreErrorCode fileIoError = MeshcoreErrorCode(5);
+  static const MeshcoreErrorCode illegalArg = MeshcoreErrorCode(6);
+
+  /// A short stable name for diagnostics and test vectors.
+  String get name => switch (code) {
+        1 => 'unsupported_cmd',
+        2 => 'not_found',
+        3 => 'table_full',
+        4 => 'bad_state',
+        5 => 'file_io_error',
+        6 => 'illegal_arg',
+        _ => 'unknown_$code',
+      };
 }
 
 /// `CMD_GET_STATS` sub-types.
@@ -348,3 +571,40 @@ double snrByteToDb(int rawByte) {
   final int signed = rawByte < 128 ? rawByte : rawByte - 256;
   return signed / 4.0;
 }
+
+/// Limits and bit assignments for the contact/identity/admin commands.
+/// Each is the firmware's own constant or guard, not a recommendation.
+
+/// `MAX_SIGN_DATA_LEN` (8 KiB) — `MyMesh.cpp:137`. The reply to
+/// `CMD_SIGN_START` carries this same number.
+const int kMaxSignDataLen = 8 * 1024;
+
+/// A single `CMD_SIGN_DATA` frame carries at most `176 - 1` bytes.
+const int kSignChunkMax = 175;
+
+/// `BaseChatMesh::sendLogin` silently truncates a password to 15 bytes
+/// (`src/helpers/BaseChatMesh.cpp:581,585`); the encoder refuses instead.
+const int kLoginPasswordMax = 15;
+
+/// Longest `CMD_SEND_ANON_REQ` payload that `Mesh::createAnonDatagram`
+/// accepts: `(4 tag + n) + 1 + 32 + 15 <= MAX_PACKET_PAYLOAD (184)`
+/// (`src/Mesh.cpp:514`). A longer one comes back ERR(table_full).
+const int kAnonReqDataMax = 132;
+
+/// `CMD_IMPORT_CONTACT` guard is `len > 2 + 32 + 64` including the
+/// opcode, so the packet must be at least 98 bytes (`MyMesh.cpp:1369`).
+const int kImportContactMin = 2 + 32 + 64;
+
+/// Largest advert packet one frame can carry: `176 - 1`.
+const int kImportContactMax = 175;
+
+/// `AUTO_ADD_*` bits, `MyMesh.cpp:140-146`.
+const int kAutoAddOverwriteOldest = 0x01;
+const int kAutoAddChat = 0x02;
+const int kAutoAddRepeater = 0x04;
+const int kAutoAddRoomServer = 0x08;
+const int kAutoAddSensor = 0x10;
+
+/// `autoadd_max_hops` is clamped to 64 by the firmware
+/// (`MyMesh.cpp:1981-1987`); the encoder refuses a larger value.
+const int kAutoAddMaxHops = 64;
