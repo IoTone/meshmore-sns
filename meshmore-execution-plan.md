@@ -112,25 +112,41 @@ meter stays, `airtime_prefs.dart`), the `meshcore_gateway` package, the `meshcor
 tests and the gateway rows in the specs. Nothing is lost: ldmux vendors the codecs it needs and keeps its own history
 of the branch.
 
-Documents to correct in the same commit: `meshmore-feature-register.md` §6a and the gateway rows, `meshmore-app-spec.md`
-APP-M1–M6 (to AGAINST with the decision date), `meshmore-scope-of-record.md` (new dated decision), the architecture
-§5.5 / §2.4 sections, `README.md`, `meshmore_sns_app/STATUS.md`, `meshmore-sns-gateway-handoff.md` (mark superseded and
-point at the ldmux repo), and the master plan's gateway rows.
+**Done 2026-11-05 (commit recorded as R110).** The decision is D10.1 in `meshmore-scope-of-record.md` §12; the
+register §6a, `meshmore-app-spec.md` §14 (APP-M1–M6 → AGAINST), the architecture document's banner and its §2.4/§5.5/§7/§8
+markers, `meshmore-sns-gateway-handoff.md` (superseded banner), `meshmore_sns_app/STATUS.md`, the master plan's gateway
+rows and `meshmore-feature-audit.md` §1/§5 are corrected. The separate application is not named in anything the app
+ships or serves, per the provenance rule; the handoff document says only that the consumer is outside this repository
+and now owns its own radio link.
 
 ## 2b. Remote state (2026-11-05)
 
-`origin/dev` is 2 commits ahead of this branch's base and both are R4 follow-ups that the app must keep:
+`origin/dev` is 2 commits ahead of this branch's base and both are R4 follow-ups:
 
 - `10a8c14` swipe between grid maps + a Swipe ⇄ Pan toggle (`grid_screen.dart` `_panMode`, key `grid-pan-toggle`,
   two new ARB strings, shell capture lock).
 - `c81b051` left/right swipes change screens again; maps chosen by dropdown (`grid_screen.dart`, `home_shell.dart`,
   ARB, `pubspec.yaml` version).
 
-**It is a re-port, not a merge.** This branch rewrote `grid_screen.dart` (+494/−…) and `home_shell.dart`
-(+522/−…) after the merge base `e7691c8`, while dev's change is ~108 lines in the same regions. Resolve the 6 conflict
-hunks by keeping the local structure and porting dev's behaviour onto it: pan mode off on entering the tab, the
-toggle only on pannable views, swipe belongs to the shell, capture lock driven by `_panMode && pansHorizontally`.
-`app_en.arb`/`app_ja.arb` gain dev's two tooltip strings; regenerate `lib/gen/*` with `flutter gen-l10n`.
+**Resolved 2026-11-05 (second pass): merged, then ported — R109.** The first resolution kept R95 whole and dropped these
+two commits. That was overturned by reading who decided what: the merge base `e7691c8` is 2026-10-15, R95 (`693f395`,
+2026-10-22) is the supervisor's line, and `10a8c14` + `c81b051` (2026-11-02/03) are the **app owner's** own later
+model. So R95's two halves are separated: taps still jump with one cue and the vertical strip drag still steps a view,
+while body paging returns and every pan surface gates it — the Map while it is the current view, the grid while a
+pan/zoom view is in pan mode (`lib/shell/horizontal_drag_claim.dart`). Pan mode is off on every visit; the toggle is
+only on the six views that pan; in swipe mode the view is held still behind an `IgnorePointer` with a hint. The four
+ARB keys are back in EN + JA and `lib/gen/*` is regenerated; the version moves to `1.0.197+13`, above both lines
+(`1.0.193+9` local, `1.0.195+11` dev), so the sequences cannot collide on a device. The merge commit `c393d26` itself
+resolved all 12 conflicted files to the local side, and the port reimplements the owner's model on top of that tree
+rather than re-merging. The record lives at R109 in `meshmore-sns-spec.md`, in `STATUS.md`, and in
+`meshmore-sns-UX-spec.md` views 3a/3b.
+
+Two traps worth keeping in the plan because they cost measurement time:
+- A claim held on mount is wrong. The shell's `PageView` builds the neighbouring page before it is shown, so a
+  mount-time hold on the Map locked paging while the user was on another view. The lock is keyed on the current index.
+- The claim must publish outside a build pass: `dispose` runs inside `finalizeTree`, and notifying the shell there
+  marks an ancestor dirty mid-pass. `HorizontalDragClaim._publish` defers to a post-frame callback when the scheduler
+  is mid-frame.
 
 ## 2c. Where the app's own structure sits (file ownership for briefs)
 
@@ -179,9 +195,17 @@ Ownership: `packages/meshcore/**` for D1-D3, D5-D6; `lib/meshcore/**` + `lib/scr
 Gate: package suite green and fast; a device build still connects.
 
 ### W2 — Skin tokens prerequisite (master plan §9.5)
-`MmType` gains size/spacing/radius scales; a colour ratchet test forbids new literals; the >250 `fontSize:` literals
-migrate screen by screen in later waves (only the ratchet + scale land here, plus the migration of shared widgets).
-Gate: eight-preset exhaustiveness still compiles; `test/theme/**` green.
+`MmType` gains size/spacing/radius scales; a colour ratchet test forbids new literals; the remaining `fontSize:`
+literals migrate screen by screen in later waves (only the ratchet + scale land here, plus the migration of shared
+widgets and two pattern-setters).
+Gate: seven-preset exhaustiveness still compiles (`MmThemePreset` has seven; the earlier "eight-preset" line here was
+wrong); `test/theme/**` green.
+Landed 2026-11-05: `MmType` roles + `typeScale` + `size(step)`, `MmSpace` 1..9 = 2,4,6,8,12,16,20,24,32, `kPadPanel`
+keeps a panel's 14 px, `kRadiusXs/Sm/Md` for the sub-6 px corners, and the thermal ramp and heat cue are declared once
+in `viz_palette.dart`. The ratchet (`test/theme/mm_ratchet_test.dart`) is two lower-only baselines — 302 type sizes
+in 46 files and 32 colours in 11 after the wave, from 318 in 50 files and 42 in 12 before it — plus a rule that no file outside the
+token layer spells a corner as a number. Neutrality is proved, not assumed: `test/ui/mm_type_migration_test.dart`
+asserts the resolved sizes in the two pattern-setters, and the section-label style is asserted per preset.
 
 ### W3 — Protocol foundations (register §1)
 - **P1** `0x3E CMD_SEND_CHANNEL_DATA` encoder + inbound `ChannelDataFrame` dispatch to a consumer, golden vectors both
@@ -282,10 +306,10 @@ plugin set. Each is a child task with a written answer, not a guess.
 | --- | --- | --- | --- |
 | W0 toolchain | **done** | scout | SDK path verified; 1044 tests / 90 s; gradle pins known |
 | W0 docs commit | **done** | supervisor | `e86a712` on `feat/ldmux-gateway` |
-| W0 branch rename + dev re-port | not started | — | conflicts: grid_screen, home_shell, arb ×2, gen ×2, tests ×2, STATUS, UX spec |
-| W0 gateway removal + doc correction | not started | — | 14 app files, 2 packages, 6 docs |
+| W0 branch rename + dev re-port | **done** | worker | rename `feat/app-completion`; `origin/dev` merged (`c393d26`), then ported per R109 (§2b): shell paging + grid Swipe ⇄ Pan + shared claim, EN/JA strings, `test/shell/home_shell_test.dart` 34 pass / 12 s |
+| W0 gateway removal + doc correction | **done** | worker | `R110`: 8 app files removed or rewritten, 2 packages deleted, Binder service + permission + method channel gone, 6 docs corrected, D10.1 in the scope of record |
 | W1 defects | not started | — | — |
-| W2 skin tokens | not started | — | — |
+| W2 skin tokens | **done** | worker | branch `w2-tokens`: roles + ladders + radius constants, `mm_ratchet_test.dart` (302 type sizes / 46 files, 32 colours / 11), shared widgets and two pattern-setters migrated, `mm_type_migration_test.dart`; full suite 1027 passed / 75 s, analyze 2 known |
 | W3 protocol | not started | — | — |
 | W4 messenger | not started | — | — |
 | W5 radio | not started | — | — |
