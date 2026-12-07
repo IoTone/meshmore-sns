@@ -299,7 +299,7 @@ Future<void> startApp() async {
         Provider<CueService>(
           create: (BuildContext ctx) {
             final ThemeController tc = ctx.read<ThemeController>();
-            return CueService(
+            final CueService cues = CueService(
               theme: tc,
               // R12 per-theme audio: pull WAV cues from
               // assets/audio/<themeKey>/<cue>.wav at play time.
@@ -308,6 +308,12 @@ Future<void> startApp() async {
               // pattern resolved off the active preset at play time.
               haptic: SystemHapticBackend(theme: tc),
             );
+            // Fill the player before anything plays, and again when the theme
+            // changes: a cue that arrives after the tap reads as a broken app,
+            // and the decode is the whole of that delay.
+            unawaited(cues.warm());
+            tc.addListener(() => unawaited(cues.warm()));
+            return cues;
           },
         ),
         ChangeNotifierProvider<DemoMode>.value(value: demo),
@@ -325,7 +331,9 @@ Future<void> startApp() async {
         // Both halves of "announce, then fetch": previews heard on a channel and
         // requests for offers this session still holds. It listens from the app,
         // so a request is answered whichever tab is open.
-        Provider<MediaFetchService>(
+        // A notifier rather than a plain provider: a picture that finishes
+        // arriving has to reach the row and the strip that are showing it.
+        ChangeNotifierProvider<MediaFetchService>(
           create: (BuildContext ctx) => MediaFetchService(
             mc: ctx.read<MeshcoreController>(),
             offers: ctx.read<MediaOfferStore>(),
@@ -333,7 +341,6 @@ Future<void> startApp() async {
             // decoded by the one library that is already bundled.
             codec: const AvifMediaCodec(),
           )..attach(),
-          dispose: (_, MediaFetchService s) => s.dispose(),
         ),
         // R59 — the bot. `pskFor` is what makes the "never on Public"
         // refusal real: it reads the slot's live key off the radio,
@@ -367,8 +374,16 @@ Future<void> startApp() async {
                   // A crossing is an alert, so it is heard: the fence screen is
                   // the one place a reader is guaranteed not to be when they
                   // walk through a fence.
-                  onRaised: (List<GeofenceAlert> raised) =>
-                      ctx.read<CueService>().play(CueKind.alert))
+                  onRaised: (List<GeofenceAlert> raised) {
+                    final CueService cues = ctx.read<CueService>();
+                    // Enter rises, exit falls, so the pair is learned once and
+                    // a crossing never sounds like the other direction.
+                    for (final GeofenceAlert a in raised) {
+                      cues.play(a.isEntry
+                          ? CueKind.geofenceEnter
+                          : CueKind.geofenceExit);
+                    }
+                  })
                 ..load()
                 ..start(),
         ),

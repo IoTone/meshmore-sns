@@ -130,6 +130,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
         _airtime = airtimeMeter ?? AirtimeMeter() {
     unawaited(_loadAirtimePolicy());
     unawaited(_loadAirtimeSpend());
+    unawaited(_loadAirtimeCutoff());
     _statesSub = _connection.states.listen((MeshcoreConnectionState s) {
       _state = s;
       notifyListeners();
@@ -1325,6 +1326,26 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
 
   AirtimePolicy get airtimePolicy => _airtime.policy;
 
+  /// Whether the meter refuses a send past the budget or only counts it.
+  bool get airtimeCutoff => _airtimeCutoff;
+  bool _airtimeCutoff = true;
+
+  /// Time left in the rolling hour, or null when the policy has no cap.
+  Duration? get airtimeLeft {
+    final Duration? budget = _airtime.budget;
+    if (budget == null) return null;
+    final Duration left = budget - _airtime.spent;
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  Future<void> setAirtimeCutoff(bool value) async {
+    _cutoffChosen = true;
+    if (_airtimeCutoff == value) return;
+    _airtimeCutoff = value;
+    notifyListeners();
+    await AirtimePolicyPrefs.setCutoff(value);
+  }
+
   /// Frames the meter refused since launch. A refusal is not a radio error:
   /// the frame never left the phone.
   int get airtimeRefusals => _airtimeRefusals;
@@ -1335,7 +1356,20 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
 
   /// Changes the policy and persists it. The meter keeps its history: what has
   /// already been spent is a fact about the hour, not about the policy.
+  /// True once the reader has set the switch, so the load that races the
+  /// constructor cannot undo their choice.
+  bool _cutoffChosen = false;
+
+  Future<void> _loadAirtimeCutoff() async {
+    final bool stored = await AirtimePolicyPrefs.cutoff();
+    if (_cutoffChosen) return;
+    if (_airtimeCutoff == stored) return;
+    _airtimeCutoff = stored;
+    notifyListeners();
+  }
+
   Future<void> setAirtimePolicy(AirtimePolicy value) async {
+    _policyChosen = true;
     if (_airtime.policy == value) return;
     _airtime.policy = value;
     notifyListeners();
@@ -1362,10 +1396,14 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     return airtimeEstimatorFor(null);
   }
 
+  bool _policyChosen = false;
+
   Future<void> _loadAirtimePolicy() async {
     try {
-      _airtime.policy =
+      final AirtimePolicy stored =
           await AirtimePolicyPrefs.policy(frequencyMhz: selfInfo?.frequencyMhz);
+      if (_policyChosen || _airtime.policy == stored) return;
+      _airtime.policy = stored;
       notifyListeners();
     } catch (_) {
       // No preferences backend (a test, a host without the plugin): the
@@ -1495,7 +1533,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   Future<void> send(Uint8List frame, {bool gated = false}) async {
     final bool ota = frame.isNotEmpty && isOverTheAir(frame[0]);
     final Duration cost = ota ? airtimeEstimator.forBytes(frame.length) : Duration.zero;
-    if (gated && !_airtime.quote(cost).allowed) {
+    if (gated && _airtimeCutoff && !_airtime.quote(cost).allowed) {
       _airtimeRefusals++;
       notifyListeners();
       throw AirtimeRefused(needed: cost, budget: _airtime.budget);
@@ -2418,6 +2456,34 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   /// throwing into the void.
   void _emitTaskError(String op) {
     if (!_taskErrors.isClosed) _taskErrors.add(op);
+  }
+
+  /// Records an MP1 preview heard on a channel as a thread row.
+  ///
+  /// A preview arrives as a channel datagram, not as text, so the thread would
+  /// otherwise have no row where the picture arrived: it would exist only in the
+  /// strip above the composer, sorted by when the strip noticed rather than by
+  /// when the sender sent it. The row carries the datagram's bytes, so it is
+  /// redrawn from the same palette grid after a restart and the full picture can
+  /// replace it once fetched.
+  ///
+  /// One row per transfer. A sender that repeats its preview (a retry, a second
+  /// datagram repeating the first) must not stack rows that say the same thing.
+  void recordPicturePreview({
+    required int channelIdx,
+    required Uint8List payload,
+    required int transferId,
+    required DateTime at,
+  }) {
+    if (_seenInbound('p|$channelIdx|$transferId')) return;
+    _addMessage(ChatMessage(
+      channelIdx: channelIdx,
+      text: '',
+      outgoing: false,
+      at: at,
+      mp1: payload,
+    ));
+    notifyListeners();
   }
 
   void _addMessage(ChatMessage m) {
@@ -3530,6 +3596,13 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     return true;
   }
 
+  /// The body of a channel message: after the `Name: ` prefix, when there is
+  /// one. A reaction line arrives wrapped in that prefix like any other line.
+  static String _reactionBodyOf(String text) {
+    final int i = text.indexOf(': ');
+    return i > 0 && i < 40 ? text.substring(i + 2) : text;
+  }
+
   /// Reactions heard for a message this window no longer holds.
   int _reactionsWithoutTarget = 0;
   int get reactionsWithoutTarget => _reactionsWithoutTarget;
@@ -3542,7 +3615,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   bool _applyReaction(
     int channelIdx,
     String? peerHex,
-    ({String hash, String emoji, String? senderName, bool isOpen}) rx,
+    ({String hash, String emoji, String? author, bool isOpen}) rx,
   ) {
     for (int i = _messages.length - 1; i >= 0; i--) {
       final ChatMessage m = _messages[i];
@@ -3557,12 +3630,16 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
       // carried beside it, so two people who typed the same words at the same
       // second are told apart here rather than colliding.
       if (peerHex == null &&
-          rx.senderName != null &&
-          rx.senderName != _senderNameOf(m)) {
+          rx.author != null &&
+          rx.author != _senderNameOf(m)) {
         continue;
       }
       final List<String?> who = m.reactions.putIfAbsent(rx.emoji, () => <String?>[]);
-      final String? tag = rx.senderName;
+      // Who reacted is the sender prefix of the reaction line, not the author
+      // named inside it: that field says whose message was reacted to.
+      final String? tag = peerHex == null
+          ? parseChannelSenderName(_reactionBodyOf(m.text))
+          : null;
       if (!who.contains(tag)) who.add(tag);
       _persistChat();
       _invalidateMessagesCache(m.channelIdx);
@@ -3601,8 +3678,11 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
       // than appended: a thread of one-emoji lines is not what a reader wants.
       // The hash is salted with the sender's name in a channel, which is what
       // the line itself carries (`@[name]emoji\nhash`).
-      final ({String hash, String emoji, String? senderName, bool isOpen})? rx =
-          Reactions.parse(cm.text);
+      // Parse the **body**, after the `Name: ` prefix a channel message carries.
+      // Parsing the whole line never matched, which is why real reactions from
+      // other clients arrived as ordinary messages.
+      final ({String hash, String emoji, String? author, bool isOpen})? rx =
+          Reactions.parse(_reactionBodyOf(cm.text));
       if (rx != null && _applyReaction(cm.channelIdx, null, rx)) {
         notifyListeners();
         return;

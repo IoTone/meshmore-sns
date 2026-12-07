@@ -206,7 +206,23 @@ class GridScreen extends StatefulWidget {
   /// rim" with the ring labels still legible.
   static const double autoAnchor = 0.86;
 
+  /// The size of a group, as a multiple of the next distance inward.
+  ///
+  /// A gap this wide between two sorted distances is a break in the mesh rather
+  /// than a spacing: the nodes inside it are one local group and the ones
+  /// outside belong to the wider net. 1.6 was picked against the fleet on this
+  /// handset, where the neighbourhood sits within 3 km and the rest of the
+  /// region starts at 9 km, so the break reads at about 3x.
+  static const double autoClusterGap = 1.6;
+
   /// The outer radius, in km, that frames [distancesKm].
+  ///
+  /// The group first, the region second. Nodes are sorted by distance and the
+  /// widest relative break inside the first nine tenths wins: everything closer
+  /// than the break is the local group, and the radar frames that group instead
+  /// of averaging it against a handful of far peers. With no break worth the
+  /// name the 90th percentile frames the mesh as before, so a flat distribution
+  /// behaves exactly as it did.
   ///
   /// Pure and static so the arithmetic is testable without a canvas or a
   /// controller: everything else about the radar is drawing.
@@ -218,7 +234,24 @@ class GridScreen extends StatefulWidget {
     final int at = sorted.length >= 5
         ? ((sorted.length - 1) * autoPercentile).round()
         : sorted.length - 1;
-    final double anchor = sorted[at];
+    double anchor = sorted[at];
+    // Look for a break in the sorted distances, but never below the third node:
+    // one node at 200 m and the rest at 4 km is not a group of one.
+    if (sorted.length >= 5) {
+      int best = -1;
+      double bestRatio = autoClusterGap;
+      for (int i = 2; i < at; i++) {
+        if (sorted[i] <= 0) continue;
+        final double ratio = sorted[i + 1] / sorted[i];
+        if (ratio > bestRatio) {
+          bestRatio = ratio;
+          best = i;
+        }
+      }
+      // A break found means the group is the nearer side of it, framed so the
+      // group's own furthest node still lands inside the rim.
+      if (best >= 0) anchor = sorted[best];
+    }
     if (anchor <= 0) return null; // every node is on top of us
     // An exact radius rather than a rounded one. Rounding to a "nice" number
     // was tried and is worse than it sounds: the ladder's own steps are up to
@@ -1236,50 +1269,31 @@ class _GridScreenState extends State<GridScreen>
 /// in here so a new user can decode the grid at a glance.
 /// The rest of a legend, behind one tap. A legend explains glyphs; the
 /// sentences that explain the animations belong in a dialog, not on the canvas.
-class _LegendMore extends StatelessWidget {
-  const _LegendMore({required this.title, required this.lines});
-  final String title;
+/// The legend's own prose, printed in full wherever the legend is shown.
+///
+/// Every legend used to print a shorthand row and hide the explanation behind a
+/// "More" button. A legend you have to open twice is two legends, and the owner
+/// asked for the whole thing whenever the legend is on.
+class _LegendLines extends StatelessWidget {
+  const _LegendLines({required this.lines});
+
   final List<String> lines;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme cs = Theme.of(context).colorScheme;
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Builder(
-        builder: (BuildContext context) => MmAction(
-          dense: true,
-          label: title,
-          onPressed: () => showDialog<void>(
-            context: context,
-            builder: (BuildContext c) => AlertDialog(
-              title: Text(title),
-              content: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    for (final String line in lines)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(line,
-                            style: TextStyle(
-                                color: cs.onSurface,
-                                fontSize: context.skin.type.sizeBody)),
-                      ),
-                  ],
-                ),
-              ),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () => Navigator.pop(c),
-                  child: Text(MaterialLocalizations.of(c).closeButtonLabel),
-                ),
-              ],
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (final String line in lines)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(line,
+                style: TextStyle(
+                    color: cs.onSurface, fontSize: context.skin.type.sizeBody)),
           ),
-        ),
-      ),
+      ],
     );
   }
 }
@@ -1323,12 +1337,6 @@ class _GridLegend extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(l.gridLegend,
-              style: TextStyle(
-                  color: cs.onSurfaceVariant,
-                  fontSize: context.skin.type.sizeSm,
-                  letterSpacing: 3)),
-          const SizedBox(height: 6),
           row(Icons.adjust, l.gridLegendRingsShort),
           row(Icons.my_location, l.gridLegendSelfShort),
           row(Icons.circle, l.gridLegendDotShort),
@@ -1337,15 +1345,8 @@ class _GridLegend extends StatelessWidget {
           row(Icons.star, l.gridLegendFavShort),
           row(Icons.waves, l.gridLegendRippleShort),
           row(Icons.touch_app, l.gridLegendTapShort),
-          _LegendMore(title: l.gridLegendMore, lines: <String>[
+          _LegendLines(lines: <String>[
             l.gridLegendRings(scaleValueDisplay),
-            l.gridLegendSelf,
-            l.gridLegendNorth,
-            l.gridLegendDot,
-            l.gridLegendKnown,
-            l.gridLegendFavourite,
-            l.gridLegendRipple,
-            l.gridLegendTap,
           ]),
           const SizedBox(height: 6),
         ],
@@ -1862,17 +1863,11 @@ class _TreeLegend extends StatelessWidget {
               colour: cs.primary.withValues(alpha: .55)),
           row(Icons.more_horiz, l.treeFloodShort, colour: cs.onSurfaceVariant),
           row(Icons.arrow_forward, l.treeArrowShort),
-          _LegendMore(title: l.gridLegendMore, lines: <String>[
-            l.meshTreeLegendDesc,
-            l.meshTreeLegendSelf,
-            l.meshTreeLegendRepeater,
-            l.meshTreeLegendRoom,
-            l.meshTreeLegendChat,
-            l.meshTreeLegendSensor,
+          _LegendLines(lines: <String>[
+            // The two that add a consequence; "You — pinned at the centre"
+            // restated the row above it and is gone.
             l.meshTreeLegendFlood,
             l.meshTreeLegendFloat,
-            l.meshTreeLegendArrow,
-            l.meshTreeLegendInteract,
           ]),
         ],
       ),
@@ -1932,12 +1927,9 @@ class _FujiLegend extends StatelessWidget {
               colour: cs.primary.withValues(alpha: .7)),
           row(Icons.help_outline, l.fujiUnknownShort,
               colour: cs.onSurfaceVariant),
-          _LegendMore(title: l.gridLegendMore, lines: <String>[
-            l.fujiLegendDesc,
-            l.fujiLegendMe,
-            l.fujiLegendRefs,
-            l.fujiLegendPeers,
-            l.fujiLegendUnknown,
+          _LegendLines(lines: <String>[
+            // The rows above already name every mark; only the one rule a
+            // reader cannot infer survives here.
             l.fujiLegendAutoQuery,
           ]),
         ],
@@ -1993,7 +1985,7 @@ class _SnsCellsLegend extends StatelessWidget {
           row(Icons.ac_unit, l.snsCoolShort),
           row(Icons.chat_bubble_outline, l.snsToastShort, colour: cs.tertiary),
           row(Icons.timelapse, l.snsDecayShort),
-          _LegendMore(title: l.gridLegendMore, lines: <String>[
+          _LegendLines(lines: <String>[
             l.snsCellsLegendDesc,
             l.snsCellsLegendHot,
             l.snsCellsLegendCool,

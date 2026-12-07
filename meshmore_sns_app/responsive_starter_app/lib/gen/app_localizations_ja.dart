@@ -667,7 +667,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get personalizationAudioMasterDisabled => '「視覚 + 触覚のみ」により無効';
 
   @override
-  String get personalizationAudioMasterEnabled => '既定で ON; 補助としてのみ';
+  String get personalizationAudioMasterEnabled => '既定で ON。 補助としてのみ';
 
   @override
   String get personalizationCueVolume => '通知音の音量';
@@ -676,6 +676,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String personalizationCueVolumeSubtitle(Object percent) {
     return 'スマートフォンのメディア音量の $percent %';
   }
+
+  @override
+  String get personalizationCueStreamNote =>
+      '効果音はメディア音量で再生されます。聞こえないときはメディア音量を上げてください。通知音だけが大きい場合があります。';
 
   @override
   String get personalizationCuePreview => 'このテーマの音を聞く';
@@ -691,7 +695,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get demoTooltip =>
-      'デモモード — MeshCore 無線機なし。コンパニオンなしでチャンネル・設定・ドキュメントを試せます。';
+      'デモモード 、 MeshCore 無線機なし。コンパニオンなしでチャンネル・設定・ドキュメントを試せます。';
 
   @override
   String get demoModeRow => 'MeshCore 無線機なし';
@@ -701,6 +705,34 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get firstRunHeader => 'MESHMORE · ようこそ';
+
+  @override
+  String get firstRunBack => '戻る';
+
+  @override
+  String get firstRunNext => '次へ';
+
+  @override
+  String get firstRunSkipShort => 'スキップ';
+
+  @override
+  String get firstRunThemeTitle => 'テーマを選ぶ';
+
+  @override
+  String get firstRunThemeBody =>
+      'テーマごとに色・書体・効果音が変わります。あとから「外観とアクセシビリティ」で変更できます。';
+
+  @override
+  String get firstRunPrefsTitle => 'いくつかの設定';
+
+  @override
+  String get firstRunPrefsBody => 'すべての画面に関わる設定だけです。残りはあとで構いません。';
+
+  @override
+  String get firstRunConnect => 'MeshCore 無線機に接続';
+
+  @override
+  String get firstRunUnits => 'フィートとマイル';
 
   @override
   String get firstRunTitle => 'このアプリが求めるもの';
@@ -776,17 +808,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nodesFloodAdvert => 'フラッドアドバート';
 
   @override
-  String get nodesFloodAdvertBody => 'メッシュ全体 — 隣接 + リピーター。発見に最適。';
+  String get nodesFloodAdvertBody => 'メッシュ全体 、 隣接 + リピーター。発見に最適。';
 
   @override
   String get nodesZeroHopAdvert => '直接アドバート';
 
   @override
-  String get nodesZeroHopAdvertBody => '隣接のみ — 再ブロードキャストなし。混雑したメッシュ向け。';
+  String get nodesZeroHopAdvertBody => '隣接のみ 、 再ブロードキャストなし。混雑したメッシュ向け。';
 
   @override
   String get nodesFloodAdvertSent =>
-      'フラッドアドバートを送信 — メッシュ全体に伝播します。相手側でも Advertise を実行するまで表示されません。';
+      'フラッドアドバートを送信 、 メッシュ全体に伝播します。相手側でも Advertise を実行するまで表示されません。';
 
   @override
   String get nodesZeroHopAdvertSent => '直接届く範囲のラジオにだけ送りました。';
@@ -851,7 +883,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get nodesStatusOffline => '未接続 — 「MeshCore 無線機に接続」を開いてください';
+  String get nodesStatusOffline => '未接続 、 「MeshCore 無線機に接続」を開いてください';
 
   @override
   String get nodesFarBadge => '遠距離';
@@ -917,33 +949,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gridRangeRegion => '地域';
 
   @override
-  String get gridLegend => '凡例';
-
-  @override
   String gridLegendRings(String value) {
-    return '輪は距離の帯です。両方に GPS があれば、外側の輪が上の範囲スケール（現在 約 $value）です。GPS がないときは電波の強さの帯（近・中・遠）です。';
+    return 'リングは距離の帯です。両端にGPSがないときは電波の帯になります。';
   }
-
-  @override
-  String get gridLegendSelf => '中央 = 自分。十字 = 南北 / 東西の目安。';
-
-  @override
-  String get gridLegendNorth => '上が北です。円の上は端末の向きではなく真北を示します。';
-
-  @override
-  String get gridLegendDot => '点は受信したノードです。明るいほど新しく、1日かけて消えていきます。';
-
-  @override
-  String get gridLegendKnown => 'ゆっくり広がる輪は、直接やり取りしたことのあるノードです。';
-
-  @override
-  String get gridLegendFavourite => '別色での速い点滅 = お気に入りのノード。';
-
-  @override
-  String get gridLegendRipple => '中央からの波紋は、送信者が分からないチャンネルのメッセージです。';
-
-  @override
-  String get gridLegendTap => 'ノードをタップで詳細 + メッセージ / お気に入り。';
 
   @override
   String get gridViewRadial => 'レーダー';
@@ -964,26 +972,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gridViewElevation => '高度';
 
   @override
-  String get fujiLegendTitle => 'Fujiさん';
+  String get fujiLegendTitle => '高度';
 
   @override
-  String get fujiLegendDesc =>
-      '標高測量。√スケール軸で有名な建造物と高さを比較。自分の標高はデバイスGPSテレメトリまたは電話の位置情報から取得。';
-
-  @override
-  String get fujiLegendMe => '破線 = あなた。標高が判明していればその位置に、未取得なら地面に「ALT?」表示。';
-
-  @override
-  String get fujiLegendRefs => 'シルエット = 実世界の基準（人 → 富士山）でスケール感を示す。';
-
-  @override
-  String get fujiLegendPeers => '点はノードです。問い合わせた標高に置かれます。';
-
-  @override
-  String get fujiLegendUnknown => '地面沿いの縞帯は、まだ標高が分からないノードです。';
-
-  @override
-  String get fujiLegendAutoQuery => '自動問い合わせは標高をゆっくり集めます。タップでやり直します。';
+  String get fujiLegendAutoQuery => '高度はゆっくり届きます。枠をタップすると再び問い合わせます。';
 
   @override
   String get elevationProfileTitle => 'MESHMORE :: Fujiさん';
@@ -1030,7 +1022,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String deviceRegionLoadedOffline(String label) {
-    return '$label を読み込みました — デバイス接続時に「適用」してください。';
+    return '$label を読み込みました 、 デバイス接続時に「適用」してください。';
   }
 
   @override
@@ -1115,7 +1107,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get locMaster => '自動公開';
 
   @override
-  String get locMasterOn => 'オン — 現在地をアドバートに載せて送ります';
+  String get locMasterOn => 'オン 、 現在地をアドバートに載せて送ります';
 
   @override
   String get locMasterOff => 'オフ';
@@ -1201,8 +1193,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voicePicker => '音声';
 
   @override
-  String get voicePickerEmpty =>
-      'プラットフォームエンジンから利用可能な音声が報告されていません — システム既定を使用します。';
+  String get voicePickerEmpty => '端末の音声エンジンが声を返しません。システム既定を使います。';
 
   @override
   String get voicePickerOnlyMyLanguage => '現在の言語のみ表示';
@@ -1253,6 +1244,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsGroupConnect => '接続';
 
   @override
+  String get settingsGroupSafety => '安全';
+
+  @override
   String get settingsGroupLocation => '位置情報';
 
   @override
@@ -1277,7 +1271,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get bootStarting => '起動中';
 
   @override
-  String get bootHeader => 'MESHMORE  /  同期中';
+  String get bootHeader => 'MESHMORE / 同期中';
 
   @override
   String get bootConnecting => 'ラジオに接続中…';
@@ -1289,13 +1283,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get bootReady => 'メッシュ オンライン';
 
   @override
-  String get bootOffline => 'オフライン — 「MeshCore 無線機に接続」を開いてください';
+  String get bootOffline => 'オフライン 、 「MeshCore 無線機に接続」を開いてください';
 
   @override
   String get bootSkip => 'スキップ';
 
   @override
-  String get bootSubtitle => '待機  /  WAIT';
+  String get bootSubtitle => '待機 / WAIT';
 
   @override
   String eventAdvert(String name) {
@@ -1373,7 +1367,7 @@ class AppLocalizationsJa extends AppLocalizations {
       other: '古いメッセージ$count件が削除済み',
       one: '古いメッセージ1件が削除済み',
     );
-    return '$_temp0 — 各会話は最新の$cap件を保持します';
+    return '$_temp0 、 各会話は最新の$cap件を保持します';
   }
 
   @override
@@ -1434,7 +1428,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get diagnosticsPlaceStoreWriteFailed =>
-      '最後の保存が届きませんでした — ピンは再起動後に残りません';
+      '最後の保存が届きませんでした 、 ピンは再起動後に残りません';
 
   @override
   String get diagnosticsPlaceStoreOk => '保存済み';
@@ -1454,7 +1448,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diagnosticsPlaceStoreCorruptKept => '前回のデータは読めなかったため、内容を別名で保存しました';
 
   @override
-  String get chatEmpty => '— このチャンネルにメッセージはありません —';
+  String get chatEmpty => 'このチャンネルにメッセージはありません';
 
   @override
   String chatJumpToNewest(int count) {
@@ -1479,7 +1473,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String chatBudgetTooLong(int over) {
-    return '$over バイト超過 — 無線機は残りを通知せずに切り捨てます';
+    return '$over バイト超過 、 無線機は残りを通知せずに切り捨てます';
   }
 
   @override
@@ -1526,7 +1520,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nodeDetailSignatureMutedHint => '音声はミュート中です。振動は伝わりますが音は鳴りません。';
 
   @override
-  String get dmEmpty => '— メッセージはまだありません —';
+  String get dmEmpty => 'まだメッセージはありません';
 
   @override
   String get dmOpenPeerDetail => '連絡先の詳細';
@@ -1599,7 +1593,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String nodeIdentityBody(String name, int count) {
-    return '「$name」は新しいキーで稼働中です — 相手の端末で削除・再追加された可能性があります。お気に入り・タグ・保存済みメッセージ $count 件を現在のキーに移動しますか？';
+    return '「$name」は新しいキーで稼働中です 、 相手の端末で削除・再追加された可能性があります。お気に入り・タグ・保存済みメッセージ $count 件を現在のキーに移動しますか？';
   }
 
   @override
@@ -1634,7 +1628,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nodeIdentityLinkNoMatch =>
-      '一致するノードがありません — 検索をクリアするか、完全なキーを貼り付けて直接リンクしてください。';
+      '一致するノードがありません 、 検索をクリアするか、完全なキーを貼り付けて直接リンクしてください。';
 
   @override
   String get nodeIdentityLinkUseKey => 'このキーにリンク';
@@ -1650,7 +1644,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nodeDetailAddDeviceContactFailed =>
-      '連絡先を追加できませんでした — リンクを確認して再試行してください。';
+      '連絡先を追加できませんでした 、 リンクを確認して再試行してください。';
 
   @override
   String get nodeDetailRemoveDeviceContact => 'デバイスの連絡先から削除';
@@ -1733,7 +1727,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get deviceContactsRemoveAll => 'すべて削除';
+  String get deviceContactsRemoveAll => '無線機からすべて削除';
 
   @override
   String deviceContactsRemoveAllConfirm(int count) {
@@ -1926,7 +1920,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get weatherEmpty =>
-      '環境データを報告しているノードはまだありません。\nセンサー搭載ノードが照会されると表示されます — アプリ設定で「ノードのテレメトリを収集」を有効にしてください。';
+      '環境データを報告しているノードはまだありません。\nセンサー搭載ノードが照会されると表示されます 、 アプリ設定で「ノードのテレメトリを収集」を有効にしてください。';
 
   @override
   String get weatherSelfNoTelemetry =>
@@ -1953,7 +1947,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get docsProtocolTitle => 'プロトコル';
 
   @override
-  String get docsProtocolSub => 'MeshCore コンパニオン無線プロトコル — フレーム、オペコード、フロー。';
+  String get docsProtocolSub => 'MeshCore コンパニオン無線プロトコル 、 フレーム、オペコード、フロー。';
 
   @override
   String get docsFirmwareTitle => 'ファームウェア';
@@ -1963,7 +1957,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String docsFirmwareSubVersion(String version) {
-    return 'MeshCore ファームウェア — $version に対応。';
+    return 'MeshCore ファームウェア 、 $version に対応。';
   }
 
   @override
@@ -2076,7 +2070,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get snsFrameMesh => 'メッシュ · 全体';
 
   @override
-  String get snsCellsLegendTitle => 'SNS セル';
+  String get snsCellsLegendTitle => 'メッセージ熱';
 
   @override
   String get snsCellsLegendDesc =>
@@ -2099,7 +2093,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get snsCellsLegendDecay => '直近1時間のみ追跡。保存はされません。';
 
   @override
-  String get meshTreeEmpty => 'コンタクト同期を待機中 — ツリーは各コンタクトの outPath から構築されます。';
+  String get meshTreeEmpty => 'コンタクト同期を待機中 、 ツリーは各コンタクトの outPath から構築されます。';
 
   @override
   String meshTreeFilteredEmptyFor(String stop, int count) {
@@ -2112,9 +2106,6 @@ class AppLocalizationsJa extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get meshTreeKey => '■ 中継機   ● クライアント   ◆ ルーム   ○ アナウンスのみ';
 
   @override
   String get meshTreeLearnRoutes => '無線機に経路を問い合わせる';
@@ -2156,32 +2147,10 @@ class AppLocalizationsJa extends AppLocalizations {
       '無線がどの経路で各コンタクトに到達するかの有向グラフ。各エッジは、実際に送信に使う経路上のリピーターです。';
 
   @override
-  String get meshTreeLegendSelf => 'あなた — 中央に固定。';
+  String get meshTreeLegendFlood => '破線 = フラッド経由。届くが固定経路なし。';
 
   @override
-  String get meshTreeLegendRepeater => '四角はリピーターです。他のラジオのメッセージを中継します。';
-
-  @override
-  String get meshTreeLegendRoom => 'ひし形はルームサーバです。名前付きのルームを提供するラジオです。';
-
-  @override
-  String get meshTreeLegendChat => '円は、直接メッセージできるノードです。';
-
-  @override
-  String get meshTreeLegendSensor => '小さく暗い円はセンサーです。計測値だけを送ります。';
-
-  @override
-  String get meshTreeLegendFlood =>
-      '破線で自分とつながる = フラッドルーティングのコンタクト。到達可能だが固定経路なし。';
-
-  @override
-  String get meshTreeLegendFloat => '浮遊（エッジなし）— advert のみで受信、経路不明。';
-
-  @override
-  String get meshTreeLegendArrow => '矢印は自分から目的ピアへ向かう。';
-
-  @override
-  String get meshTreeLegendInteract => 'ノードをタップで詳細、「中央に戻す」で表示を戻します。';
+  String get meshTreeLegendFloat => '線なし = 広告のみで受信、経路不明。';
 
   @override
   String get nodeDetailHopsKv => 'ホップ数';
@@ -2351,7 +2320,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get channelCreateAction => '作成';
 
   @override
-  String get channelsEmpty => '— 未設定 —';
+  String get channelsEmpty => '空';
 
   @override
   String channelsSlotLabel(int idx) {
@@ -2365,9 +2334,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get channelsEdit => '編集';
-
-  @override
-  String get channelsSet => '設定';
 
   @override
   String channelsSetSnack(int idx) {
@@ -2474,7 +2440,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get channelsKeyHashtagHint => '例: #mygroup';
 
   @override
-  String get channelsKeyHashtagHelper => 'sha256(\"#タグ\") から鍵を導出 — # も鍵の一部です';
+  String get channelsKeyHashtagHelper => 'sha256(\"#タグ\") から鍵を導出 、 # も鍵の一部です';
 
   @override
   String get channelsKeyHexHint => '16 進 32 文字 (16 バイト)';
@@ -2511,7 +2477,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get channelsTagWeakCommon =>
-      '一般的な単語は推測されやすい — 攻撃者にタグ総当りを許します。独自の表現を使用してください。';
+      '一般的な単語は推測されやすい 、 攻撃者にタグ総当りを許します。独自の表現を使用してください。';
 
   @override
   String get channelsSlot0WarnTitle => 'Public チャンネルを上書きしますか?';
@@ -2548,9 +2514,6 @@ class AppLocalizationsJa extends AppLocalizations {
       'ラジオに空のチャンネルはないので、このチャンネルは公開の名前と鍵に戻ります。他のラジオも同じにしないと、ここで通信できません。';
 
   @override
-  String get channelsClearConfirmAction => 'クリア';
-
-  @override
   String channelsClearSnack(int idx) {
     return 'チャンネル $idx を公開の既定値に戻しました';
   }
@@ -2580,7 +2543,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get channelsShakeBody =>
-      'スマートフォンを振ってください — 検出された動きサンプルがハッシュに加算されます。リングが満たされたら停止。';
+      'スマートフォンを振ってください 、 検出された動きサンプルがハッシュに加算されます。リングが満たされたら停止。';
 
   @override
   String channelsShakeProgress(int accepted, int target, int pct) {
@@ -2591,8 +2554,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get channelsShakeReroll => '再ロール';
 
   @override
-  String get channelsShakeTapFallback =>
-      'タップでロール (reduceMotion 有効 — Random.secure を使用)';
+  String get channelsShakeTapFallback => 'タップで振る';
 
   @override
   String get channelsShareQr => 'QR で共有';
@@ -2667,7 +2629,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'まだ GPS を取得できません。屋外で位置情報をオンにして試してください。';
 
   @override
-  String get deviceRegionSuggestNoMatch => '現在地が出荷時プリセットの対象外です — 手動で選択してください。';
+  String get deviceRegionSuggestNoMatch => '現在地が出荷時プリセットの対象外です 、 手動で選択してください。';
 
   @override
   String get deviceRegionDisclaimerShort => '利用者どうしの値で、規制当局の確認はありません。';
@@ -2680,7 +2642,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get presetUsCanada => '米国 / カナダ';
 
   @override
-  String get presetUsArizona => '米国 — アリゾナ';
+  String get presetUsArizona => '米国 、 アリゾナ';
 
   @override
   String get presetJpAribT108 => '日本（ARIB STD-T108）';
@@ -2804,7 +2766,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get deviceRadioRevertUnavailable => '元に戻せるのは一度だけです。';
 
   @override
-  String get deviceRadioRevertFailed => '元に戻せませんでした — 無線機は直前の値のままです。';
+  String get deviceRadioRevertFailed => '元に戻せませんでした 、 無線機は直前の値のままです。';
 
   @override
   String get radioHealthTitle => 'MeshCore 無線機の状態';
@@ -2895,7 +2857,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get deviceToastNameEmpty => 'ノード名を入力してください';
 
   @override
-  String get deviceToastNameSet => '名前を更新 — 隣接ノードへ再アドバート中';
+  String get deviceToastNameSet => '名前を更新 、 隣接ノードへ再アドバート中';
 
   @override
   String deviceToastSendFailed(String error) {
@@ -2903,7 +2865,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get deviceToastNoDeviceYet => 'デバイス未応答 — 接続後に再試行';
+  String get deviceToastNoDeviceYet => 'デバイス未応答 、 接続後に再試行';
 
   @override
   String get deviceToastNoGpsYet => 'デバイスにまだ位置情報がありません (GPS 未取得)';
@@ -2938,7 +2900,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get deviceLocPermDenied => 'スマートフォン GPS 取得には位置情報の許可が必要です。';
 
   @override
-  String get deviceLocPermDeniedPerm => '位置情報が永続的に拒否されました — OS 設定で許可してください。';
+  String get deviceLocPermDeniedPerm => '位置情報が永続的に拒否されました 、 OS 設定で許可してください。';
 
   @override
   String get deviceOpenSettings => '設定を開く';
@@ -3002,10 +2964,10 @@ class AppLocalizationsJa extends AppLocalizations {
       '0 が既定です。大きくすると、その数だけ多くのラジオの確認を待ってから送信済みとみなします。';
 
   @override
-  String get otherSentSnack => 'OTHER PARAMS を送信 — デバイス側の書込に時間がかかる場合があります。';
+  String get otherSentSnack => 'OTHER PARAMS を送信 、 デバイス側の書込に時間がかかる場合があります。';
 
   @override
-  String get otherAwaitingDevice => '— デバイス待機中 —';
+  String get otherAwaitingDevice => '端末を待っています';
 
   @override
   String get batteryTitle => 'バッテリー';
@@ -3030,13 +2992,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get batteryCharging => '充電中';
 
   @override
-  String get batteryChargingNote => '充電中 — 残り時間の推定は一時停止しています。';
+  String get batteryChargingNote => '充電中 、 残り時間の推定は一時停止しています。';
 
   @override
   String get batteryTimeToEmpty => '残り時間';
 
   @override
-  String get batteryEstimating => '消費データを収集中 — 数分間の放電後に推定値が表示されます。';
+  String get batteryEstimating => '消費データを収集中 、 数分間の放電後に推定値が表示されます。';
 
   @override
   String get batteryDrainRate => '消費レート';
@@ -3078,7 +3040,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get batterySpecGeneric =>
-      '不明なハードウェア — 汎用の単セル Li-ion モデルを使用します。定格容量での照合ができないため、推定は実測消費に依存します。';
+      '不明なハードウェア 、 汎用の単セル Li-ion モデルを使用します。定格容量での照合ができないため、推定は実測消費に依存します。';
 
   @override
   String batterySpecCapacity(int mah) {
@@ -3126,10 +3088,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get deliveryDelivered => '配信完了 (受信側が確認)';
 
   @override
-  String get deliveryFailed => '未配信 — 確認応答なし、または送信失敗';
+  String get deliveryFailed => '未配信 、 確認応答なし、または送信失敗';
 
   @override
-  String get deliveryUnknown => 'アプリ終了中に送信 — 無線機が送信したかは不明です';
+  String get deliveryUnknown => 'アプリ終了中に送信 、 無線機が送信したかは不明です';
 
   @override
   String get settingsHubTools => 'ツール';
@@ -3139,7 +3101,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get toolsOffline =>
-      '未接続 — ツールには MeshCore 無線機が必要です。「MeshCore 無線機に接続」を開いてください';
+      '未接続 、 ツールには MeshCore 無線機が必要です。「MeshCore 無線機に接続」を開いてください';
 
   @override
   String get toolsRunning => '実行中';
@@ -3213,7 +3175,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get toolSoakName => 'ソークテスト';
 
   @override
-  String get toolSoakSub => '連番メッセージを計数 — ボットと組み合わせ';
+  String get toolSoakSub => '連番メッセージを計数 、 ボットと組み合わせ';
 
   @override
   String get toolRangeName => 'レンジテスト';
@@ -3318,7 +3280,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get pingTarget => '対象';
 
   @override
-  String get pingMethodStatus => 'ステータス要求 — リピーター・ルーム・センサーが応答します。';
+  String get pingMethodStatus => 'ステータス要求 、 リピーター・ルーム・センサーが応答します。';
 
   @override
   String get pingMethodTelemetry => '計測値を求めます。相手のラジオが共有している場合だけ応答します。';
@@ -3340,7 +3302,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get pingWaiting => '待機中…';
 
   @override
-  String get pingNoContacts => '同期済みコンタクトがありません — Ping できるのはコンタクトのみです。';
+  String get pingNoContacts => '同期済みコンタクトがありません 、 Ping できるのはコンタクトのみです。';
 
   @override
   String get pingLastStatus => '直近のステータス';
@@ -3355,7 +3317,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get traceRoundTrip => '往復 (こちらに戻す)';
 
   @override
-  String get traceNoRoute => '経路なし — 先にメッセージを送ってください';
+  String get traceNoRoute => '経路なし 、 先にメッセージを送ってください';
 
   @override
   String tracePath(String path) {
@@ -3386,7 +3348,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get traceReset => '経路をリセット';
 
   @override
-  String get traceResetDone => '経路をリセットしました — 次のメッセージはフラッドします。';
+  String get traceResetDone => '経路をリセットしました 、 次のメッセージはフラッドします。';
 
   @override
   String get traceNoRepeaters =>
@@ -3433,7 +3395,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get soakListening => '送信完了 — 遅れたエコーを待っています…';
+  String get soakListening => '送信完了 、 遅れたエコーを待っています…';
 
   @override
   String soakRun(String id) {
@@ -3537,7 +3499,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mapsPacks => '地域ダウンロード';
 
   @override
-  String get mapsAddPack => '地域をダウンロード';
+  String get mapsAddPack => 'ダウンロードする地域を選ぶ';
 
   @override
   String get mapsNoPacks => '地域はまだありません。';
@@ -3936,7 +3898,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get elevationSelfAltUnknown => '高度: —';
+  String get elevationSelfAltUnknown => '高度: 、';
 
   @override
   String elevationSelfTemp(String c) {
@@ -4041,7 +4003,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String diagnosticsPairedLine(String name) {
-    return 'ペアリング済み: $name — 起動時に自動再接続します';
+    return 'ペアリング済み: $name 、 起動時に自動再接続します';
   }
 
   @override
@@ -4603,6 +4565,24 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get airtimeCutoffTitle => '上限で停止';
+
+  @override
+  String get airtimeCutoffSubtitle =>
+      '時間あたりの上限を超える送信を止めます。警告だけでは止まりません。静かな時間の1通は、混んだ時間の20通より価値があります。';
+
+  @override
+  String get airtimeLeftInHour => 'この1時間の残り';
+
+  @override
+  String airtimeLeftValue(String left, String budget) {
+    return '\$left / \$budget';
+  }
+
+  @override
+  String get airtimeCutoffOff => '計測は続きます。送信は止めません。';
+
+  @override
   String get settingsAirtimeTitle => '送信時間の上限';
 
   @override
@@ -4678,7 +4658,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sosTitle => '緊急';
 
   @override
-  String get sosEntryTooltip => '緊急警報とチェックイン';
+  String get sosEntryTooltip => '緊急警報';
 
   @override
   String sosGoesToChannel(String name) {
@@ -4844,18 +4824,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get checkinSend => 'チェックインを送信';
 
   @override
-  String get checkinOneMessage => 'チェックインは1通のみで、繰り返しません。';
-
-  @override
   String checkinUntil(String time) {
     return '期限 $time';
   }
 
   @override
+  String get checkinOneMessage => 'チェックインは1通のみで、繰り返しません。';
+
+  @override
   String get checkinWatching => '応答待ち';
 
   @override
-  String get checkinOverdue => '期限切れ — 期限を過ぎ、応答はありませんでした。';
+  String get checkinOverdue => '期限切れ。期限を過ぎても返事がありません。';
 
   @override
   String get checkinAnsweredDirect => '応答あり（直接メッセージ）。';
@@ -5044,10 +5024,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get geofenceCanvasTitle => 'このフェンスを保存';
 
   @override
-  String get geofencePolygonNote =>
-      '描いた形のまま保存されます。ここでは名前を変えられますが、形の変更はまだできません。';
-
-  @override
   String get geofenceDrawTitle => 'フェンスを描く';
 
   @override
@@ -5100,9 +5076,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get geofenceListSection => 'フェンス';
-
-  @override
-  String get geofenceEmpty => 'フェンスはまだありません。';
 
   @override
   String get geofenceInsideNow => '内側にいます';
@@ -5210,7 +5183,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String coverageEdges(int count) {
-    return '描画された応答 $count 件 — 応答のみで、推定したリンクはありません';
+    return '描画された応答 $count 件 、 応答のみで、推定したリンクはありません';
   }
 
   @override
@@ -5494,7 +5467,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get mapReportPlace => 'ここに場所を保存';
+  String get mapReportPlace => 'ここに場所を報告';
 
   @override
   String get settingsAppGroupRadio => '接続とバックグラウンド';
@@ -5558,7 +5531,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String nodeMarkerSemantics(String name) {
-    return '$name — 詳細はタップ';
+    return '$name 、 詳細はタップ';
   }
 
   @override
@@ -5584,9 +5557,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gridLegendSignalOnly => '中抜き · 位置なし';
-
-  @override
-  String get gridLegendMore => '凡例の全文';
 
   @override
   String get gridLegendRingsShort => '同心円 · 距離';
@@ -5664,11 +5634,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gridCompassCalibrating => '較正のため、端末を何度か裏返してください。';
 
   @override
-  String get gridCompassLowAccuracy => '端末の方位精度が低い状態です。一度ぐるりと回してください。';
+  String get gridCompassLowAccuracy => 'ここでは方位が弱いです。端末を何度か縦に回してください。';
 
   @override
   String get gridCompassDisturbed =>
-      '方位が取れません — ここは磁場が強すぎます。磁石から離し、平らに置いて一度ぐるりと回してください。';
+      '方位が出ません。ここは磁気が強すぎます。磁石から離れ、端末を何度か縦に回してください。';
 
   @override
   String get gridPurposeRadial => '各ノードまでの距離と、最後に聞こえた時刻。';
@@ -5866,7 +5836,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diagnosticsPositionNone => 'なし';
 
   @override
-  String get sosWordsOptional => '任意 — 空にすると既定の文言で送信します。';
+  String get sosWordsOptional => '任意 、 空にすると既定の文言で送信します。';
 
   @override
   String sosHoldSummary(Object channel) {
@@ -5874,7 +5844,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get sosUseDefaults => '既定に戻す';
+  String get sosUseDefaults => '宛先をリセット';
 
   @override
   String wxMicroclimateFromChat(Object ago) {
@@ -6063,7 +6033,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nodeFindRouteNone => '経路は返ってきませんでした。';
 
   @override
-  String get nodeFindRouteDirect => '直接 — 範囲内の隣接ノードです。';
+  String get nodeFindRouteDirect => '直接 、 範囲内の隣接ノードです。';
 
   @override
   String nodeFindRouteTwoWay(Object back) {
@@ -6308,7 +6278,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get deviceAirtimeLimitUnknown => '送信時間上限: —';
+  String get deviceAirtimeLimitUnknown => '送信時間上限: 、';
 
   @override
   String deviceRepeatRanges(String ranges) {
@@ -6319,7 +6289,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get deviceRepeatNone => '中継: 報告なし';
 
   @override
-  String get deviceRepeatUnknown => '中継: —';
+  String get deviceRepeatUnknown => '中継: 、';
 
   @override
   String get diagnosticsSectionRadioAlerts => '無線機のアラート';

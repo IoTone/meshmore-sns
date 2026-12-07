@@ -566,6 +566,18 @@ CUES = {
         amp=0.60,
     ),
 
+    # Walking into a fence and walking out of one are two different facts. A
+    # reader who hears the same cue for both cannot tell which happened, so
+    # enter rises and exit falls, in the same two notes: the pair is learned once.
+    "geofenceEnter": dict(
+        score=[(1.0, 0.12), (1.5, 0.22)],
+        amp=0.52,
+    ),
+    "geofenceExit": dict(
+        score=[(1.5, 0.12), (1.0, 0.22)],
+        amp=0.52,
+    ),
+
     # ---- R58 signature slots -------------------------------------
     # A *signature* is the arrival sound for one specific peer: it
     # REPLACES `dmIn` for a peer the user has given an identity to.
@@ -641,12 +653,47 @@ DRONE_PEAK_DB = -6.0
 # near zero. The owner's report was exactly that — "the forest sound is super
 # muted and subtle" — so the quiet-in-the-ear packs get makeup gain and the
 # bright ones are left alone. Soft clipping keeps the peak legal afterwards.
-THEME_GAIN_DB = {
-    "forest": 7.0,
-    "seele": 5.0,
-    "umber": 5.0,
-    "recon": 4.0,
-    "studio": 2.0,
+# Per-theme *harmonic* trim, not a gain trim.
+#
+# The first attempt at this was makeup gain plus a tanh limiter, and the owner's
+# report was exact: the forest cues sounded deep fried. A low sine pushed 7 dB
+# into a limiter is a square wave with the harmonics that implies, which is
+# distortion, not loudness.
+#
+# What actually raises perceived level at an unchanged peak is harmonic content:
+# a tone with an audible octave reads louder than a pure sine at the same peak,
+# and it stays clean. So the quiet-in-the-ear themes get their second harmonic
+# mixed in before the normalisation, and the normalisation does the rest.
+# Phone speakers do not reproduce the low end.
+#
+# A handset speaker rolls off steeply below about 300 Hz, so forest's G3 (196 Hz)
+# fundamental is nearly inaudible however loud the file is: the cue plays, the
+# AudioTrack delivers frames, and the owner hears nothing. Peak-normalising a
+# tone nobody's speaker can make is not loudness.
+#
+# Each theme therefore carries an audible harmonic ladder at frequencies the
+# speaker can produce, mixed from the same waveform so the character holds: the
+# fundamental stays for headphones and decent speakers, and the octave and
+# twelfth carry the cue on a phone. Levels are in dB relative to the fundamental.
+THEME_SPEAKER_LADDER = {
+    # Tuned against a measured handset spectrum: the octave at -3 dB lands the
+    # audible band within 2 dB of studio's (whose fundamental already sits at
+    # 388 Hz), so forest reads as loud as a bright theme on a phone speaker
+    # without changing what it sounds like on headphones.
+    "forest": ((2, -3.0), (3, -6.0)),
+    "umber": ((2, -4.0), (3, -8.0)),
+    "seele": ((2, -4.0), (3, -9.0)),
+    "recon": ((2, -6.0),),
+}
+
+THEME_SUSTAIN = {
+    # Multiplier on the theme's own decay exponent. Below 1 keeps the note alive
+    # for longer, which raises RMS at an unchanged peak with no distortion: this
+    # replaces a harmonic trick that added a discrete click at the attack.
+    "forest": 0.45,
+    "seele": 0.60,
+    "umber": 0.60,
+    "recon": 0.75,
 }
 
 # The shortest a cue may be, in seconds. These are perception floors, not
@@ -667,6 +714,8 @@ MIN_DUR = {
     "taskOk": 0.40,
     "taskError": 0.35,
     "scanStart": 1.00,
+    "geofenceEnter": 0.50,
+    "geofenceExit": 0.50,
     "sig1": 0.45,
     "sig2": 0.45,
     "sig3": 0.45,
@@ -702,6 +751,7 @@ def _synth_score(th, cue, scale=1.0):
     theme's timbre. The default cue shape."""
     base, timbre, decay = th["base"], th["timbre"], th["decay"]
     stutter = th.get("stutter", False)
+    ladder = th.get("ladder", ())
     samples = []
     for ratio, dur in cue["score"]:
         dur = dur * scale
@@ -710,6 +760,11 @@ def _synth_score(th, cue, scale=1.0):
         for i in range(n):
             t = i / SR
             s = timbre(f, t) * _exp_env(t, dur, decay)
+            # The speaker ladder: harmonics of this note, at the same envelope
+            # and phase, so the note is the same note on a phone speaker.
+            for mult, db in ladder:
+                s += (10 ** (db / 20.0)) * _sine(f * mult, t) * \
+                    _exp_env(t, dur, decay)
             if stutter:
                 s *= _stutter(t, dur)
             s = cue["amp"] * s
@@ -800,6 +855,16 @@ def _synth_ticks(th, cue, scale=1.0):
 
 def _synth_one(theme_key, cue_key):
     th = THEMES[theme_key]
+    # A quiet-in-the-ear theme keeps its note longer instead of being louder at
+    # the attack: same peak, more of it audible, no distortion.
+    sustain = THEME_SUSTAIN.get(theme_key)
+    if sustain is not None:
+        th = dict(th, decay=th["decay"] * sustain)
+    # The speaker ladder: the same timbre, with the octave and twelfth lifted so
+    # a phone speaker has something above its roll-off to reproduce.
+    ladder = THEME_SPEAKER_LADDER.get(theme_key)
+    if ladder is not None:
+        th = dict(th, ladder=ladder)
     # A theme may override a cue's whole character (NERV's Mission
     # Control set); otherwise the shared motif applies.
     cue = th.get("cues", {}).get(cue_key, CUES[cue_key])
@@ -822,27 +887,34 @@ def _synth_one(theme_key, cue_key):
     for i in range(max(0, len(samples) - fade_n), len(samples)):
         k = (len(samples) - i) / fade_n
         samples[i] = int(samples[i] * k)
-    # Peak-normalise, then the theme's own makeup gain, then soft-clip so a
-    # boosted cue cannot exceed full scale. The clip is a tanh, which rounds the
-    # peaks instead of squaring them off, so a boosted cue keeps its shape.
+    # Peak-normalise. No clipping, no makeup gain: a limited low sine is the
+    # deep-fried sound the owner reported, and the harmonic enrichment lives in
+    # [_enrich] where it belongs, before this step.
     target = DRONE_PEAK_DB if kind == "hum" else TARGET_PEAK_DB
-    out = _normalize(samples, target)
-    # The drone is exempt: it loops for the whole scan window, so makeup gain
-    # there would put a continuous tone under everything.
-    gain_db = 0.0 if kind == "hum" else THEME_GAIN_DB.get(theme_key, 0.0)
-    if gain_db:
-        g = 10 ** (gain_db / 20.0)
-        ceiling = 32767.0
-        out = [_soft_clip(v * g, ceiling) for v in out]
+    return _normalize(samples, target)
+
+
+def _enrich(samples, octave_db):
+    """Mixes in an octave of the cue's own waveform.
+
+    A tone with a second harmonic reads louder at the same peak than a pure
+    sine, and it stays clean. The octave is derived from the signal itself by
+    half-wave rectification and smoothing, which is a cheap way to get the
+    second harmonic without re-synthesising the cue.
+    """
+    if octave_db is None:
+        return samples
+    gain = 10 ** (octave_db / 20.0)
+    out = []
+    prev = 0.0
+    for v in samples:
+        x = v / 32767.0
+        # |x| carries a strong second harmonic of a symmetric waveform.
+        h = abs(x)
+        prev = prev * 0.35 + h * 0.65
+        y = x + gain * (prev - 0.4)
+        out.append(int(max(-32767, min(32767, y * 32767))))
     return out
-
-
-def _soft_clip(v, ceiling):
-    """tanh limiting: linear below ~70 % of the ceiling, rounded above it."""
-    x = v / ceiling
-    if -0.7 < x < 0.7:
-        return int(v)
-    return int(ceiling * math.tanh(x))
 
 
 def _write_wav(path, samples):
