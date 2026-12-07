@@ -188,6 +188,7 @@ class MmListRow extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.onTap,
+    this.alignTop = false,
   });
 
   final Widget? leading;
@@ -196,11 +197,18 @@ class MmListRow extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
 
+  /// R102 — align the leading icon and the trailing column with the first
+  /// line instead of the middle of the row. A node row is two or three lines
+  /// tall; centring the icon and the age made both float halfway down the
+  /// text block.
+  final bool alignTop;
+
   @override
   Widget build(BuildContext context) {
     final MmSkin skin = context.skin;
     final Widget content = Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment:
+          alignTop ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: <Widget>[
         if (leading != null)
           Padding(padding: const EdgeInsets.only(right: 12), child: leading!),
@@ -287,4 +295,181 @@ class MmStatusPill extends StatelessWidget {
       ),
     );
   }
+}
+
+/// R99 — a text-shaped action that still reads as a control. Material's
+/// `TextButton` on this app's ground is indistinguishable from a label
+/// (Connect, Retry, Configure, Details, Load from device, Set name), which is
+/// how the owner ended up pressing text that did not look pressable. An
+/// [MmAction] keeps the text-sized footprint but puts the label on
+/// `surfaceAlt`, one tonal step above the page, inside a hairline border in
+/// the skin's own corner shape — so it generalises to every preset without a
+/// per-theme fork. Minimum height 44 dp, 12/8 padding, optional leading icon.
+class MmAction extends StatelessWidget {
+  const MmAction({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.dense = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+
+  /// Compact vertical padding for a control that sits inside a dense row.
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final MmSkin skin = context.skin;
+    final bool on = onPressed != null;
+    final Color fg = on ? skin.color.fg : skin.color.fgMuted;
+    final OutlinedBorder border = mmShapeBorder(
+      skin.shape,
+      side: BorderSide(
+          color: on ? skin.color.line : skin.color.line.withValues(alpha: .5),
+          width: skin.shape.borderWidth),
+    );
+    return Semantics(
+      button: true,
+      enabled: on,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: border,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: EdgeInsets.symmetric(
+                horizontal: 12, vertical: dense ? 6 : 9),
+            decoration: ShapeDecoration(
+              color: on
+                  ? skin.color.surfaceAlt
+                  : skin.color.surfaceAlt.withValues(alpha: .4),
+              shape: border,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (icon != null) ...<Widget>[
+                  Icon(icon, size: 16, color: fg),
+                  const SizedBox(width: 6),
+                ],
+                Text(label,
+                    style: TextStyle(
+                        color: fg,
+                        fontSize: 13,
+                        letterSpacing: .4,
+                        fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One entry in [showMmPicker]: a group label or a choice.
+class MmPickerItem<T> {
+  const MmPickerItem.header(this.label)
+      : value = null,
+        icon = null,
+        isHeader = true;
+  const MmPickerItem.option(this.value, this.label, {this.icon})
+      : isHeader = false;
+
+  final T? value;
+  final String label;
+  final IconData? icon;
+  final bool isHeader;
+}
+
+/// R104 — the one pick-one-of-N surface. `PopupMenuButton` is not scrollable,
+/// does not announce its group labels to a screen reader, and its checkmarks
+/// sit in a menu that the framework positions away from the control. This is
+/// a labelled sheet with 48 dp rows and the current value ticked, used by the
+/// grid's view, interval and range pickers.
+Future<T?> showMmPicker<T>({
+  required BuildContext context,
+  required String title,
+  required List<MmPickerItem<T>> items,
+  required T? current,
+}) {
+  final MmSkin skin = context.skinRead;
+  return showModalBottomSheet<T>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (BuildContext c) => SafeArea(
+      top: false,
+      // A shrink-wrapped list, not a Column with a Flexible body: inside the
+      // sheet the Column's `mainAxisSize.min` gave the flexible child a
+      // zero-height viewport, so the rows were built but painted outside the
+      // sheet and could not be tapped. This sizes to the content and scrolls
+      // only when the content is taller than the screen.
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 12),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
+            child: Text(title,
+                style: TextStyle(
+                    color: skin.color.fgMuted,
+                    fontSize: 11,
+                    letterSpacing: 1.4,
+                    fontWeight: FontWeight.w600)),
+          ),
+          for (final MmPickerItem<T> it in items)
+            if (it.isHeader)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+                child: Text(it.label,
+                    style: TextStyle(
+                        color: skin.color.fgMuted,
+                        fontSize: 11,
+                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w600)),
+              )
+            else
+              InkWell(
+                onTap: () => Navigator.pop<T>(c, it.value),
+                child: SizedBox(
+                  height: 48,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      children: <Widget>[
+                        SizedBox(
+                          width: 28,
+                          child: it.value == current
+                              ? Icon(Icons.check,
+                                  size: 18, color: skin.color.accent)
+                              : null,
+                        ),
+                        if (it.icon != null) ...<Widget>[
+                          Icon(it.icon, size: 18, color: skin.color.fgMuted),
+                          const SizedBox(width: 10),
+                        ],
+                        Expanded(
+                          child: Text(it.label,
+                              style: TextStyle(
+                                  color: skin.color.fg,
+                                  fontSize: 15,
+                                  fontWeight: it.value == current
+                                      ? FontWeight.w600
+                                      : FontWeight.w400)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+        ],
+      ),
+    ),
+  );
 }

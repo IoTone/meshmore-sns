@@ -1,6 +1,8 @@
 # Meshmore SNS — project status
 
-_Snapshot as of v1.0.146+1 (branch `meshmore-sns`)._
+_Snapshot as of 2026-10-23. App `1.0.193+9`, branch `feat/vector-basemap`.
+Change records below are newest first from R108; older entries are kept in
+the order they were written._
 
 An offline-first Flutter companion app for MeshCore LoRa mesh radios
 over BLE. Mesh-first, no backend. Sibling branch `responsive-iot-2026`
@@ -13,7 +15,7 @@ codebase.
   facade over the BLE link + MeshCore companion protocol. Owns nodes,
   chat/DM, channels, telemetry, battery, location, delivery tracking.
   Transport is injectable, so the whole controller is `flutter test`-
-  covered with a fake (~296 app-wide tests).
+  covered with a fake (940 app-wide tests).
 - **`packages/meshcore`** — pure-Dart protocol codec (frames/opcodes,
   CayenneLPP, channel/identity crypto). No Flutter deps.
 - UI: `provider` + `go_router`; token-based themes; ARB + `gen-l10n`
@@ -25,8 +27,9 @@ codebase.
 - BLE scan / pair / connect, auto-reconnect (backoff), background
   keep-alive (Android FGS), reconnect on resume.
 - Dashboard (R8): peers-in-range, radio/location readouts, battery
-  readout (taps → Battery screen), recent activity, **tappable device
-  rename** (R52) with re-advertise + SelfInfo refresh.
+  readout (taps → Battery screen), recent activity, and the device name
+  as a **readout that opens Device configuration** (R100). Rename with
+  re-advertise + SelfInfo refresh (R52) lives there.
 
 **Chat (R6/R20)**
 - Channel + DM chat; per-message **delivery status** (sending → sent →
@@ -36,18 +39,21 @@ codebase.
   hex PSK, shake-to-derive; QR share.
 
 **Nodes / fabric**
-- Nodes list with proximity badges, DM counts, tags (R28), favorites,
-  per-row **temperature chip** when telemetry is present.
+- Nodes list with DM counts, tags (R28), favorites, and a per-row
+  **temperature chip** when telemetry is present. The proximity badge
+  lives in the node sheet, not the row (R108).
 - Node detail sheet: identity, signal, hops (Direct / N-via / **Flood**
   / unknown), per-node telemetry (altitude + **temp/humidity/pressure**),
   on-tap telemetry query (contacts only).
 
-**Navigation (R64)**
-- Swipe between the eight views; no menu/sheet/drawer switches views.
-  A **view strip** under the app bar (48x48 labelled icon buttons,
-  `selected` on the current one, scrolls under 384dp) is the
-  non-gesture path.
-- Device configuration (5 groups) and Profile & personalization (2
+**Navigation (R64/R85/R95)**
+- Six views (`dashboard, chat, nodes, grid, map, settings`; R85). The
+  **view strip** is the only switcher: a tap jumps in one frame, a
+  vertical drag on the strip steps one view, and body swipe paging is off
+  in every skin (R95). Strip is 56 dp tall, 48 dp cells with 22 px
+  icon-only glyphs, 3 px selected rule, and the app bar ends in a 2 px
+  `fg`@22% rule.
+- Device configuration (5 groups) and Profile & personalization (4
   groups) fold with `MmCollapsibleSection`, open by default.
 
 **Studio skin (R63)**
@@ -110,6 +116,25 @@ codebase.
 - R85: **six views.** Docs and About are no longer tabs: Settings > Information (`/settings/about`) holds the brand/version block and licences. New EN/JA strings, `DocsHubScreen` is now a routed sub-page. **Not device-verified yet.**
 - R86: **Docs is a Settings row beside Information** (`/settings/docs`, was `/settings/about/docs`), listed immediately before Information. The top view strip fills the full width in equal cells (scrolls only below 288dp). **Not device-verified yet.**
 - R87: **clean-up pass.** `MmScaffold` gains an ink surface (tap ripples on Device/Channels/Personalization rows); `about.dart`, `boilerplate_main.dart` and 24 unread ARB keys deleted; Docs hub on the skin ground; tooltips on two icon-only buttons; three strings localised. Known, not fixed: 320dp at 2.0x text overflows the Dashboard status row (~7 px) and the New-region source dropdown (~57 px). **Not device-verified yet.**
+- R108: **node row right column.** Age and badge were centred against the 48 dp star button; both are start-aligned now, star is compact, and the FAR/IN RANGE badge is removed from the list (it contradicted the age and the distance, which already says it).
+- R107: **prose pass 2.** Node sheet: telemetry-share help 139 -> 68, add-contact done 141 -> 76, remove-contact question 112 -> 87, empty link list 93 -> 66. Identity dialogs deliberately untouched.
+- R106: **three more sheets unified.** Location interval, location movement and device GPS interval now use `showMmPicker` (they were the last sheets with no drag handle).
+- R105: **prose pass 1.** Ten explanation strings shortened (node, channels, location, contacts), JA in lock-step. Longest cut 191 -> 67 chars. Region legal text and identity dialogs left intact.
+- R104: **grid pickers are sheets.** New `showMmPicker<T>` (48 dp rows, ticked current value, group headers) replaces the view, interval and range `PopupMenuButton`s. Adds `context.skinRead` for event handlers.
+- R103: **band picker folds.** Applied-band banner above the section, chip list collapsed by default, family headings quiet labels.
+- R102: **device pass.** Chat time gutter scales with text (was wrapping "16:0" / "7"); node row is `type · distance` + mono signal, no bare hex or coordinates; `MmListRow.alignTop`.
+- R101: **page vs panel.** Audit result: no routed screen lacked a back
+  control (every route pushes an `AppBar`); the only exit-less surface was
+  the node sheet (R96). Rule recorded: a panel is for a choice that ends
+  where it started, a page is a place you return to with its own state.
+  Same task was solved three ways (sheet, popup menu, inline dropdown);
+  the three grid menus became sheets in R104.
+- R100: **settings in Settings.** Dashboard device name is a readout that opens Device configuration (rename stays there); `showDashboardRenameDialog` + its string deleted; Studio's region row gets a chevron.
+- R99: **actions look pressable.** New `MmAction` (tonal fill + hairline, skin shape, 44 dp) replaces bare TextButtons for Connect/Retry, Details, Load from device, Set name, Set advert location.
+- R98: **square = 1 px corner.** `kSquareRadius` backs mmRadius, squareBorder, squareField, cards, FAB and the chat pill's square branch. Sharp non-square presets keep 0; the >=6 px guard still runs.
+- R97: **link green everywhere.** New `MmTokens.link` (#3DDC84) for the app-bar chip, dashboard status slab, Studio dot and AG-HUD/NERV/Hyperlocal pills. `DashboardModel.linked` separates "link up" from "not alert".
+- R96: **node sheet exit.** Close button in the header (EN/JA). A sheet opened from a DM no longer offers Message (it stacked duplicate DM routes).
+- R95: **one navigation model.** Strip taps jump (no 250 ms scroll across the views in between, one nav cue instead of one per page crossed). Body swipe paging removed in every skin; `swipeNavigation` and the grid pan flag deleted. Vertical drag on the strip steps one view. Strip 56 dp tall with a 3 px selected rule; every preset's app bar ends in a 2 px `fg`@22% rule.
 - R94: **Settings hub labels fixed.** R92 picked the group label by list index (0/4/8) while the separators sit at 0/3/7/10, so the phone showed RADIO / ABOUT / ABOUT / ABOUT. The label now lives on its own group row; a test builds every row and asserts each label once, in order. Found on the phone while recording the radio model.
 - R92: **Settings grouping + text cuts.** Hub grouped RADIO / APP / CONNECTION / ABOUT. Three dead chevron rows removed from App settings (Connection, Notifications, Data/About). Region disclaimer 620 → one line + Details dialog; telemetry help 470 → one sentence; nodes empty state 4 paragraphs → one; docs subtitle 150 → one line. Two jargon subtitles rewritten.
 - R91: **crowded headers.** Chat is one 48 dp strip (chips + "+ Manage channels" + speech toggle); the "CHANNEL · NAME" caption and collapse chevron are gone. Nodes filters move into one sheet behind a counted Filters button (search stays). Grid transport bar is a Wrap with an icon+stop range control (no 320dp overflow). Dashboard Connect/Retry gets its own row instead of squatting in the status slab.
@@ -122,7 +147,7 @@ codebase.
 - R80: **the Studio map is rendered from vector tiles**, not recoloured raster: `vector_map_tiles` + a bundled Apache-2.0 OpenFreeMap dark style, tiles served through the existing offline tile store (`.pbf`, same cache/packs/ETag/budget, 2062 tiles cached on the device pass), labels drawn by Flutter text (no glyph server), attribution now names OpenFreeMap and OpenMapTiles. No `flutter_map` upgrade needed (8.0.0 wants `^7.0.2`). Raster remains as the fallback. **Device-verified 2026-10-20:** renders, tiles fill in, zero fetch failures. Style is untouched OpenFreeMap dark, so it is near-greyscale and low-contrast; a palette pass to the Studio tokens is the next step, as is sprite icons.
 - FIX: **two fetch defects that had hidden each other.** `httpMapFetcher` swallowed every exception (`catch (_)`), so a real failure looked like a missing tile. Adding a debug log exposed the cause: `HttpHeaders.value()` throws when a response repeats a header, and OpenFreeMap sends two `cache-control` headers, so every vector tile died in the header read. Now `headerValue()` joins list-valued headers and takes the first of single-valued ones. Tests: `test/maps/duplicate_headers_test.dart` (real loopback server).
 - R79: **the map is dimmed, not recoloured.** `out = 0.70 * in` (a pure RGB scale) replaces R70-R73's luminance invert + 0.15 desaturation, which flipped hue (OSM water read orange) and, because the filter was applied to every basemap, destroyed the USGS **aerial-imagery** source. Hue now survives (land 169, sea 119/148/156, label 36, 6.7:1). `darkBasemap`/`mmDarkTile*` renamed `dimmedBasemap`/`mmDimTile*`. **Unverified on a device.**
-- R78: **Studio has no swipe navigation** (`MmShape.swipeNavigation`, false for Studio only): the `PageView` is `NeverScrollableScrollPhysics` and the Map tab's R67 edge bands are not wired. The 48dp strip is the only view switcher; the six older presets still swipe. **Unverified on a device.**
+- R78: **Studio has no swipe navigation** (`MmShape.swipeNavigation`, false for Studio only): the `PageView` is `NeverScrollableScrollPhysics` and the Map tab's R67 edge bands are not wired. The 48dp strip is the only view switcher; the six older presets still swipe. **Unverified on a device.** **Superseded by R95**, which removes body paging in every skin.
 - R77: collapse groups now draw header, content, then one closing rule (the rule used to sit between a header and its own content). Studio tints the header row with `raised` (`MmShape.tintedHeaders`); the six older presets are unchanged. **Unverified on a device.**
 - R76: **every channel send was marked failed.** The firmware answers a channel text with `OK`, the app waited for `SENT`, so the 15 s watchdog failed 4 of 4 sends (also on pristine `origin/dev`). Pending sends now record the reply they expect and match by kind, oldest first. ERR fails the send at once with the device reason. Failed rows offer Retry. The chat row glyph repaints (selector deep-compared identical objects: `deliveryRevision`). **Unverified on a device.** Known limit: OK/ERR carry no tag, and commands that are not registered (setAdvertName, tools' OK commands) can still have their OK credited to a pending channel send.
 - R75 (device pass): the RECENT rows of both dashboards used a fixed-width stamp column (70dp Studio / 64dp SEELE) narrower than their own 12pt `HH:MM:SS` mono stamp, so the stamp ran into the event text with no headroom for text scaling. Now `Text(stamp)` + 10dp gap + `Expanded`, which mono keeps aligned without a width.
@@ -172,16 +197,17 @@ codebase.
   off). With it off the SelfInfo poll sends `appStart` only — nothing over
   the air.
 
-**Hyperlocal grid (R18/R25/R27) — 9 view modes**
+**Hyperlocal grid (R18/R25/R27) — 10 view modes**
 - Its own primary tab, right after Nodes (issue #4). Disconnected, it
   shows the radar with no nodes and "Not Connected to Mesh". The chosen
   view is remembered for the session; every launch opens on the radar.
-  While a panning view (street map, globe, …) shows, the shell's swipe
-  is locked so drags move the map — leave via Back or the view strip.
+  Body swipe paging is off in every skin (R95), so a panning view (street
+  map, globe, …) keeps every drag; the view strip is the switcher.
 - **Map tab (R61)** — the street map viewer as its own page right after
-  the grid, in every skin; the middle pans/zooms and the `PageView` swipe is locked, but a 24dp
-  edge band on each side (R67) changes view by an inward fling. A corner
-  button opens Settings → Offline maps. Eight views in all.
+  the grid, in every skin; the middle pans and zooms, and a 24 dp edge
+  band on each side (R67) steps one view by an inward fling, because a pan
+  surface is the one place a horizontal gesture cannot be free. A corner
+  button opens Settings → Offline maps. Six views in all (R85).
 - **Radial "radar"** — range rings (Room…Wide…**City…Region**, Region
   auto-frames the known extent), signal/bearing placement, compass rose
   + heading needle, **north-up/heading-up toggle**, prominent top
@@ -255,7 +281,7 @@ codebase.
   rated-capacity cross-check; time-to-empty + confidence; persisted
   voltage history; dedicated Battery screen + dashboard summary.
 
-**Docs (R53) — Docs tab (6th primary view)**
+**Docs (R53) — Settings row (R85/R86)**
 - Offline reader for three sections: **Protocol** (MeshCore companion
   radio protocol), **Firmware** (MeshCore README, matched to the
   connected device's fw version), and **App** (self-authored).
@@ -378,7 +404,7 @@ codebase.
   single **summary** doc. Replace it with proper per-feature help —
   a new `online-help-md` doc set **with screenshots** — documenting each
   feature, not one overview page. Leave `app.md` in place for now; build
-  the real docs as a follow-up. (Docs tab now sits **after** Settings.)
+  the real docs as a follow-up. Docs is a Settings row (R86), not a tab.
 
 
 - **R54 — message-derived place inference ("place echoes")** — follow-

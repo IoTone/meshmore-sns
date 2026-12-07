@@ -13,6 +13,23 @@ Meshmore SNS is a mobile client built in Flutter, and used to communicate on the
 - Seeed SenseCAP T1000-E + MeshCore setup (flash, "Companion Bluetooth" variant, BLE pair PIN 123456, LoRa region) : https://wiki.seeedstudio.com/sensecap_t1000_e_meshcore/
 - MeshCore v1.15.0 release notes (the pinned firmware; flash via flasher.meshcore.io) : https://blog.meshcore.io/2026/04/19/release-1-15-0
 
+### Documents
+
+This file holds the requirements and the change record. Specs that outgrew
+it live beside it:
+
+- `meshmore-sns-UX-spec.md` — implementation plan (U0–U15) and the six skins.
+- `meshmore-sns-maps-spec.md` — basemaps, offline region files (R61, R93).
+- `meshmore-sns-tools-spec.md` — the Tools surface (R60).
+- `meshmore-sns-radio-alerts.md` — where the radio's chime lives in firmware
+  and how to silence it, including the per-board matrix.
+- `meshmore-sns-telemetry-research.md`, `meshmore-sns-microclimate-wx.md` —
+  telemetry sources and the weather view.
+- `meshmore-sns-geofence-tracking.md`, `meshmore-sns-meshbook-mbk.md` —
+  tracking and Meshbook earmarks.
+- `meshmore-sns-UX-brief.md` and `.html` — visual brief with theme mockups.
+- `meshmore_sns_app/STATUS.md` — what is built, what is open, test counts.
+
 ## Problem
 
 While Meshcore protocol is open source, the client is not open source.  We want ta general purpose Meshcore compatible client available under a friendly academic open source license.
@@ -1252,6 +1269,208 @@ While Meshcore protocol is open source, the client is not open source.  We want 
   changed (needs a layout decision):** at 320dp with 2.0x text the
   Dashboard status row overflows by ~7 px and `/settings/maps/new`'s
   `ToolChoice` dropdown by ~57 px.
+
+### Revision log
+
+Entries from here down are change records, not requirements. The block
+R88–R108 is newest first. Older entries below it were appended where they
+were written, so their numbering is not monotonic. A few records live in
+the sibling specs: R93 in `meshmore-sns-maps-spec.md`, R60 in
+`meshmore-sns-tools-spec.md`, R79 in `meshmore_sns_app/STATUS.md`.
+
+- R108: **the node row's right column was centre-aligned, and the
+  proximity badge was lying.** Measured on the phone at 1.3x: on a two-line
+  name the age sat on the second line and the FAR / IN RANGE badge floated
+  between the two lines, because the trailing `Row` carried the 48 dp star
+  `IconButton` and centred its children against it, and the badge lived in
+  the title `Row`, which centres its children against a wrapped title.
+  Both rows are start-aligned now and the star is compact. The badge is
+  gone from the row: the same screen showed `CO-AURORA-HORSSHO-1  FAR  0s`
+  (heard this second, yet labelled far) next to `≈ 85 km`, so the badge
+  contradicted both the age and the distance, and the code's own comment
+  already said the distance text communicates it. `nodesFarBadge` /
+  `nodesInRangeBadge` stay alive for the sheet's chip, where there is room
+  to say what proximity means.
+- R107: **prose pass 2: the node sheet's conditions, not its mechanics.**
+  `nodeDetailShareTelemetryHelp` (139) explained the firmware's flag model
+  above four switches that already say Base / Location / Environment; it
+  now states the two preconditions ("Only applies when your telemetry mode
+  is Contacts and Base is on.", 68) and stops. The add-contact
+  confirmation (141 -> 76) and the remove-contact question (112 -> 87) lose
+  their second thoughts. `nodeIdentityLinkEmpty` (93 -> 66) no longer lists
+  three alternatives for one empty list. JA in lock-step. Not touched: the
+  two identity dialogs — they ask the question, and the answer changes data
+  that is not recoverable, so their wording stays.
+- R106: **three hand-rolled radio lists become the one picker.** The
+  location screen's interval and movement sheets and the device
+  configuration GPS-interval sheet were the last `showModalBottomSheet`
+  calls without a drag handle (25 call sites, 22 had one). They were the
+  same shape as R104's picker — a `Column` of `ListTile`s with a
+  `radio_button_checked` leading icon — so they now call `showMmPicker`
+  with the current value ticked and the row that opened them as the
+  sheet's name. Nothing else changed: the same options, the same
+  labels, the same setters.
+- R105: **first prose pass: say it once.** Ten explanation strings in the
+  node, channels, location and device-contact surfaces were restating what
+  the control next to them already said, or explaining the firmware instead
+  of the choice. Measured, EN: "Your radio doesn't have this node as a
+  contact, so direct messages may not reach it (channel messages still
+  work). Add it to route DMs." (135) is now "Not in your radio's contact
+  list, so DMs may not route. Channels still work." (74), and the add
+  action is the button beside it. `nodesEmptyReady` (138) loses its last
+  sentence because both actions are on the same screen. `locHelp` (191)
+  drops the register-level detail and says what the switch does.
+  `channelsHelp`/`channelsHelpEncryption` (154/185) stop teaching the wire
+  format. The test that asserted the old empty-state wording still passes:
+  the phrase it looks for ("Discovery is advert-driven") is the one fact
+  worth keeping. JA updated in lock-step. Not yet touched: the region
+  disclaimer (it is legal text, and it is already behind a dialog), the two
+  identity dialogs (they are the question, not prose), and the node sheet's
+  bot/telemetry sections.
+- R104: **the grid's three pickers are sheets.** View, interval and range
+  were `PopupMenuButton`s. A menu cannot scroll (the view list is ten
+  entries in three groups), it does not announce its group labels to a
+  screen reader, and it opens anchored away from the control that owns it.
+  `showMmPicker<T>` in `mm_components.dart` is the one pick-one-of-N
+  surface: a named sheet of 48 dp rows with the current value ticked, group
+  headers as quiet labels, and an optional leading icon. The grid's trigger
+  rows keep their tooltip and their icon+value, so nothing about the
+  transport bar changes visually; only the list does. Two bugs found while
+  building it: the sheet's first layout used `Column(mainAxisSize: min)` with
+  a `Flexible` body, which gave the list a zero-height viewport, so later
+  rows were built but painted outside the sheet and a tap on them hit the
+  scrim (the new `mm_picker_test` asserts the last row's rect is inside the
+  sheet, not merely present); and reading the skin through `context.skin`
+  inside an `onTap` asserted, because that getter watches — `context.skinRead`
+  is the non-subscribing form for event handlers and route builders.
+  `_viewMenuEntries` and `_shortLabel` are deleted with the menu.
+- R103: **the band picker folds; the applied band does not.** Region /
+  band was the first group on Device configuration and opened expanded, so
+  ~15 chips (three family headings plus Suggest-from-location and the
+  disclaimer) pushed RADIO PARAMS, IDENTITY and the rest off the first
+  screen on a 387 dp phone at 1.3x text. The applied-band banner moved
+  above the section and stays visible; the picker is `initiallyExpanded:
+  false`. The family headings were 12 px semibold, which read louder than
+  the 11 px tracked section header above them, so they now use the same
+  quiet label treatment. Tests: the collapsible test now expects four open
+  groups and a folded picker, and the two region-apply tests open the
+  section first.
+- R102: **two device-pass defects.** (1) Chat timestamps wrapped one
+  character per line at 1.3x text: the time gutter was a fixed 56 dp box
+  and "16:07" in mono no longer fit, so the row read "16:0" / "7" beside
+  the sender. The gutter is now `56 * textScaler.scale(1)` with
+  `maxLines: 1, softWrap: false`, in both the Studio row and the terminal
+  log row. (2) A node row joined six facts with `·` — type, signal,
+  distance, a 4-decimal coordinate pair and a bare 12-hex pubkey prefix —
+  which wrapped to three dense lines with the age and star floating in the
+  middle of the block. It is now `type · distance` on one line and the
+  signal on a second, in the skin's mono; coordinates and the full id stay
+  in the detail sheet, which is where a user goes to copy them. `MmListRow`
+  gained `alignTop` so the leading icon, age and star sit on the first line
+  of a multi-line row.
+- R101: **when a flow gets a page, and when it gets a panel.** The audit
+  found no routed screen without a back control (every route is reached with
+  `context.push` and every one has an `AppBar`, so the arrow is automatic);
+  the only surface with no exit was `NodeDetailSheet` (R96). What the audit
+  did find is the same task solved three ways: pick-one-of-N is a bottom
+  sheet for language and locations, a `PopupMenuButton` for grid view,
+  interval and range, and an inline dropdown for tool choice; a short form
+  (battery, About, voice, location, map self-test) takes a whole route while
+  a similar short form (region preset) expands inline. The rule from here:
+  **a panel (sheet or dialog) when the task is a choice or a confirmation
+  that ends where it started; a page when the task is a place you come back
+  to, with its own state and its own rows.** By that rule the sheet-based
+  pickers are right, the three grid `PopupMenuButton`s should become sheets
+  (they carry six items and a check state, and a menu is not scrollable or
+  labelled for a screen reader), and the five short routes may become sheets
+  only if they stop being destinations — they are not converted now, because
+  each is linked from Settings and a link that opens a sheet loses Back.
+  Full-screen is also the right answer wherever the content is a *surface*
+  (map, globe, grid, doc reader, DM thread): replacing the screen is the
+  point. The failure mode to avoid is the sheet that behaves like a page,
+  which is what R96 fixed: a long scrolling sheet with no close control.
+- R100: **settings live in Settings, and a readout stops being a form.**
+  R52 made the dashboard's device name tappable-to-rename, with a 14 px
+  pencil as the only tell: one row was both a status readout and an editor,
+  and it was the only mutating control on the dashboard that did not look
+  like one. Renaming now happens where the field, the 31-character limit and
+  an Apply button already live (Device configuration); the dashboard name is a
+  readout that walks there, with the same chevron the region and battery rows
+  carry. `showDashboardRenameDialog` and its dialog class are deleted, and so
+  is the `dashboardRenameTitle` string (EN + JA) that only they read. Studio
+  gets the same row behaviour, and its region row gains the chevron its
+  siblings already had. What stays on the dashboard: the link action
+  (Connect / Retry), the device picker, the audio mute and the refresh — each
+  is about *this* screen's subject, and none of them is a setting.
+- R99: **an action looks pressable.** Nine controls with real consequences
+  were bare `TextButton`s on the app's own ground: Connect / Retry (both
+  dashboards), Configure, the region disclaimer's Details, Load from device,
+  Set name, Set advert location, Copy key, and the sheet's bottom actions.
+  A `TextButton` here has no fill, no border and no elevation, so it reads as
+  a label until you happen to touch it. `MmAction` (in `mm_components.dart`)
+  keeps the text-sized footprint and puts the label on `surfaceAlt`, one tonal
+  step above the page, inside a hairline in the skin's own corner shape: 44 dp
+  minimum height, 12/8 padding, optional leading icon, disabled state dimmed.
+  Applied to the six highest-traffic sites; dialog Cancel/OK keep Material's
+  own `TextButton`, because a dialog's actions are already grouped by the
+  dialog. `MmAction` reads `MmSkin`, so it generalises to all seven presets
+  without a per-theme branch.
+- R98: **"square" is a 1 px corner, not 0.** Studio pinned every radius to
+  `BorderRadius.zero` in ten places plus `kSquareRadius`-less helpers. At 2.6x
+  density a 0 px corner cuts the border's own pixel, so a panel's corner read
+  as damaged rather than crisp. `kSquareRadius = 1` now backs `mmRadius`,
+  `mmShapeBorder` (sharp + `squareControls` only), `squareBorder`,
+  `squareButton`, `squareField`, the card and FAB shapes and the chat pill's
+  square branch. The three sharp-but-not-square presets (SEELE, DR Pop,
+  Recon) keep `BorderRadius.zero`, and the guard test still forbids any
+  screen-level radius of 6 px or more.
+- R97: **a live link is green, in every skin.** The "Linked" chip used
+  `colorScheme.tertiary`, which is `MmTokens.ok`: `#BCB6A8` (grey-beige) in
+  SEELE, `#22D3EE` (cyan) in AG-HUD, `#FFB000` (amber) in Recon. So the one
+  state that should read as "connected" was not green in any of them, and
+  Studio's dashboard drew a grey accent dot while its own app-bar chip drew
+  sage. `MmTokens.link` is a new token, one green (`#3DDC84`) for every
+  preset because a connection state is a state, not decoration. The app-bar
+  chip, the shared dashboard status slab, Studio's dot, and the AG-HUD,
+  NERV and Hyperlocal status pills all use it; proximity and success keep
+  using `ok`. `DashboardModel` gained `linked`, because "not alert" was
+  doing two jobs (a handshake is neither). Tests: hue/saturation/value of
+  every preset's `link` is green, the chip paints it in SEELE, Studio and
+  NERV, and Studio's dot test now expects it.
+- R96: **the node sheet has an exit.** The sheet used for repeaters,
+  contacts and self (Nodes, grid, globe, street map, weather, fabric survey,
+  DM) had no close control: the scrim, the drag handle or the OS back
+  gesture were the only ways out, and once it was scrolled the scrim could
+  be off-screen. It now has a close button in its header (EN "Close", JA
+  "閉じる"). Opening the sheet from a DM and pressing **Message** also
+  pushed a second copy of the same conversation onto the stack, and each
+  repeat added another; the action is hidden when the sheet came from that
+  peer's DM and stays everywhere else.
+- R95: **one navigation model, and the strip stops lying about how it
+  works.** A strip tap called `PageController.animateToPage` (250 ms), so
+  Dashboard -> Settings scrolled through four intermediate views, built all
+  of them, and `onPageChanged` played a nav cue on every crossing: one tap
+  gave five vibrations and five sounds, which is what the owner reported as
+  "it scrolls through all the options and vibrates a couple times". Taps now
+  `jumpToPage`, one cue, played at the tap. Swiping between views is gone in
+  every skin: the body `PageView` is `NeverScrollableScrollPhysics` always.
+  It fought every panning surface in the app (map, globe, street map, radar,
+  all special-cased), the Map tab had to be locked unconditionally, and
+  `MmShape.swipeNavigation` existed only to switch the special case off for
+  Studio. The flag, Studio's `false`, and `GridScreen.capturesHorizontalDrag`
+  (whose only reader was the shell) are deleted. A vertical drag on the strip
+  now steps one view (28 dp of travel or 220 dp/s), which is the gesture the
+  owner asked for in place of paging: the strip moves, the page does not.
+  The map keeps its edge bands (R67) because it is a pan surface and the band
+  is its only gesture exit. Definition: the strip is 56 dp tall (was 48) with
+  a 22 px icon and a 3 px selected rule, and the app bar ends in a 2 px
+  `fg`@22% rule in every preset, bottom edge only. Before, only Studio drew a
+  rule, at 1 px of `t.hairline`, which is near-black on the calm presets, so
+  the chrome floated over the page. Tests: the fling-to-navigate tests became
+  "the body never pages by swipe" plus "every skin locks the PageView", the
+  pan-lock test became the strip drag test, the Studio edge test became
+  "the map edge bands step one view in every skin", and the app-bar shape
+  tests in `mm_layers_test` now assert the shared 2 px rule. Suite 931.
 - R94: **the Settings hub's group labels were wrong on the device.**
   R92 chose each label by list index in a `switch` (`0 / 4 / 8`) while the
   four separator rows sit at `0 / 3 / 7 / 10`, so APP, CONNECTION and
@@ -1373,6 +1592,9 @@ While Meshcore protocol is open source, the client is not open source.  We want 
   the fixed CONNECT button starves the label; with a radio LINKED the
   label wraps to two lines at 320dp/2.0x with no overflow. The remaining
   layout question is therefore the disconnected row's button policy.
+
+### Earlier revisions
+
 - R83: **region files deferred; the live map made responsive.** The archive
   machinery (R81) stays but is hidden behind `kRegionFilesEnabled = false`
   until a region file is published; the UI test asserts the section is

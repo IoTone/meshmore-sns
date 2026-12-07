@@ -17,6 +17,7 @@ import '../meshcore/own_location.dart';
 import '../meshcore/region_presets.dart';
 import '../perms/location_service.dart';
 import '../perms/permissions_service.dart';
+import '../ui/mm_components.dart';
 import '../ui/mm_shape.dart';
 
 /// The advert-location policy integers → a UI label.
@@ -402,13 +403,18 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: <Widget>[
+            // R103 — the applied band is a fact, the picker is an action.
+            // The banner used to live inside the section, so the only way to
+            // keep it visible was to keep ~15 region chips expanded on open:
+            // on a 387 dp phone at 1.3x text that pushed every other group
+            // off the first screen. The banner stays; the picker folds.
+            _CurrentRegionBanner(si: si, cs: cs, l: l),
+            const SizedBox(height: 8),
             MmCollapsibleSection(
               id: MmGroupIds.devRegion,
               title: l.deviceRegionBand,
+              initiallyExpanded: false,
               children: <Widget>[
-                const SizedBox(height: 8),
-                _CurrentRegionBanner(si: si, cs: cs, l: l),
-                const SizedBox(height: 8),
                 // R68: grouped by family so the list is scannable.
                 for (final RegionFamily fam in RegionFamily.values)
                   if (kRegionPresets.any((RegionPreset p) =>
@@ -417,9 +423,13 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
                       padding: const EdgeInsets.only(top: 10, bottom: 6),
                       child: Text(
                         _familyLabel(l, fam),
+                        // R103 — a family heading is a quiet label, not a
+                        // sentence. At 12 px semibold, at 1.3x text, it read
+                        // louder than the section header above it.
                         style: TextStyle(
                             color: cs.onSurfaceVariant,
-                            fontSize: 12,
+                            fontSize: 11,
+                            letterSpacing: 1.2,
                             fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -470,7 +480,9 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
                             style: TextStyle(
                                 color: cs.onSurfaceVariant, fontSize: 11)),
                       ),
-                      TextButton(
+                      MmAction(
+                        dense: true,
+                        label: l.deviceRegionDisclaimerMore,
                         onPressed: () => showDialog<void>(
                           context: context,
                           builder: (BuildContext _) => AlertDialog(
@@ -484,7 +496,6 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
                             ],
                           ),
                         ),
-                        child: Text(l.deviceRegionDisclaimerMore),
                       ),
                     ],
                   ),
@@ -526,9 +537,9 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
                   runSpacing: 8,
                   children: <Widget>[
                     if (si != null)
-                      TextButton(
+                      MmAction(
+                        label: l.deviceLoadFromDevice,
                         onPressed: () => _loadFrom(si),
-                        child: Text(l.deviceLoadFromDevice),
                       ),
                     FilledButton.icon(
                       icon: const Icon(Icons.send),
@@ -566,9 +577,10 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
                 ),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    icon: const Icon(Icons.badge_outlined, size: 18),
-                    label: Text(l.deviceSetName),
+                  child: MmAction(
+                    dense: true,
+                    icon: Icons.badge_outlined,
+                    label: l.deviceSetName,
                     onPressed: ready ? () => _applyName(mc) : null,
                   ),
                 ),
@@ -702,9 +714,10 @@ class _DeviceConfigScreenState extends State<DeviceConfigScreen> {
                 const SizedBox(height: 4),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    icon: const Icon(Icons.my_location, size: 18),
-                    label: Text(l.deviceSetAdvertLocation),
+                  child: MmAction(
+                    dense: true,
+                    icon: Icons.my_location,
+                    label: l.deviceSetAdvertLocation,
                     onPressed: ready ? () => _applyLocation(mc) : null,
                   ),
                 ),
@@ -1351,27 +1364,14 @@ class _GpsModuleControls extends StatelessWidget {
   }
 
   Future<void> _pickInterval(BuildContext ctx, int current) async {
-    final int? picked = await showModalBottomSheet<int>(
+    final int? picked = await showMmPicker<int>(
       context: ctx,
-      builder: (BuildContext _) => SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            for (final int s in _intervalOptions)
-              ListTile(
-                dense: true,
-                leading: Icon(
-                  current == s
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                ),
-                title: Text(_intervalLabel(l, s)),
-                onTap: () => Navigator.pop(ctx, s),
-              ),
-          ],
-        ),
-      ),
+      title: l.deviceGpsInterval,
+      current: current,
+      items: <MmPickerItem<int>>[
+        for (final int s in _intervalOptions)
+          MmPickerItem<int>.option(s, _intervalLabel(l, s)),
+      ],
     );
     if (picked != null && picked != current) {
       try {

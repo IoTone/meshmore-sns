@@ -193,9 +193,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dashboardUnnamed => '(名前なし)';
 
   @override
-  String get dashboardRenameTitle => 'デバイス名';
-
-  @override
   String get dashboardLocationNotSet => '未設定 — デバイス・スマートフォンともに位置情報未取得';
 
   @override
@@ -658,8 +655,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '条件に一致するノードがありません。\n\n上の「クリア」で絞り込みを解除するか、各チップで条件を変更してください。';
 
   @override
-  String get nodesEmptyReady =>
-      'ノードはまだありません。検出はアドバート駆動です。アドバートを受信したときだけ表示されます。相手側でアドバートを送るか、「エリアをスキャン」を押してください。';
+  String get nodesEmptyReady => 'ノードはまだありません。アドバートを受信すると表示されます。';
 
   @override
   String get nodesEmptyOffline => 'ラジオを接続して周辺ノードを発見してください。';
@@ -996,8 +992,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get locTileSubtitle => '定期 + 移動検知でスマートフォン GPS をデバイスに反映';
 
   @override
-  String get locHelp =>
-      'デバイス GPS が古いままの場合のスマートフォン側ワークアラウンド。有効時、定期・移動検知のいずれかで取得した GPS を SET_ADVERT_LATLON + ゼロホップ アドバートでデバイスに書き込みます。';
+  String get locHelp => '無線機の GPS が古いとき、スマートフォンの位置を書き込みます。';
 
   @override
   String get locMaster => '自動公開';
@@ -1052,16 +1047,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get locBeacon => '定期位置ビーコン';
 
   @override
-  String get locBeaconSub =>
-      '接続中、60 秒ごとに現在位置を含むゼロホップ アドバートを送信します。デフォルトはオフ：無線機は単独ではこれを行わず、通信時間とバッテリーを消費します。';
+  String get locBeaconSub => '60 秒ごとに位置をアドバートします（ゼロホップ）。通信時間と電池を使います。';
 
   @override
   String get locBatteryHint =>
       'スマートブロードキャストは GPS を継続使用 (約 10 mA)。定期のみは省電力。両方有効で応答性最大、バッテリー優先ならスマートブロードキャストのみ推奨。';
 
   @override
-  String get gridEmpty =>
-      'まだ範囲内にファブリックがありません。\n\nアドバートを受信するとここに表示されます。Nodes 画面でスターをタップしてコンタクト登録 (速い点滅)。DM 交換したノードは既知になります (パルス)。';
+  String get gridEmpty => 'まだ範囲内にノードがありません。\n\nアドバートを受信すると表示されます。';
 
   @override
   String get gridStatusOffline => '未接続 — 設定 → 診断で接続';
@@ -1344,8 +1337,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nodeDetailSignature => '着信シグネチャ';
 
   @override
-  String get nodeDetailSignatureHint =>
-      'この相手専用の音と振動を、通常のDM通知の代わりに使います。タップで試聴できます。';
+  String get nodeDetailSignatureHint => 'この相手専用の通知音（DM の通知の代わり）。';
 
   @override
   String get nodeDetailSignatureNone => 'デフォルト';
@@ -1434,8 +1426,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nodeDetailShareTelemetryTitle => 'この連絡先と自分のテレメトリを共有';
 
   @override
-  String get nodeDetailShareTelemetryHelp =>
-      'テレメトリモードが「連絡先」のとき、この連絡先が選択したテレメトリを取得できるようにします。基本がオフだと何も共有されません。';
+  String get nodeDetailShareTelemetryHelp => 'テレメトリモードが「連絡先」で、基本がオンのときのみ有効です。';
 
   @override
   String get nodeDetailRecentDms => '最近の DM';
@@ -1472,11 +1463,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nodeIdentityLinkHelp =>
-      '新しいキーで稼働している同じ連絡先のノードを選ぶか、新しい公開鍵を貼り付けてください（相手の端末で確認できます）。お気に入り・タグ・メッセージが移動し、古いキーは廃止されます。';
+      '同じ相手の新しい鍵です。ノードを選ぶか鍵を貼り付けると、お気に入り・タグ・メッセージが移ります。';
 
   @override
   String get nodeIdentityLinkEmpty =>
-      'リンクできる他のノードがありません — スキャンするか、新しいキーのアドバートを待つか、上にキーを貼り付けてください。';
+      'まだ他のノードがありません。新しい鍵のアドバートを待つか、鍵を貼り付けてください。';
 
   @override
   String get nodeIdentityLinkSearchHint => '名前で絞り込み、または公開鍵を貼り付け';
@@ -1490,14 +1481,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nodeDetailNotDeviceContact =>
-      '無線機の連絡先にこのノードがないため、ダイレクトメッセージが届かない場合があります（チャンネルメッセージは引き続き機能します）。DM を届けるには追加してください。';
+      '無線機の連絡先にないため、DM が届かない場合があります。チャンネルは利用できます。';
 
   @override
   String get nodeDetailAddDeviceContact => 'デバイスの連絡先に追加';
 
   @override
   String get nodeDetailAddDeviceContactDone =>
-      '無線機の連絡先に追加しました — DM が届くようになります。届かない場合は連絡先がいっぱいの可能性があります。古い連絡先を削除して再試行してください。';
+      '追加しました。DM が届くようになります。届かない場合、連絡先がいっぱいかもしれません。';
 
   @override
   String get nodeDetailAddDeviceContactFailed =>
@@ -1508,7 +1499,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String nodeDetailRemoveDeviceContactConfirm(String name) {
-    return '「$name」を無線機の連絡先から削除しますか？スロットが空きます（連絡先数には上限があります）。後で再追加できます。';
+    return '「$name」を無線機の連絡先から削除しますか？空きができます。後で再追加できます。';
   }
 
   @override
@@ -1537,8 +1528,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get deviceContactsFullHelp =>
-      '連絡先がいっぱいです。新しい連絡先（再ホームしたキーなど）を追加できず、連絡先でない相手への DM は届きません。不要な項目を下で削除してください。';
+  String get deviceContactsFullHelp => '連絡先がいっぱいです。下で削除すると追加できます。';
 
   @override
   String get deviceContactsChannelsNote =>
@@ -2116,8 +2106,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nodeDetailTelemetryQuerying => '電波経由でピアに問い合わせ中…';
 
   @override
-  String get nodeDetailTelemetryNotContact =>
-      '同期済みコンタクトではありません — テレメトリは要求できません。まずデバイスにこのノードをコンタクトとして追加してください。';
+  String get nodeDetailTelemetryNotContact => 'デバイスの連絡先ではないため、テレメトリは取得できません。';
 
   @override
   String nodeDetailTelemetryAge(String age) {
@@ -2148,8 +2137,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get channelsTitle => 'チャンネル';
 
   @override
-  String get channelsHelp =>
-      'チャンネル = スロット + 名前 + 16 バイト鍵。Public (スロット 0) は共有の既定。プライベートグループは全ノードで同じスロットに同じ名前 & PSK を設定してください。';
+  String get channelsHelp => 'スロット 0 は共有のパブリック。プライベートは全ノードで同じスロット・名前・PSK にします。';
 
   @override
   String get channelsOfflineHint => 'チャンネルを編集するにはラジオを接続 (診断)。';
@@ -2233,7 +2221,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get channelsHelpEncryption =>
-      'スロット 0 (Public) は既知の鍵を使用 — ファームウェアを持つ全員が読めます。他のスロットは設定した 16 バイト PSK で AES-128 暗号化。同じ PSK を持つノードのみ復号できます。';
+      'スロット 0 の鍵は公開。他のスロットは設定した PSK による AES-128 です。';
 
   @override
   String get channelsHexGenerate => 'PSK をランダム生成';
@@ -2460,6 +2448,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get cancel => 'キャンセル';
+
+  @override
+  String get closeSheet => '閉じる';
 
   @override
   String get deviceRadioParams => 'ラジオパラメータ';
