@@ -40,13 +40,23 @@ class ToolPage extends StatelessWidget {
     super.key,
     required this.title,
     required this.tool,
-    required this.children,
+    required this.body,
     this.actions = const <Widget>[],
   });
 
   final String title;
   final MeshTool tool;
-  final List<Widget> children;
+
+  /// The page's rows, built inside the tool's own listener.
+  ///
+  /// A list of already-built widgets cannot work here: the page passed them in
+  /// from its own `build`, so the listener below re-laid them out without
+  /// re-running their constructors and every value captured at page-build time
+  /// stayed frozen. That is how the Ping target read "Choose…" after a contact
+  /// had been chosen, and how the tool looked dead while it was holding a
+  /// target the user had just picked. A builder is the only shape that can
+  /// describe a page whose rows depend on the tool's state.
+  final List<Widget> Function(BuildContext context) body;
   final List<Widget> actions;
 
   @override
@@ -66,7 +76,7 @@ class ToolPage extends StatelessWidget {
                 ToolNotice(text: l.toolsOffline, icon: Icons.link_off),
                 const SizedBox(height: 12),
               ],
-              ...children,
+              ...body(context),
             ],
           ),
         ),
@@ -82,26 +92,56 @@ class ToolNotice extends StatelessWidget {
     required this.text,
     this.icon = Icons.error_outline,
     this.alert = true,
+    this.action,
+    this.onAction,
   });
 
   final String text;
   final IconData icon;
   final bool alert;
 
+  /// The way out of the state the notice describes. A tool that says "not
+  /// connected" and offers nothing makes the reader leave the screen and hunt
+  /// for the connection control, which is one tap away from here.
+  final String? action;
+  final VoidCallback? onAction;
+
   @override
   Widget build(BuildContext context) {
     final MmSkin skin = context.skin;
     final Color c = alert ? skin.color.alert : skin.color.fgMuted;
     return MmPanel(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Row(
+      padding: EdgeInsets.symmetric(
+          horizontal: context.skin.space.rowInset,
+          vertical: context.skin.space.rowGap),
+      // The action goes under the sentence, not beside it: at 320 dp with the
+      // text at 200 % the two together overflowed by 210 px.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icon, size: 18, color: c),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(text,
-                style: TextStyle(color: skin.color.fg, fontSize: 13)),
+          Row(
+            children: <Widget>[
+              Icon(icon, size: 18, color: c),
+              SizedBox(width: context.skin.space.rowGap),
+              Expanded(
+                child: Text(text,
+                    style: TextStyle(
+                        color: skin.color.fg,
+                        fontSize: skin.type.sizeBodyLg)),
+              ),
+            ],
           ),
+          if (action != null && onAction != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: MmAction(
+                key: const ValueKey<String>('tool-notice-action'),
+                onPressed: onAction,
+                label: action!,
+                dense: true,
+              ),
+            ),
         ],
       ),
     );
@@ -118,7 +158,7 @@ class ToolFailureLine extends StatelessWidget {
     final ToolFailure? f = tool.failure;
     if (f == null) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: EdgeInsets.only(top: context.skin.space.rowGap),
       child: ToolNotice(text: toolFailureText(AppLocalizations.of(context), f)),
     );
   }
@@ -182,10 +222,22 @@ class ToolActionRow extends StatelessWidget {
 }
 
 /// A labelled setup row: `LABEL   [ control ]`.
+///
+/// The label column is [defaultLabelWidth] wide so the controls of a page
+/// line up. A page whose longest label does not fit (Soak's "CONVERSATION"
+/// broke as "CONVERSATIO / N" on a 387dp phone) gives all of its rows one
+/// wider [labelWidth], so they still line up with each other.
 class ToolField extends StatelessWidget {
-  const ToolField({super.key, required this.label, required this.child});
+  const ToolField({
+    super.key,
+    required this.label,
+    required this.child,
+    this.labelWidth = defaultLabelWidth,
+  });
+  static const double defaultLabelWidth = 104;
   final String label;
   final Widget child;
+  final double labelWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -195,11 +247,11 @@ class ToolField extends StatelessWidget {
       child: Row(
         children: <Widget>[
           SizedBox(
-            width: 104,
+            width: labelWidth,
             child: Text(label,
                 style: TextStyle(
                     color: skin.color.fgMuted,
-                    fontSize: 11,
+                    fontSize: context.skin.type.sizeSm,
                     letterSpacing: 1.5)),
           ),
           Expanded(child: child),
@@ -234,6 +286,7 @@ class ToolChoice<T> extends StatelessWidget {
       child: DropdownButton<T>(
         value: values.contains(value) ? value : null,
         isDense: true,
+        isExpanded: true,
         onChanged: enabled
             ? (T? v) {
                 if (v != null) onChanged(v);
@@ -282,7 +335,7 @@ class ToolLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final MmSkin skin = context.skin;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: EdgeInsets.symmetric(vertical: context.skin.space.labelToControl),
       child: Row(
         children: <Widget>[
           if (leading != null) ...<Widget>[
@@ -294,7 +347,7 @@ class ToolLine extends StatelessWidget {
               text,
               style: TextStyle(
                 fontFamily: skin.type.monoFamily,
-                fontSize: 12.5,
+                fontSize: context.skin.type.size(12.5),
                 color: muted ? skin.color.fgMuted : skin.color.fg,
               ),
             ),

@@ -3,6 +3,8 @@
 import 'package:flutter/material.dart';
 
 import '../gen/app_localizations.dart';
+import '../theme/mm_skin.dart';
+import '../ui/mm_shape.dart';
 
 /// Marks a transcript row as machine-written (R59).
 ///
@@ -21,19 +23,21 @@ class BotTag extends StatelessWidget {
     final Color c = color ?? cs.tertiary;
     return Container(
       margin: const EdgeInsets.only(right: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      padding: EdgeInsets.symmetric(
+          horizontal: context.skin.space.step(3),
+          vertical: context.skin.space.insideText - 1),
       decoration: BoxDecoration(
         border: Border.all(color: c, width: 1),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(kRadiusMd),
       ),
       child: Text(
         AppLocalizations.of(context).botFromBot.toUpperCase(),
         style: TextStyle(
           color: c,
-          fontSize: 9,
+          fontSize: context.skin.type.size(9),
           letterSpacing: 1,
           fontWeight: FontWeight.w800,
-          fontFamily: 'JetBrains Mono',
+          fontFamily: context.skin.type.monoFamily,
         ),
       ),
     );

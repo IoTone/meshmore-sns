@@ -4,8 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../gen/app_localizations.dart';
+import '../theme/mm_skin.dart';
 import 'bot_controller.dart';
 import 'bot_scope.dart';
+
+/// The rule editor's content width, in pixels. A dialog width is a reading
+/// measure: how much of a rule can sit on one line before the eye loses the
+/// start of it. It is not a rhythm value.
+const double _dialogWidth = 520;
 
 /// Edit one scope's rulepack (R59).
 ///
@@ -45,7 +51,7 @@ class _RulepackEditorState extends State<RulepackEditor> {
     return AlertDialog(
       title: Text(l.botRulesTitle),
       content: SizedBox(
-        width: 520,
+        width: _dialogWidth,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,8 +60,8 @@ class _RulepackEditorState extends State<RulepackEditor> {
               controller: _c,
               maxLines: 12,
               minLines: 6,
-              style: const TextStyle(
-                  fontFamily: 'JetBrains Mono', fontSize: 12),
+              style: TextStyle(
+                  fontFamily: context.skin.type.monoFamily, fontSize: context.skin.type.sizeBody),
               decoration: const InputDecoration(
                 border: OutlineInputBorder(),
                 isDense: true,
@@ -68,7 +74,7 @@ class _RulepackEditorState extends State<RulepackEditor> {
               if (errors == 0) return const SizedBox.shrink();
               return Text(
                 l.botRulesErrors(errors),
-                style: TextStyle(fontSize: 11, color: cs.error),
+                style: TextStyle(fontSize: context.skin.type.sizeSm, color: cs.error),
               );
             }),
           ],

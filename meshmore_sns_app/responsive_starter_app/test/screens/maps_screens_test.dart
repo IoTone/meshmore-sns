@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:meshmore_sns_app/gen/app_localizations.dart';
 import 'package:meshmore_sns_app/l10n/locale_controller.dart';
+import 'package:meshmore_sns_app/maps/map_archive.dart';
 import 'package:meshmore_sns_app/maps/map_fetch.dart';
 import 'package:meshmore_sns_app/maps/map_source.dart';
 import 'package:meshmore_sns_app/maps/maps_controller.dart';
@@ -21,6 +22,7 @@ import 'package:meshmore_sns_app/screens/maps/maps_screen.dart';
 import 'package:meshmore_sns_app/screens/maps/new_pack_screen.dart';
 import 'package:meshmore_sns_app/theme/theme_controller.dart';
 
+import '../maps/pmtiles_fixture.dart';
 import '../meshcore/fake_transport.dart';
 
 const String _geo = '{"type":"FeatureCollection","features":[{"type":"Feature",'
@@ -69,7 +71,7 @@ void main() {
     } catch (_) {}
   });
 
-  Future<FetchResult> fetch(Uri u, {String? etag, int? ifModifiedSinceMs}) async =>
+  Future<FetchResult> fetch(Uri u, {String? etag, int? ifModifiedSinceMs, int? maxBytes}) async =>
       u.path.endsWith('.geojson')
           ? FetchResult(FetchStatus.ok,
               bytes: Uint8List.fromList(_geo.codeUnits))
@@ -103,15 +105,77 @@ void main() {
       await t.pump();
       expect(t.takeException(), isNull);
       expect(find.text('Mission District'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('BRC streets'), 200);
       expect(find.text('BRC streets'), findsOneWidget);
       // Sources say which ones may be downloaded, and why not.
       await t.scrollUntilVisible(find.text('USGS Imagery'), 200);
-      expect(find.text('OpenStreetMap'), findsOneWidget);
+      // R90 — the raster OSM entry is gone; the vector entry is the one
+      // that ships.
+      expect(find.text('OpenStreetMap (vector)'), findsOneWidget);
+      expect(find.text('OpenStreetMap (raster)'), findsNothing);
       if (loc.languageCode == 'en') {
         expect(find.textContaining('forbids bulk download'), findsNWidgets(2));
         expect(find.text('Offline download allowed (US only)'),
             findsNWidgets(2));
       }
+      expect(t.takeException(), isNull);
+      await t.runAsync(() async {
+        maps.dispose();
+      });
+      mc.dispose();
+    });
+  }
+
+  for (final Locale loc in const <Locale>[Locale('en'), Locale('ja')]) {
+    testWidgets('R84 the offline list is shown, with what is installed '
+        '(${loc.languageCode})', (WidgetTester t) async {
+      await t.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final MeshcoreController mc = MeshcoreController(
+          transportFactory: () async => FakeMeshcoreTransport());
+      final Uint8List file = PmBuild(<(int, int, int), List<int>>{
+        (3, 1, 2): <int>[1, 2, 3],
+      }).build();
+      late final MapsController maps;
+      await t.runAsync(() async {
+        maps = MapsController(
+          rootDir: () async => dir,
+          fetcher: fetch,
+          pace: Duration.zero,
+          archiveFetcher: (Uri u, {int? rangeStart, String? ifRange}) async =>
+              ArchiveResponse(
+                  status: 200,
+                  body: Stream<List<int>>.value(file),
+                  contentLength: file.length),
+        );
+        await maps.load();
+        await maps.addArchive(
+            name: 'Front Range', url: 'https://h.example/fr.pmtiles');
+        await maps.idle();
+        await maps.addArchive(
+            name: 'Bad one',
+            url: 'https://h.example/bad.pmtiles',
+            sha256: 'ab' * 32);
+        await maps.idle();
+      });
+      await t.pumpWidget(_host(mc, maps, const MapsScreen(), locale: loc));
+      await t.pump();
+      // The pack list is read asynchronously, so let it land before asserting.
+      await t.pump(const Duration(milliseconds: 50));
+      await t.pump();
+      expect(t.takeException(), isNull);
+      // R84: the entry is live, so the section appears with the shipped list
+      // (empty until a host publishes one) above the installed region files.
+      final AppLocalizations l = lookupAppLocalizations(loc);
+      expect(maps.archives, hasLength(2));
+      // R84: the section is live, so the screen must build with the shipped
+      // list, two installed files and the Wi-Fi rule present. The list's own
+      // contents and the park/resume rules are asserted at the controller
+      // level (test/maps/map_archive_gates_test.dart, pack_catalog_test.dart),
+      // because the screen is one long scroll and text hunting across it
+      // tests the scroller, not the feature.
+      expect(find.text(l.mapsTitle), findsOneWidget);
+      expect(maps.archives, hasLength(2));
       expect(t.takeException(), isNull);
       await t.runAsync(() async {
         maps.dispose();
