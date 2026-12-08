@@ -81,6 +81,8 @@ import com.iotj.meshmore.xr.spatial.Stage
 import com.iotj.meshmore.xr.spatial.Theme
 import com.iotj.meshmore.xr.spatial.Unfold
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
@@ -224,6 +226,106 @@ class MainActivity : ComponentActivity() {
          * it shipped with no focus state at all and nobody noticed.
          */
         var showMenu: Boolean = false
+        /**
+         * `--ez crown true` opens the crown's ACTIONS screen on a node,
+         * preferring a starred one.
+         *
+         * The screen only ever opened under a hand before, so the rows it
+         * chooses — which is where SOAK and RESEND compete for the last slot —
+         * could not be read anywhere but on worn glass. The row budget is
+         * exactly the thing that failed silently, so it needed a way to be
+         * looked at.
+         */
+        var crownProbe: Boolean = false
+
+        /**
+         * `--ei soak N` runs N soaks back to back at a starred node and prints
+         * the ledger after each.
+         *
+         * A one-in-ten loss cannot be seen in ten messages: the run that shows
+         * 10/10 and the run that shows 8/10 are the same mesh. The rate needs
+         * a few hundred packets, which is an hour of somebody pinching a menu
+         * — so it is a flag, and the glasses can be left on a table doing it.
+         */
+        var soakRuns: Int = 0
+
+        /**
+         * `--es prefix <BLE name>` restricts the connect to one radio.
+         *
+         * Only for asking a specific device a question — see where it is read.
+         * Left null in normal use, where the scanner's own ranking is right.
+         */
+        var namePrefix: String? = null
+
+        /**
+         * `--ez adopt true` alongside `--es prefix` means THIS ONE IS MINE.
+         *
+         * A prefixed connect deliberately does not adopt: reaching one radio
+         * to ask it a question is not choosing it, and that rule is what keeps
+         * an inbox read from silently rehoming the app. But a fresh install
+         * has no memory at all, and if the operator owns two bonded radios the
+         * first connect is decided by which happens to be louder — a coin toss
+         * that then persists, because the first completed session is what
+         * writes the memory.
+         *
+         * So there is a way to say it outright, used once, on a new install.
+         */
+        var adopt: Boolean = false
+
+        /**
+         * `--ez wxsweep true` runs one telemetry sweep and reports.
+         *
+         * The sweep is a pinch on a row, and a row cannot be pinched from a
+         * cable. What it measures — how many of a real mesh's radios answer a
+         * telemetry request at all — cannot be measured on the emulator
+         * either, because a simulated peer has no radio to answer with. So it
+         * needs a flag, and the answer needs the glasses on a live mesh.
+         */
+        var wxSweep: Boolean = false
+
+        /**
+         * `--ez chansoak true` opens the crown on the first private channel,
+         * at its ACTIONS level — the screen the SOAK row lives on.
+         *
+         * The route there is two pinches a cable cannot make, and the row's
+         * absence was invisible from outside: every gate said yes while the
+         * level holding the row was unreachable.
+         */
+        var chanSoakProbe: Boolean = false
+
+        /**
+         * `--ez voiceprobe true` reproduces the voice-send bug without a voice.
+         *
+         * It starts a TAG dictation, says nothing, lets the recogniser give up
+         * — the path that produces no result and therefore cleared nothing —
+         * and then starts an ordinary one and reports what the session thinks
+         * it is for. Before the fix the second session still said "tag", which
+         * is why a dictated message became a channel tag instead of being sent.
+         */
+        var voiceProbe: Boolean = false
+
+        /**
+         * `--es jointag "#soaktest" [--es channame soak]` writes a channel
+         * whose KEY comes from a tag and whose NAME is whatever you say.
+         *
+         * The bay can only make a channel this app rolled itself, where the
+         * tag is the name with a marker in front — which cannot express the
+         * two things an operator actually needs: a channel called one thing
+         * and keyed on another, and joining a channel somebody else made. The
+         * derivation is the same either way, so this flag is the same write
+         * with the two strings separated.
+         */
+        var joinTag: String? = null
+        var joinName: String? = null
+
+        /** `--ei chanslot N` writes to that slot even if it is occupied. */
+        var chanSlot: Int = -1
+
+        /** `--ez chanpublic true` writes the well-known public key. For repairs. */
+        var chanPublic: Boolean = false
+
+        /** `--ei chanclear N` empties a slot, to find out if the radio allows it. */
+        var chanClear: Int = -1
         /** --ez focus true : open S3 NODE FOCUS on the first node that arrives. */
         var showFocus: Boolean = false
         /**
@@ -243,10 +345,16 @@ class MainActivity : ComponentActivity() {
          * largest horizontal surface itself.
          */
         var probePlanes: Boolean = false
+        var probeEarth: Boolean = false
+        /** vps | inertial | spatial — which geospatial mode the probe asks for. */
+        var earthMode: String? = null
         /**
          * --es switchto <key> : after the scene is up, change theme AS IF
          * PICKED, to exercise the runtime path rather than the launch one.
          */
+        /** When the wearer asked for the app, for anything measuring the wait. */
+        var launchedAtMs: Long = 0L
+
         var switchTo: String? = null
         /**
          * --ez sweep true : commit every theme in sequence through the REAL
@@ -362,6 +470,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // THE WEARER'S CLOCK STARTS HERE, not at the first frame. See
+        // boot0StartMs: the launch time-box was measured from the moment the
+        // frame loop began, which on the glasses is twelve seconds after
+        // somebody asked for the app.
+        launchedAtMs = android.os.SystemClock.uptimeMillis()
+        // The two switches that gate a panel become observable state here; the
+        // preference stays the durable copy. See Settings.prime.
+        Settings.prime(this)
         // FIRST, before anything lazily touches a context: `--es lang ja`
         // forces the locale for a device test without changing the glasses'
         // system language. The link and every surface build from L10n.wrap.
@@ -386,6 +502,26 @@ class MainActivity : ComponentActivity() {
 
         // The radio's PIN is random per boot (MyMesh.cpp:932), so allow it to be
         // supplied at launch:  adb shell am start -n .../.MainActivity --es pin 123456
+        // WHICH RADIO, WHEN THERE ARE THREE IN THE ROOM.
+        //
+        // The scanner ranks bonded first and strongest second, which is right
+        // for a wearer putting the glasses on. It is wrong for the one job
+        // that needs a specific radio: asking the RECEIVING end whether the
+        // messages arrived. The soak sends from whichever radio the glasses
+        // are bonded to; the only device that knows whether the mesh delivered
+        // them is the one they were addressed to, and the only way to ask it
+        // is to connect to it. `--es prefix MeshCore-D38F07AED563` does that.
+        val prefix = intent?.getStringExtra("prefix")
+        namePrefix = prefix?.takeIf { it.isNotBlank() }
+        adopt = intent?.getBooleanExtra("adopt", false) ?: false
+        wxSweep = intent?.getBooleanExtra("wxsweep", false) ?: false
+        chanSoakProbe = intent?.getBooleanExtra("chansoak", false) ?: false
+        voiceProbe = intent?.getBooleanExtra("voiceprobe", false) ?: false
+        joinTag = intent?.getStringExtra("jointag")?.takeIf { it.isNotBlank() }
+        joinName = intent?.getStringExtra("channame")?.takeIf { it.isNotBlank() }
+        chanSlot = intent?.getIntExtra("chanslot", -1) ?: -1
+        chanPublic = intent?.getBooleanExtra("chanpublic", false) ?: false
+        chanClear = intent?.getIntExtra("chanclear", -1) ?: -1
         val pin = intent?.getStringExtra("pin")
         Log.i(TAG, "[boot] pin override = ${pin ?: "<none, using built-in>"}")
         val debug = intent?.getBooleanExtra("debug", false) ?: false
@@ -412,9 +548,16 @@ class MainActivity : ComponentActivity() {
         staleOverride = intent?.getStringExtra("stale")?.toIntOrNull()
         boardOverride = intent?.getStringExtra("board")?.takeIf { it.isNotBlank() }
         showMenu = intent?.getBooleanExtra("menu", false) ?: false
+        crownProbe = intent?.getBooleanExtra("crown", false) ?: false
+        soakRuns = intent?.getIntExtra("soak", 0) ?: 0
         showFocus = intent?.getBooleanExtra("focus", false) ?: false
         probePaths = intent?.getBooleanExtra("probe", false) ?: false
         probePlanes = intent?.getBooleanExtra("planes", false) ?: false
+        // --ez earth true : ask the planet which way north is, and say what it
+        // answers. Off by default because earth-relative tracking wants a
+        // location grant and a network.
+        earthMode = intent?.getStringExtra("earth")?.lowercase()
+        probeEarth = earthMode != null
         switchTo = intent?.getStringExtra("switchto")
         sweep = intent?.getBooleanExtra("sweep", false) ?: false
         telPerm = intent?.getStringExtra("telperm")
@@ -489,7 +632,7 @@ class MainActivity : ComponentActivity() {
         ).map { it to packageManager.hasSystemFeature(it) }
 
         return buildList {
-            add("app" to "${BuildConfig.APPLICATION_ID} ${BuildConfig.VERSION_NAME}")
+            add("app" to "${BuildConfig.APPLICATION_ID} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             add("device" to "${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
             add("android" to "${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT}")
             xrFeatures.forEach { (name, present) ->
@@ -577,7 +720,20 @@ private fun Root(facts: List<Pair<String, String>>, link: MeshLink, pinOverride:
             return
         }
         Log.i(TAG_UI, "[link] auto-connect at startup")
-        if (pinOverride != null) link.connect(pin = pinOverride) else link.connect()
+        val want = MainActivity.namePrefix
+        when {
+            want != null -> {
+                Log.i(
+                    TAG_UI,
+                    "[link] auto-connect restricted to '$want'" +
+                        if (MainActivity.adopt) " — ADOPTING it as home" else "",
+                )
+                if (MainActivity.adopt) Settings.setHomeRadio(link.context, want)
+                link.connect(namePrefix = want, pin = pinOverride)
+            }
+            pinOverride != null -> link.connect(pin = pinOverride)
+            else -> link.connect()
+        }
     }
 
     // THE FAKE MESH, LOADED ONCE, AT THE SOURCE.
@@ -707,7 +863,12 @@ private fun Root(facts: List<Pair<String, String>>, link: MeshLink, pinOverride:
         //
         // On the LEFT, mirroring the radio log on the right, so neither ever
         // sits in front of the horizon.
-        if (Settings.alerts(LocalContext.current)) {
+        // COLLECTED, NOT READ. See Settings.alertsOn: a preference read inside a
+        // composable is invisible to Compose, so the panel outlived its own
+        // switch being turned off.
+        val alertsOn by Settings.alertsOn.collectAsState()
+        val diagOn by Settings.diagOn.collectAsState()
+        if (alertsOn) {
             Subspace {
                 SpatialPanel(
                     SubspaceModifier
@@ -719,7 +880,22 @@ private fun Root(facts: List<Pair<String, String>>, link: MeshLink, pinOverride:
                 }
             }
         }
-        if (Settings.diagnostics(LocalContext.current)) {
+        // THE MANUAL. Centre-left, further out than the alerts list so the two
+        // never overlap, and only while asked for.
+        val docsOn by Settings.docsOn.collectAsState()
+        if (docsOn) {
+            Subspace {
+                SpatialPanel(
+                    SubspaceModifier
+                        .width(560.dp).height(620.dp)
+                        .offset(x = (-300).dp, y = 120.dp, z = (-260).dp)
+                        .rotate(androidx.xr.runtime.math.Vector3(0f, 1f, 0f), 18f),
+                ) {
+                    DocsPanel()
+                }
+            }
+        }
+        if (diagOn) {
             Subspace {
                 SpatialPanel(
                     SubspaceModifier
@@ -786,7 +962,43 @@ private fun channelRows(
             ),
             lit = voice.isOn(c.threadId),
         )
-    } + makeRows(ctx, link, pending)
+    } + makeRows(ctx, link, pending) + deleteRows(ctx, link, pending)
+}
+
+/**
+ * A DELETE ROW PER CHANNEL WORTH DELETING.
+ *
+ * MeshCore's companion protocol has no CLEAR_CHANNEL opcode and the phone app
+ * concluded there was no delete — it overwrites a slot with the Public name and
+ * key instead, leaving a slot that works and lies about what it is. Measured on
+ * the operator's radio 2026-08-22: writing an EMPTY name with an all-zero key
+ * makes the firmware report `<empty slot>`, and it stays empty across a
+ * reconnect. So this app deletes properly. See MeshLink.clearChannel.
+ *
+ * NOT OFFERED FOR THE PUBLIC BAND. Deleting Public takes the wearer off the
+ * channel everybody else is on, and unlike a private key it can be restored
+ * from a constant — so the row would be an invitation to break something for no
+ * reason. Nor for a channel known only from traffic: there is no slot to clear.
+ */
+private fun deleteRows(
+    ctx: android.content.Context,
+    link: MeshLink,
+    pending: ChanAction?,
+): List<com.iotj.meshmore.xr.spatial.Stack.Row> {
+    if (pending != null) return emptyList()
+    if (link.status.value.state != SessionState.READY) return emptyList()
+    return link.channels()
+        .filter { !it.publicKey && it.idx >= 0 }
+        .map { c ->
+            com.iotj.meshmore.xr.spatial.Stack.Row(
+                id = ROW_DEL + c.idx,
+                label = ctx.getString(
+                    R.string.c_delete,
+                    com.iotj.meshmore.xr.spatial.TypeTier.clip(c.name.uppercase(), 12),
+                ),
+                lit = false,
+            )
+        }
 }
 
 /** A channel write the wearer has started but not yet confirmed. */
@@ -795,11 +1007,46 @@ private sealed interface ChanAction {
     data class New(val name: String) : ChanAction
     /** The public channel, waiting for the second pinch. */
     data object Public : ChanAction
+
+    /**
+     * A tag somebody else gave us, heard and waiting to be confirmed.
+     *
+     * THE LITERAL STRING IS CARRIED, not the words that were said. The key is
+     * SHA-256 over these exact bytes, so what the wearer confirms has to be
+     * what gets hashed — including its case, which dictation decides and this
+     * app must not quietly change.
+     */
+    data class Join(val tag: String) : ChanAction
+
+    /**
+     * A channel about to be deleted, waiting for the second pinch.
+     *
+     * Carries the SLOT as well as the name, because the name is decoration and
+     * the slot is what gets written. Two channels may share a name; only one
+     * occupies slot 2.
+     */
+    data class Delete(val idx: Int, val name: String) : ChanAction
 }
 
 private const val ROW_NEW = "+new"
 private const val ROW_ROLL = "+roll"
 private const val ROW_PUBLIC = "+public"
+private const val ROW_SAYTAG = "+saytag"
+private const val ROW_JOINTAG = "+jointag"
+/**
+ * What a dictation was started FOR, carried by the session rather than a flag.
+ *
+ * A flag here said "the next result is a tag" and was cleared when a result
+ * arrived — but cancelling produces no result, and neither does an error with
+ * nothing heard. Opening the tag field and saying nothing therefore left it
+ * set, and every message dictated afterwards was quietly turned into a channel
+ * tag instead of being sent. Reported as "sending a message with voice does
+ * not work", which is exactly what it looked like from the outside.
+ */
+private const val PURPOSE_TAG = "tag"
+
+private const val ROW_TYPETAG = "+typetag"
+private const val ROW_DEL = "+del:"
 
 /**
  * The two things this bay can DO, under the list of what already exists.
@@ -845,8 +1092,28 @@ private fun makeRows(
         ChanAction.Public -> listOf(
             row(ROW_PUBLIC, ctx.getString(R.string.c_join_arm), lit = true),
         )
+        // THE TAG IS SHOWN EXACTLY AS IT WILL BE HASHED, for the same reason
+        // the rolled tag is shown in lowercase: "#Soak" and "#soak" are two
+        // channels that look like one, and this is the wearer's only chance to
+        // see that dictation heard a capital.
+        is ChanAction.Join -> listOf(
+            row(ROW_JOINTAG, ctx.getString(R.string.c_join_tag_arm, pending.tag), lit = true),
+            row(ROW_SAYTAG, ctx.getString(R.string.c_say_again)),
+        )
+        is ChanAction.Delete -> listOf(
+            row(ROW_DEL + pending.idx, ctx.getString(R.string.c_delete_arm), lit = true),
+        )
         null -> listOfNotNull(
             row(ROW_NEW, ctx.getString(R.string.c_new)),
+            // JOINING IS THE OTHER HALF OF MAKING, and the half this app did
+            // not have. A rolled channel has exactly one member until somebody
+            // else can type its tag; a wearer who is TOLD a tag had no way to
+            // use it at all.
+            row(ROW_SAYTAG, ctx.getString(R.string.c_join_tag)),
+            // TYPING IS THE ONE THAT WORKS. Dictation is kept because it is
+            // faster when it lands, but the log of four failed attempts at
+            // "#soaktest" is why this row exists — see TagPad.
+            row(ROW_TYPETAG, ctx.getString(R.string.c_type_tag)),
             // Offered only when the radio is NOT already on the public band.
             // On a stock radio slot 0 is Public and this row would be an
             // invitation to spend a slot on a channel you are already in.
@@ -867,6 +1134,202 @@ private fun makeRows(
  * because a safety line clipped in half is worse than one that is absent: it
  * still looks like a complete sentence.
  */
+/**
+ * S · DELIVERY — what became of the messages this app sent.
+ *
+ * The numbers come from [TxLog], which keeps one record per send; this only
+ * puts them on rows and lets the row builder measure them against the plate,
+ * because the log format they are also printed in is thirty-five columns wide
+ * and would be clipped exactly where the figures are.
+ *
+ * Read-only apart from CLEAR. A wearer cannot repair a mesh from a settings
+ * bay, but they can find out whether the thing they just sent arrived, and
+ * whether that is normal — which is the question this surface exists for.
+ */
+/**
+ * A delivery row's name, in the wearer's language.
+ *
+ * [TxLog] deliberately knows no words — it is pure so it can be measured on a
+ * desktop JVM — so the joining happens here, where a Context exists and where
+ * the parity test can see every string it uses.
+ */
+private fun txName(ctx: android.content.Context, n: TxLog.Name): String = when (n) {
+    TxLog.Name.Sent -> ctx.getString(R.string.tx_sent)
+    TxLog.Name.Refused -> ctx.getString(R.string.tx_refused)
+    TxLog.Name.Acked -> ctx.getString(R.string.tx_acked)
+    TxLog.Name.InFlight -> ctx.getString(R.string.tx_inflight)
+    TxLog.Name.RoundTrip -> ctx.getString(R.string.tx_rtt)
+    TxLog.Name.Slowest -> ctx.getString(R.string.tx_worst)
+    TxLog.Name.Direct -> ctx.getString(R.string.tx_direct)
+    TxLog.Name.Flood -> ctx.getString(R.string.tx_flood)
+    is TxLog.Name.Hops -> ctx.getString(R.string.tx_hops, n.n)
+    is TxLog.Name.Size -> ctx.getString(R.string.tx_size, n.lo, n.hi)
+    is TxLog.Name.Over -> ctx.getString(R.string.tx_size_over, n.lo)
+}
+
+/**
+ * S · MESHBOOK — what kind of day this mesh has had.
+ *
+ * The inbox says what was said. This says what sort of day it was, which is a
+ * different question and the one a log cannot answer: was it busy, who carried
+ * it, did anybody answer YOU, and when is this band actually awake.
+ *
+ * COSTS NOTHING. Every figure is computed from messages already on this
+ * device — no query, no airtime, no permission — which makes it the one
+ * surface in the app that is fully useful with the radio switched off. The
+ * footer says so, because a wearer looking at a page of numbers about their
+ * mesh may reasonably wonder what it just spent to make them.
+ */
+/** How many topic rows a bay shows before the summary becomes a list. */
+private const val MB_TOPIC_ROWS = 4
+
+/**
+ * THE MAP BAY — everything the mesh knows about WHERE it is.
+ *
+ * S6 TERRAIN is parked: two of the platform's three geospatial modes segfault
+ * this hardware, so there is no earth-fixed frame to hang a map on. What
+ * exists in the meantime is the map's DATA without its substrate — what the
+ * weather is where people are standing, and what kind of day this mesh had —
+ * and those were filed under SETUP, which is the menu people open least.
+ *
+ * The parked row is listed rather than hidden. A MAP surface with no mention
+ * of terrain reads as a surface that forgot; one that says terrain is not on
+ * this hardware yet reads as a decision, which is what it is.
+ */
+/** Where the manual is reached from. See [Docs] and aboutRows. */
+private const val DOCS_ROW = "DOCS"
+
+private fun mapRows(
+    ctx: android.content.Context,
+): List<com.iotj.meshmore.xr.spatial.Stack.Row> = listOf(
+    com.iotj.meshmore.xr.spatial.Stack.Row(
+        id = "WX", label = ctx.getString(R.string.r_wx), lit = false,
+    ),
+    com.iotj.meshmore.xr.spatial.Stack.Row(
+        id = "MESHBOOK", label = ctx.getString(R.string.r_meshbook), lit = false,
+    ),
+    com.iotj.meshmore.xr.spatial.Stack.Row(
+        id = "map", label = ctx.getString(R.string.r_terrain), lit = false,
+    ),
+)
+
+private fun meshbookRows(
+    ctx: android.content.Context,
+    link: MeshLink,
+    nowEpochSec: Long,
+): List<com.iotj.meshmore.xr.spatial.Stack.Row> {
+    fun plain(text: String) =
+        com.iotj.meshmore.xr.spatial.Stack.Row(id = "mb", label = text, lit = false)
+    val book = Meshbook.of(link.msgs.value, nowEpochSec) { at ->
+        java.util.Calendar.getInstance().apply { timeInMillis = at * 1000 }
+            .get(java.util.Calendar.HOUR_OF_DAY)
+    }
+    if (book.total == 0) return listOf(plain(ctx.getString(R.string.mb_quiet)))
+
+    val rows = mutableListOf<com.iotj.meshmore.xr.spatial.Stack.Row>()
+    fun pair(name: Int, value: String) =
+        rows.add(plain(com.iotj.meshmore.xr.spatial.radioRow(ctx.getString(name), value, null)))
+
+    pair(R.string.mb_heard, "${book.theirs}")
+    pair(R.string.mb_voices, "${book.speakers}")
+    if (book.mine > 0) {
+        pair(R.string.mb_sent, "${book.mine}")
+        book.deliveryPct?.let {
+            // OF THE TRACKABLE ONES, not of everything sent. The percentage
+            // was already computed that way while the fraction beside it used
+            // the total, so the row read "1 OF 22 100%" on the operator's own
+            // mesh — a sentence that argues with itself. Channel sends are not
+            // in either half: nothing will ever acknowledge them.
+            pair(
+                R.string.mb_delivered,
+                ctx.getString(R.string.mb_pct, book.delivered, book.trackable, it),
+            )
+        }
+        book.replyPct?.let {
+            pair(
+                R.string.mb_answered,
+                ctx.getString(R.string.mb_pct, book.answered, book.mine, it),
+            )
+        }
+    }
+    book.busiestHour?.let { pair(R.string.mb_busiest, ctx.getString(R.string.mb_hour, it)) }
+    // THE DAY'S SHAPE, ON ONE ROW. Twenty-four buckets of block characters
+    // scaled to the day's own peak, so a quiet day still has a shape rather
+    // than a flat line. It is the only row here that is a picture, and it is
+    // the one worth looking at.
+    rows += plain(Meshbook.sparkline(book.hourly))
+    // WHAT IT WAS ABOUT, before who said it. The voices row answers "who
+    // carried the day"; this answers "what was the day", which is the question
+    // a log genuinely cannot be read for. Absent on a day with nothing
+    // recurring, rather than shown empty — a heading over nothing reads as a
+    // broken feature.
+    if (book.topics.isNotEmpty()) {
+        // ONE ROW EACH, not one row of everything. Joined into a single line
+        // the list read 'TALKED ABOUT  MESSAGES · RE…' on the operator's mesh:
+        // the label ate twelve of the row's twenty-six cells and the second
+        // topic was cut mid-word. A term with its own count is the same shape
+        // the voices below already use, and it says how MUCH each was talked
+        // about rather than only that it was.
+        //
+        // Marked with a leading # so a topic can never be mistaken for one of
+        // the voices it sits above.
+        rows += plain(ctx.getString(R.string.mb_topics))
+        book.topics.take(MB_TOPIC_ROWS).forEach { t ->
+            rows += plain(
+                com.iotj.meshmore.xr.spatial.radioRow(
+                    "#" + com.iotj.meshmore.xr.spatial.TypeTier.clip(t.term.uppercase(), 13),
+                    "${t.said}",
+                    null,
+                ),
+            )
+        }
+    }
+    // Then who carried it, most first.
+    book.voices.forEach { v ->
+        rows += plain(
+            com.iotj.meshmore.xr.spatial.radioRow(
+                com.iotj.meshmore.xr.spatial.TypeTier.clip(v.name.uppercase(), 14),
+                "${v.said}",
+                null,
+            ),
+        )
+    }
+    return rows
+}
+
+private fun txRows(
+    ctx: android.content.Context,
+    link: MeshLink,
+): List<com.iotj.meshmore.xr.spatial.Stack.Row> {
+    val pairs = TxLog.rows(link.txAttempts())
+    if (pairs.isEmpty()) {
+        return listOf(
+            com.iotj.meshmore.xr.spatial.Stack.Row(
+                id = "tx", label = ctx.getString(R.string.tx_none), lit = false,
+            ),
+        )
+    }
+    return pairs.map { r ->
+        com.iotj.meshmore.xr.spatial.Stack.Row(
+            id = "tx",
+            label = com.iotj.meshmore.xr.spatial.radioRow(
+                txName(ctx, r.name),
+                // The two timings are bare numbers so the unit can be a
+                // resource; everything else already carries its own.
+                if (r.name == TxLog.Name.RoundTrip || r.name == TxLog.Name.Slowest) {
+                    ctx.getString(R.string.tx_ms, r.value.toLongOrNull() ?: 0L)
+                } else {
+                    r.value
+                },
+                null,
+            ),
+            lit = false,
+        )
+    } + com.iotj.meshmore.xr.spatial.Stack.Row(
+        id = "TXCLEAR", label = ctx.getString(R.string.r_txclear), lit = false,
+    )
+}
+
 private fun aboutRows(ctx: android.content.Context, link: MeshLink): List<com.iotj.meshmore.xr.spatial.Stack.Row> {
     fun row(text: String) = com.iotj.meshmore.xr.spatial.Stack.Row(
         id = "about", label = text, lit = false,
@@ -888,8 +1351,16 @@ private fun aboutRows(ctx: android.content.Context, link: MeshLink): List<com.io
     // whatever is left over against the locale's own template instead of a
     // constant somebody has to remember to update.
     return listOf(
+        // NAME AND BUILD, because the name alone does not identify a binary.
+        // 0.4.1 was the version of seven different builds in one week — 4102
+        // rejected by Play, 4103 uploaded, 4104/4105/4107 unable to launch,
+        // 4106 and 4108 fine. A tester reporting "0.4.1 crashes" would have
+        // named all of them at once. The code is what Play shows and what a
+        // crash report carries, so it is the number to agree with.
         row(com.iotj.meshmore.xr.spatial.radioRow(
-            ctx.getString(R.string.ab_version), BuildConfig.VERSION_NAME, null,
+            ctx.getString(R.string.ab_version),
+            "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            null,
         )),
         row(com.iotj.meshmore.xr.spatial.radioRow(
             ctx.getString(R.string.ab_radio), radio, null,
@@ -899,6 +1370,12 @@ private fun aboutRows(ctx: android.content.Context, link: MeshLink): List<com.io
         )),
         // THE THREE THAT MATTER, in the order they matter. Driving first: it is
         // the only one where the consequence is not recoverable.
+        // THE MANUAL, from the surface that already carries version, licences
+        // and safe use. SNS puts Docs at the top level; here it is one row from
+        // ABOUT, which is the same distance and the same neighbourhood.
+        com.iotj.meshmore.xr.spatial.Stack.Row(
+            id = DOCS_ROW, label = ctx.getString(R.string.r_docs), lit = false,
+        ),
         row(ctx.getString(R.string.s_driving)),
         row(ctx.getString(R.string.s_room)),
         row(ctx.getString(R.string.s_mic)),
@@ -989,6 +1466,169 @@ private fun whoLine(name: String, rest: String) = padCells(name, rest, column = 
 /** One past the 14-cell name budget every caller clips to. */
 private const val WHO_COLUMN = 15
 
+/**
+ * S · MESH WEATHER — what other people's radios say the world is like.
+ *
+ * THE POINT OF THIS SURFACE IS THAT IT EXISTS. The app has been able to ask a
+ * peer for telemetry, decode the answer and store it for weeks; nothing has
+ * ever displayed a byte of it. A wearer who used the node menu's TELEM action
+ * heard "asked NAME" and then, whatever came back, saw nothing at all. That is
+ * the whole of why telemetry felt impossible to get — not airtime, not policy,
+ * an absent readout.
+ *
+ * Sorted warmest first, which is what SNS does and is right for the same
+ * reason: a list of temperatures has no natural order, and the extremes are
+ * the only rows anybody looks for.
+ */
+private fun wxRows(
+    ctx: android.content.Context,
+    link: MeshLink,
+    plan: TelemetryAsk.Plan?,
+    nowEpochSec: Long,
+): List<com.iotj.meshmore.xr.spatial.Stack.Row> {
+    fun plain(text: String) =
+        com.iotj.meshmore.xr.spatial.Stack.Row(id = "wx", label = text, lit = false)
+
+    val readings = link.mesh.value
+        .mapNotNull { p -> p.telemetry?.let { p to it } }
+        .sortedByDescending { it.second.tempC ?: -1000.0 }
+
+    val rows = mutableListOf<com.iotj.meshmore.xr.spatial.Stack.Row>()
+
+    // THE ASK IS THE FIRST ROW AND IT SAYS WHAT IT WILL COST. Same rule the
+    // contact sweep follows: a control that reaches other people's hardware
+    // names the number of them before it does it.
+    val n = plan?.askCount ?: 0
+    rows += com.iotj.meshmore.xr.spatial.Stack.Row(
+        id = if (n > 0) "WXASK" else "wx",
+        label = if (n > 0) ctx.getString(R.string.r_wxask, n)
+                else ctx.getString(R.string.r_wxnone),
+        lit = n > 0,
+    )
+
+    // WHAT PEOPLE SAID, BEFORE WHAT THE SENSORS SAID.
+    //
+    // It goes first because it is the half that actually has data. The measured
+    // half below is correct and returns nothing on this mesh — every radio
+    // ships with telemetry DENY — so a bay that led with sensors was a bay that
+    // led with an empty list. See Wx: this costs no airtime and needs no
+    // permission, because the messages are already on the device.
+    val wx = Wx.summarise(link.msgs.value, nowEpochSec) { key ->
+        link.mesh.value.firstOrNull { it.key == key || it.fullKey == key }
+            ?.let { p -> p.lat?.let { la -> p.lon?.let { lo -> la to lo } } }
+    }
+    if (wx.cells.isEmpty()) {
+        rows += plain(ctx.getString(R.string.wx_said_none))
+        // AND WHETHER THERE WAS ANY EARLIER. Six hours of silence on a mesh
+        // that talked about the weather this morning is a quiet afternoon; six
+        // hours of silence on a mesh that never mentions it at all is a
+        // different fact, and the wearer cannot tell them apart from one row.
+        // No positions wanted here — this row is a COUNT, not a map.
+        val today = Wx.summarise(link.msgs.value, nowEpochSec, windowS = 24 * 3600L) { null }
+        if (today.heard > 0) rows += plain(ctx.getString(R.string.wx_earlier, today.heard))
+    } else {
+        rows += plain(
+            com.iotj.meshmore.xr.spatial.radioRow(
+                ctx.getString(R.string.wx_said), "${wx.heard}", null,
+            ),
+        )
+        // ONE ROW PER REGION: the glyph, who is under it, and how long ago.
+        // The age is not decoration — weather without a time is a claim about
+        // now, and this one is a claim about when somebody last said so.
+        wx.cells.forEach { c ->
+            rows += plain(
+                com.iotj.meshmore.xr.spatial.radioRow(
+                    "${c.condition.glyph} " +
+                        com.iotj.meshmore.xr.spatial.TypeTier.clip(c.label.uppercase(), 12),
+                    "${c.mentions}  ${Wx.ago(c.agoS(nowEpochSec))}",
+                    null,
+                ),
+            )
+        }
+    }
+    // SAID, BUT NOT PLACEABLE. Counted rather than hidden: it is the difference
+    // between a quiet mesh and a mesh whose radios do not share a position.
+    if (wx.unplaced > 0) {
+        rows += plain(ctx.getString(R.string.wx_unplaced, wx.unplaced))
+    }
+
+    val temps = readings.mapNotNull { it.second.tempC }
+    if (temps.isNotEmpty()) {
+        rows += plain(
+            com.iotj.meshmore.xr.spatial.radioRow(
+                ctx.getString(R.string.wx_summary, temps.size),
+                "%.0f / %.0f / %.0f°".format(temps.min(), temps.average(), temps.max()),
+                null,
+            ),
+        )
+    }
+
+    if (readings.isEmpty()) {
+        rows += plain(ctx.getString(R.string.wx_empty))
+        // AND WHY. "No readings" with three hundred contacts in the store is
+        // the sentence that made this feel broken; this says where they went.
+        //
+        // Built from resources rather than from Plan.census(), which is
+        // English for the log. A wearer reads this one.
+        plan?.let { pl ->
+            rows += plain(ctx.getString(R.string.wx_all, pl.considered))
+            pl.skipped.forEach { (why, n) ->
+                if (n <= 0) return@forEach
+                rows += plain(
+                    when (why) {
+                        TelemetryAsk.Skip.NO_FULL_KEY -> ctx.getString(R.string.wx_no_key, n)
+                        TelemetryAsk.Skip.TOO_FAR_IN_HOPS ->
+                            ctx.getString(R.string.wx_hops, n, TelemetryAsk.MAX_HOPS)
+                        TelemetryAsk.Skip.TOO_FAR_IN_KM ->
+                            ctx.getString(R.string.wx_km, n, TelemetryAsk.MAX_KM.toInt())
+                        TelemetryAsk.Skip.UNROUTED_AND_STALE ->
+                            ctx.getString(R.string.wx_unrouted, n)
+                        TelemetryAsk.Skip.OVER_FLOOD_BUDGET ->
+                            ctx.getString(R.string.wx_floodcap, n)
+                        TelemetryAsk.Skip.ALREADY_FRESH -> ctx.getString(R.string.wx_fresh, n)
+                        TelemetryAsk.Skip.COOLING_DOWN -> ctx.getString(R.string.wx_cool, n)
+                        TelemetryAsk.Skip.OVER_BUDGET -> ctx.getString(R.string.wx_budget, n)
+                    },
+                )
+            }
+            rows += plain(ctx.getString(R.string.wx_to_ask, pl.askCount))
+        }
+        return rows
+    }
+
+    readings.forEach { (p, t) ->
+        val age = (nowEpochSec - t.atEpochSec).coerceAtLeast(0)
+        val ageWord = if (age < 3600) ctx.getString(R.string.ago_min_short, age / 60)
+                      else ctx.getString(R.string.ago_hr_short, age / 3600)
+        rows += plain(
+            com.iotj.meshmore.xr.spatial.radioRow(
+                com.iotj.meshmore.xr.spatial.TypeTier.clip(p.name.uppercase(), 12),
+                "$t  $ageWord",
+                null,
+            ),
+        )
+    }
+    return rows
+}
+
+/**
+ * The radio link's state in the wearer's language.
+ *
+ * Every other surface that reports the link already says it in words — the
+ * notice band has link_scan, link_handshake and the rest. Only the APP bay's
+ * title took the shortcut of printing the enum, and it was the one place the
+ * Japanese build showed an English identifier.
+ */
+private fun linkWord(ctx: android.content.Context, link: MeshLink): String =
+    ctx.getString(
+        when (link.status.value.state) {
+            SessionState.READY -> R.string.ls_ready
+            SessionState.HANDSHAKING -> R.string.ls_shake
+            SessionState.CONNECTING -> R.string.ls_shake
+            else -> if (link.status.value.scanning) R.string.ls_scan else R.string.ls_off
+        },
+    )
+
 private fun telemetryRows(
     ctx: android.content.Context,
     link: MeshLink,
@@ -1041,6 +1681,12 @@ private fun telemetryRows(
 private fun chanFooter(ctx: android.content.Context, pending: ChanAction?): String = when (pending) {
     is ChanAction.New -> ctx.getString(R.string.f_chan_new)
     ChanAction.Public -> ctx.getString(R.string.f_chan_public)
+    // A DIFFERENT WARNING FROM THE OTHER TWO. Rolling a name is told that the
+    // key is only as good as the words; joining somebody else's is told to
+    // check the characters, because the failure here is not weakness, it is
+    // landing on a channel nobody else is on and having nothing say so.
+    is ChanAction.Join -> ctx.getString(R.string.f_chan_join)
+    is ChanAction.Delete -> ctx.getString(R.string.f_chan_del)
     null -> ctx.getString(R.string.f_chan)
 }
 
@@ -1076,9 +1722,25 @@ private fun channelBands(
  * and COMMIT/REVERT last because they are the ones you reach for when you have
  * finished. Six rows, so it pages at seven — which is why the Stack learned to.
  */
+/** How far out the radio's clock is, said the way a person would say it. */
+private fun clockWord(ctx: android.content.Context, skew: Long): String {
+    val a = kotlin.math.abs(skew)
+    if (a < 120) return ctx.getString(R.string.rr_clock_ok)
+    val amount = when {
+        a >= 86400 -> "%.1fD".format(a / 86400.0)
+        a >= 3600 -> "%.1fH".format(a / 3600.0)
+        else -> "%dM".format(a / 60)
+    }
+    return ctx.getString(
+        if (skew < 0) R.string.rr_clock_off else R.string.rr_clock_ahead, amount,
+    )
+}
+
 private fun radioRows(
     ctx: android.content.Context,
     cfg: RadioConfig,
+    /** Radio clock minus headset clock, for the row that reports it. */
+    skewSec: Long = 0L,
 ): List<com.iotj.meshmore.xr.spatial.Stack.Row> {
     val live = cfg.live
     val pend = cfg.pending
@@ -1113,10 +1775,21 @@ private fun radioRows(
         // is where you find out what you are on, and a row that renamed itself
         // to your staged choice before you committed would answer the question
         // you are about to ask with the answer you were hoping for.
+        //
+        // BUT IT MUST ADMIT A STAGED CHOICE. Showing only the live region,
+        // with no arrow, read as "your pick did not take" — four rows below
+        // said 910.525→920.800 while this one said USA / CANADA and nothing
+        // else (worn glass, 2026-12-01). It now carries the same live→pending
+        // arrow as every other row: still the truth about the radio, plus
+        // what COMMIT will do to it. Only the destination after the arrow:
+        // both names do not fit the plate, and the live one is in the title.
         com.iotj.meshmore.xr.spatial.Stack.Row(
             id = "REGION",
             label = com.iotj.meshmore.xr.spatial.radioRow(
-                "REGION", Regions.labelFor(live), null,
+                "REGION",
+                pend?.takeIf { it != live }?.let { "→" + Regions.labelFor(it) }
+                    ?: Regions.labelFor(live),
+                null,
             ),
             lit = Regions.match(live) != null,
         ),
@@ -1158,6 +1831,17 @@ private fun radioRows(
         row(
             "RESCAN", ctx.getString(R.string.rr_rescan),
             ctx.getString(R.string.rr_rescan_sub), null,
+        ),
+        // THE RADIO'S OWN CLOCK, and how far out it is.
+        //
+        // Every contact in the store carries a last-heard stamp written by
+        // this clock, and the ring ages the whole mesh against the headset's.
+        // The bench radio was found 16.8 DAYS behind — it believed it was the
+        // third of August on the twentieth — which nothing could have noticed
+        // because nothing had ever asked. Lit when it is worth acting on.
+        row(
+            "CLOCK", ctx.getString(R.string.rr_clock), clockWord(ctx, skewSec),
+            null, kotlin.math.abs(skewSec) >= 120,
         ),
     )
 }
@@ -1260,6 +1944,19 @@ private fun onRadioAction(
         say(ctx.getString(R.string.n_rescan))
         true
     }
+    // ARMED, because it writes to hardware the operator owns and the app does
+    // not. A clock is right until somebody decides it is not.
+    "CLOCK" -> {
+        if (armed.value?.first != "CLOCK") {
+            armed.value = "CLOCK" to nowMs
+            say(ctx.getString(R.string.n_clock_arm))
+        } else {
+            armed.value = null
+            if (link.syncClock()) say(ctx.getString(R.string.n_clock_set))
+            else say(ctx.getString(R.string.n_radio_not_ready))
+        }
+        true
+    }
     else -> false
 }
 
@@ -1269,6 +1966,7 @@ private fun onRadioRow(
     cfg: RadioConfig,
     armed: androidx.compose.runtime.MutableState<Pair<String, Long>?>,
     nowMs: Long,
+    send: () -> Boolean,
     say: (String) -> Unit,
 ) {
     when (id) {
@@ -1293,8 +1991,19 @@ private fun onRadioRow(
                 return
             }
             armed.value = null
-            val p = cfg.commit()
-            say(if (p != null) ctx.getString(R.string.n_written, p.pretty().take(20)) else ctx.getString(R.string.n_commit_failed))
+            // SEND, NOT BOOKKEEP. This called cfg.commit(), which moves the
+            // staged set to `live` and sends NOTHING (its own doc: "the caller
+            // is responsible for actually sending it"). The sender,
+            // MeshLink.commitRadio, was wired only to the rack, which is off.
+            // So a confirmed commit announced WRITTEN and relabelled the bay
+            // while the radio stayed where it was — found trying to move a
+            // US-set T1000-E to JAPAN (MESHCORE), 2026-12-01.
+            val ok = send()
+            val p = cfg.live
+            say(
+                if (ok && p != null) ctx.getString(R.string.n_written, p.pretty().take(20))
+                else ctx.getString(R.string.n_commit_failed),
+            )
         }
         "REVERT" -> {
             armed.value = null
@@ -1392,6 +2101,111 @@ private const val NODE_MENU_SIDE = 0.55f
  * too little is another sweep and the cost of collecting too much is a contact
  * the operator wanted.
  */
+/**
+ * How long a soak waits after its last packet before it calls a message lost.
+ *
+ * The radio publishes its own estimate — 2.2 s on a known route, 8 s flooded —
+ * and nothing measured on this mesh has come back past 2.4 s. Twenty seconds
+ * is therefore not a guess, it is a wide margin around the worst thing ever
+ * observed, chosen so that an unanswered message means the mesh dropped it and
+ * not that the report was written too early.
+ */
+private const val SOAK_SETTLE_MS = 20_000L
+
+/**
+ * THE SOAK ITSELF, IN ONE PLACE.
+ *
+ * Ten full-length packets six seconds apart at one node, then a wait long
+ * enough that silence means the mesh dropped something rather than that the
+ * report was written early. Extracted from the crown's action because a
+ * measurement you can only start by pinching a menu is a measurement you
+ * cannot repeat, and repeating it is the entire point — the loss being chased
+ * is roughly one in ten, which no single run can resolve.
+ *
+ * Returns the finished ledger so a caller can report it however it likes.
+ */
+private suspend fun runSoakAt(
+    ctx: android.content.Context,
+    link: MeshLink,
+    peerKey: String,
+    onChannel: Boolean = false,
+    say: (String) -> Unit = {},
+): List<TxLog.Attempt> {
+    val fmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+    val before = link.delivery.value
+    // THE RUN MEASURES ITSELF. The ledger is a rolling window over everything
+    // the app has ever sent, and a soak whose report includes this morning's
+    // messages is not a measurement of anything.
+    link.clearTxLog()
+    var accepted = 0
+    // COUNTED, NOT ASSUMED. The run can stop early at a refusal, and a report
+    // that says ten when six left is a reliability figure computed from a
+    // number nobody measured.
+    var attempted = 0
+    var why: String? = null
+    for (n in 1..MiniSoak.COUNT) {
+        val text = MiniSoak.message(fmt.format(java.util.Date()), n, MiniSoak.sizeFor(n))
+        // TWO DIFFERENT TRANSMITTERS. A direct message is addressed to a key
+        // and is acknowledged; a channel message goes to a slot and is NOT —
+        // MeshCore group traffic carries no ack, so a channel soak can only
+        // report what the radio accepted. What ARRIVED has to be read on the
+        // receiving radio, which is exactly how the direct soak was verified.
+        val res = if (onChannel) {
+            link.slotOf(peerKey)?.let { link.sendToChannel(it, text) }
+                ?: MeshLink.Sent.Refused("NO SUCH CHANNEL")
+        } else {
+            // AUTOMATED. Ten full-length packets nobody asked for one at a
+            // time is exactly the traffic the old allow-list existed to stop,
+            // so it stays restricted to nodes the wearer has claimed.
+            link.sendTo(peerKey, text, automated = true)
+        }
+        attempted++
+        link.noteAttempt(res is MeshLink.Sent.Ok)
+        if (res is MeshLink.Sent.Ok) accepted++
+        else if (why == null) why = (res as? MeshLink.Sent.Refused)?.why ?: res.toString()
+        Log.i(
+            TAG_UI,
+            "[minisoak] %02d/%d %dB (%d chars) %s".format(
+                n, MiniSoak.COUNT, MiniSoak.bytes(text), text.length,
+                if (res is MeshLink.Sent.Ok) "accepted" else "REFUSED $why",
+            ),
+        )
+        // A REFUSAL DOES NOT HEAL. The reasons sendTo can refuse are the
+        // allow-list and a radio that is not there; neither changes in six
+        // seconds, so the other nine attempts would only spend a minute
+        // arriving at the same sentence.
+        if (res is MeshLink.Sent.Refused) {
+            Log.w(TAG_UI, "[minisoak] stopped at $n: $why")
+            break
+        }
+        if (n < MiniSoak.COUNT) kotlinx.coroutines.delay(MiniSoak.EVERY_S * 1000L)
+    }
+    // LONG ENOUGH THAT SILENCE MEANS SOMETHING. The radio estimates 2.2 s
+    // direct and 8 s flooded, and nothing measured here has ever come back past
+    // 2.4 s — so twenty seconds is a generous multiple, and the sweep at the
+    // end of it turns "no ack yet" into "no ack", which is what is counted.
+    kotlinx.coroutines.delay(SOAK_SETTLE_MS)
+    // NO OVERRIDE. Each message now carries the deadline the radio quoted for
+    // it — at most 15.4 s of the 20 s already waited above — so by here every
+    // one of them has either been acknowledged or run out of time on its own
+    // terms, and a flat window would only overrule that with a worse number.
+    link.sweepLost()
+    val d = link.delivery.value
+    val acked = (d.acked - before.acked).coerceAtLeast(0)
+    val ledger = link.txAttempts()
+    Log.i(
+        TAG_UI,
+        "[minisoak] DONE " + MiniSoak.report(attempted, accepted, acked, d.meanLatencyMs ?: 0L),
+    )
+    // AND WHERE THEY WENT. The line above is the count this app always had;
+    // these are the slices that say which repair the loss is asking for.
+    TxLog.report(ledger).forEach { Log.i(TAG_UI, "[minisoak] $it") }
+    Alerts.info("SOAK", TxLog.headline(ledger))
+    say(ctx.getString(R.string.n_soak_done, acked, MiniSoak.COUNT))
+    return ledger
+}
+
+
 private const val GC_FAR_KM = 100.0
 
 /** How many contacts a sweep would take right now, for the row's own label. */
@@ -1532,6 +2346,21 @@ private fun appRows(
         com.iotj.meshmore.xr.spatial.Stack.Row(
             id = "TELEM", label = ctx.getString(R.string.r_telem), lit = false,
         ),
+        // A SIGNPOST, NOT A HOME. One row that opens MAP, because HALO's wrist
+        // dock carries only four pips — a cap the operator set after wearing
+        // five — and without this there is no route to MAP on that theme at
+        // all. Pointing at a surface is not the same as filing it here.
+        com.iotj.meshmore.xr.spatial.Stack.Row(
+            id = "MAP", label = ctx.getString(R.string.r_map), lit = false,
+        ),
+        // WX AND MESHBOOK USED TO SIT HERE and no longer do.
+        //
+        // They are not settings. Neither one changes how the app behaves —
+        // they are places you go to READ something the mesh has told you, and
+        // filing them under SETUP put two of the app's best surfaces behind
+        // the menu people open least. They live under MAP now, which is where
+        // the operator put them: "Meshbook and Wx are the candidates for what
+        // lives in a Map button".
         row("CHANSEND", ctx.getString(R.string.r_chansend), Settings.channelSend(ctx), ctx.getString(R.string.w_allowed), "OFF"),
         // GARBAGE COLLECTION, because a full contact store locks you out of
         // your own radio. See MeshLink.farContacts for what it will never
@@ -1606,6 +2435,7 @@ private fun dockLabel(ctx: android.content.Context, id: String): String = when (
     "LIST" -> ctx.getString(R.string.d_list)
     "NORTH" -> ctx.getString(R.string.d_north)
     "FIND" -> ctx.getString(R.string.d_find)
+    "MAP" -> ctx.getString(R.string.d_map)
     else -> id
 }
 
@@ -1733,6 +2563,7 @@ private fun HorizonScene(link: MeshLink) {
     val rackRef = remember { mutableStateOf<Rack?>(null) }
     val dockRef = remember { mutableStateOf<Dock?>(null) }
     val handsRef = remember { mutableStateOf<Hands?>(null) }
+    val tagPadRef = remember { mutableStateOf<com.iotj.meshmore.xr.spatial.TagPad?>(null) }
     val menuRef = remember { mutableStateOf<RadialMenu?>(null) }
     /**
      * THE NODE'S OWN MENU — the first per-node actions in the app. Separate
@@ -1756,6 +2587,13 @@ private fun HorizonScene(link: MeshLink) {
     }
     /** True while the soak is running, so a recomposition cannot start a second. */
     val soakRunning = remember { mutableStateOf(false) }
+    // WHEN EACH NODE WAS LAST ASKED FOR TELEMETRY, kept for the session so a
+    // cooldown means something. Sweeping twice in a minute should ask nobody
+    // twice — see TelemetryAsk.COOLDOWN_S.
+    val telAsked = remember { mutableMapOf<String, Long>() }
+    val telSweeping = remember { mutableStateOf(false) }
+    // Offered once, ever, and only after a sweep has actually happened.
+    val sharingOffered = remember { mutableStateOf(false) }
 
     val focusRef = remember { mutableStateOf<com.iotj.meshmore.xr.spatial.Focus?>(null) }
     val gazeRef = remember { mutableStateOf<com.iotj.meshmore.xr.spatial.Gaze?>(null) }
@@ -1824,6 +2662,33 @@ private fun HorizonScene(link: MeshLink) {
     val aboutOpen = remember { mutableStateOf(false) }
     /** Which bay the shared APP stack is currently serving. */
     val bayMode = remember { mutableStateOf("APP") }
+
+    /**
+     * HOW YOU GOT TO THE BAY YOU ARE LOOKING AT.
+     *
+     * B is "back", not "home" — the gesture handler has said so in a comment
+     * since it was written, and for the bays it was not true: every level of
+     * the settings tree hid the whole surface, so a wearer three deep in
+     * SETUP > DEVICE > WHO MAY ASK was thrown all the way out to the horizon by
+     * the gesture that is supposed to move them up ONE step.
+     *
+     * A stack rather than a parent table, because the same bay is reachable
+     * from more than one place: WHO MAY ASK opens from the console AND from the
+     * app bay, and a static "the parent of TELEM is X" would send half the
+     * wearers somewhere they had never been.
+     */
+    val bayStack = remember { mutableListOf<String>() }
+
+    /**
+     * How the DOCK reaches the bays.
+     *
+     * The pad is built early in the scene — before `showBay` exists, because
+     * that needs the contact-store helpers which need the link. A pip's action
+     * is a lambda captured at build time, so it cannot name a function declared
+     * later in the same block. This holder is the seam: the dock captures the
+     * holder, and `showBay` fills it in once it exists.
+     */
+    val bayOpener = remember { mutableStateOf<((String) -> Unit)?>(null) }
     /**
      * The last link step announced, so each one is said once and not per frame.
      *
@@ -1858,6 +2723,49 @@ private fun HorizonScene(link: MeshLink) {
     /** Messages arrived and not yet looked at. Shown in the microhud band. */
     val unread = remember { mutableStateOf(0) }
     val helpRef = remember { mutableStateOf<HelpCard?>(null) }
+
+    /**
+     * EVERY OTHER SURFACE YOU OPEN THINGS OUT OF, CLOSED.
+     *
+     * The operator's report was "opening a new menu should close other menus",
+     * and it was accurate: the roster, the inbox, the channel stack, the rack
+     * and the help card were each opened without asking what else was already
+     * standing, so two and three of them piled up in the same arc, overlapping,
+     * with no way to tell which one a pinch would reach.
+     *
+     * The theme switch has done exactly this for a while — it closes the same
+     * list, because a surface built in the old palette is a window into a room
+     * that no longer exists. Opening a menu wants the identical sweep for a
+     * plainer reason: there should be one menu.
+     */
+    fun closeOtherMenus() {
+        rosterRef.value?.hide()
+        inboxRef.value?.hide()
+        threadRef.value?.hide()
+        focusRef.value?.hide()
+        nodeMenuRef.value?.hide()
+        consoleRef.value?.hide()
+        channelsRef.value?.hide()
+        themePickerRef.value?.hide()
+        bandsRef.value?.hide()
+        helpRef.value?.setVisible(false)
+        rackRef.value?.setVisible(false)
+    }
+
+    /**
+     * The same sweep, plus the settings bay and the path that led to it.
+     *
+     * Used when opening something that is NOT a bay — the inbox, the roster,
+     * the channel stack. Backing out of one of those should not land the wearer
+     * three levels deep in a settings tree they walked away from, so the trail
+     * is dropped along with the surface.
+     */
+    fun closeAllMenus() {
+        closeOtherMenus()
+        appRef.value?.hide()
+        bayStack.clear()
+    }
+
     val cue = remember { Cue() }
     // The touch channel rides the same Cue events as the tones — the puck's
     // actuator was measured real (COMPOSE_EFFECTS) after the spec assumed none.
@@ -2280,7 +3188,51 @@ private fun HorizonScene(link: MeshLink) {
             ),
             android.os.SystemClock.uptimeMillis(),
         )
-        Log.i(TAG_UI, "[dm] probe — composing to '${n.name}'")
+        Log.i(TAG_UI, "[dm] probe — composing to '${n.name}' key=${n.key}")
+    }
+
+    LaunchedEffect(crownRef.value, nodesRef.value) {
+        if (!MainActivity.crownProbe) return@LaunchedEffect
+        val c = crownRef.value ?: return@LaunchedEffect
+        val all = nodesRef.value
+        if (all.isEmpty() || c.target != null) return@LaunchedEffect
+        kotlinx.coroutines.delay(2_000)
+        // A STARRED NODE IF THERE IS ONE, because the row this probe exists to
+        // look at is the one that only a starred node brings.
+        val n = all.firstOrNull { link.isStarred(it.fullKey ?: it.key, tagsRef::isFavourite) }
+            ?: all.first()
+        c.target = com.iotj.meshmore.xr.spatial.Crown.Target(n.fullKey ?: n.key, n.name)
+        c.show()
+        Log.i(TAG_UI, "[crown] probe — actions on '${n.name}' key=${n.key}")
+    }
+
+    LaunchedEffect(link, nodesRef.value) {
+        val runs = MainActivity.soakRuns
+        if (runs <= 0 || soakRunning.value) return@LaunchedEffect
+        val all = nodesRef.value
+        if (all.isEmpty()) return@LaunchedEffect
+        // A NODE THE OPERATOR OWNS, or nothing. The transmitter refuses
+        // anything else anyway; picking a starred node here means the run
+        // fails as "no authorised node in range" rather than as ten refusals.
+        val n = all.firstOrNull { link.isStarred(it.fullKey ?: it.key, tagsRef::isFavourite) }
+        if (n == null) {
+            Log.w(TAG_UI, "[minisoak] --ei soak: no starred node in the mesh yet")
+            return@LaunchedEffect
+        }
+        soakRunning.value = true
+        val key = n.fullKey ?: n.key
+        Log.i(TAG_UI, "[minisoak] probe — $runs run(s) at '${n.name}'")
+        val all0 = mutableListOf<TxLog.Attempt>()
+        repeat(runs) { i ->
+            Log.i(TAG_UI, "[minisoak] === run ${i + 1}/$runs ===")
+            all0 += runSoakAt(ctx, link, key)
+            // THE WHOLE SESSION, NOT JUST THE LAST MINUTE. Each run clears the
+            // ledger so its own report is about itself; this keeps the union so
+            // the rate has enough packets under it to mean something.
+            TxLog.report(all0).forEach { Log.i(TAG_UI, "[minisoak] all| $it") }
+        }
+        Log.i(TAG_UI, "[minisoak] probe complete — ${all0.size} packets over $runs run(s)")
+        soakRunning.value = false
     }
 
     // THE CARD, BUILT OFF THE FRAME LOOP. Keyed on what it would say, so a
@@ -2423,7 +3375,19 @@ private fun HorizonScene(link: MeshLink) {
 
     LaunchedEffect(
         signature, here, horizonRef.value, hereEpoch.value, query.value, tagEpoch.value,
+        searchOpen.value,
     ) {
+        // NOT WHILE THE KEYBOARD IS UP. A rebuild creates panels, every panel
+        // on the Aura is a window, and a new window takes focus — so each
+        // keystroke (and each advert) rebuilt the ring 0.7 s later and the
+        // system hid the keyboard ~0.1 s after that: "[find] text='c8'" at
+        // :26.540, focus lost :26.644, IME hidden :27.015 (2026-12-01). The
+        // panel's own count and list stay live; the ring catches up in one
+        // rebuild when the keyboard is put away, which re-keys this effect.
+        if (searchOpen.value) {
+            Log.i(TAG_UI, "[find] ring held while the keyboard is up")
+            return@LaunchedEffect
+        }
         // DEBOUNCE. A contact sync delivers the whole list one frame at a time
         // -- 58 contacts arrived as 58 separate membership changes, and without
         // this the scene is disposed and rebuilt 58 times in 1.5 s. LaunchedEffect
@@ -2737,7 +3701,7 @@ private fun HorizonScene(link: MeshLink) {
         // for a feature two themes use.
         val wantPlanes = MainActivity.probePlanes ||
             skin.value.posture == com.iotj.meshmore.xr.spatial.Theme.Posture.TABLETOP
-        val origin0 = stage.recentre(wantPlanes)
+        val origin0 = stage.recentre(wantPlanes, geoMode = MainActivity.earthMode)
         Log.i(TAG_UI, "[boot] planes wanted=$wantPlanes granted=${stage.planesEnabled}")
         if (stage.planesEnabled && MainActivity.probePlanes) {
             launch { com.iotj.meshmore.xr.spatial.Planes.watch(session) }
@@ -2802,7 +3766,7 @@ private fun HorizonScene(link: MeshLink) {
         // boot, hud, rack — a PHASE, so its ~dozen suspend .build() calls spill
         // this small closure instead of the whole scene. See the JIT note.
         suspend fun buildCore() {
-        val boot = Boot(session, palette)
+        val boot = Boot(session, skin.value, ctx)
         boot.build(origin)
         // E0 WAKE — once, as the boot surface appears. The scene takes about
         // fourteen seconds to build on this hardware and until now the wearer
@@ -2823,15 +3787,6 @@ private fun HorizonScene(link: MeshLink) {
         val hud = Hud(session, palette)
         hud.build()
         hudRef.value = hud
-        // THE RADIO RACK, built but NOT SHOWN. Settings are summoned from the
-        // dock; leaving a live radio configuration standing in the room is how
-        // it gets changed by someone reaching for something else.
-        val rack = Rack(session, palette, ctx, link.radio)
-        rack.onCommit = { link.commitRadio() }
-        rack.onRevert = { link.revertRadio() }
-        rack.build(origin)
-        rack.setVisible(false)
-        rackRef.value = rack
 
         // HANDS. The Aura reports hand tracking and nothing else, so a shape the
         }
@@ -2883,6 +3838,14 @@ private fun HorizonScene(link: MeshLink) {
             // sweep solves in bulk, for when you can see the offender and do
             // not want to describe it with a filter.
             RadialMenu.Item("forget", ctx.getString(R.string.na_forget)),
+            // THE SIXTH SPOKE — "this radio is mine".
+            //
+            // It is what replaced the hardcoded allow-list: claiming a node is
+            // the wearer saying which hardware the app may transmit to
+            // UNATTENDED, for a soak or a path probe. Messaging never needed a
+            // claim and does not have one; this is only about traffic nobody
+            // asked for each time.
+            RadialMenu.Item("mine", ctx.getString(R.string.na_mine)),
         ))
         nodeMenuRef.value = nodeMenu
         val focus = com.iotj.meshmore.xr.spatial.Focus(session, palette, ctx)
@@ -2896,6 +3859,38 @@ private fun HorizonScene(link: MeshLink) {
         val hands = Hands(session, palette, ctx)
         hands.build()
         handsRef.value = hands
+
+        // THE TAG KEYBOARD, born hidden like every other panel. A tag is the
+        // one string in this app that must be exact, and dictation cannot
+        // produce an exact string — see TagPad for the four attempts that
+        // settled it.
+        val tagPad = com.iotj.meshmore.xr.spatial.TagPad(session, palette, ctx)
+        tagPad.build()
+        tagPadRef.value = tagPad
+        tagPad.onDone = { typed ->
+            val tag = com.iotj.meshmore.xr.Channels.joinTag(typed)
+            if (typed.isBlank() || tag == "#") {
+                noticeRef.value?.say(ctx.getString(R.string.n_tag_none))
+                cue.denied()
+            } else if (!com.iotj.meshmore.xr.Channels.fitsOnARow(tag)) {
+                noticeRef.value?.say(ctx.getString(R.string.n_tag_long))
+                cue.denied()
+            } else {
+                // THE SAME CONFIRM STEP THE SPOKEN PATH USES. Typing is more
+                // reliable, not infallible, and the row showing the literal
+                // string is where a stray character is caught either way.
+                chanArmed.value = ChanAction.Join(tag)
+                chanArmedAt.value = android.os.SystemClock.uptimeMillis()
+                Log.i(TAG_UI, "[chan] typed tag '$tag'")
+                channelsRef.value?.show(
+                    channelRows(ctx, link, voice, chanArmed.value),
+                    title = ctx.getString(R.string.t_channels),
+                    footer = chanFooter(ctx, chanArmed.value),
+                )
+                cue.recognised()
+            }
+        }
+        tagPad.onCancel = { cue.closed() }
         // THE SKELETON IS DEBUG SCAFFOLDING AND NEEDS A WAY IN.
         //
         // Its dock pip was given to the inbox, on the argument that a wireframe
@@ -2908,9 +3903,6 @@ private fun HorizonScene(link: MeshLink) {
             hands.setVisible(true)
             Log.i(TAG_UI, "[hands] skeleton shown by --ez handdebug")
         }
-        val help = HelpCard(session, palette, ctx)
-        help.build(origin)
-        helpRef.value = help
         val advice = com.iotj.meshmore.xr.spatial.Advice(session, palette, ctx)
         advice.build(origin)
         adviceRef.value = advice
@@ -2963,6 +3955,8 @@ private fun HorizonScene(link: MeshLink) {
         // wrist at all. A pip you use once should not hold a slot against a pip
         // you use all day.
         val WRIST_SET = setOf("COMPASS", "INBOX", "FIND", "SETUP")
+        // Pips that raise a surface of their own, and so replace the keyboard.
+        val SURFACE_PIPS = setOf("SETUP", "HELP", "INBOX", "MAP", "LIST")
         // A TABLETOP PUTS A MAP WHERE THE DOCK LIVES. See Dock.build's drop.
         val tabletop = s.posture == com.iotj.meshmore.xr.spatial.Theme.Posture.TABLETOP
         val dockDrop = if (tabletop) {
@@ -2986,9 +3980,31 @@ private fun HorizonScene(link: MeshLink) {
             com.iotj.meshmore.xr.spatial.Dock.PAD_LEFT
         }
         dock.build(origin, listOf(
+            // ONE PIP, THREE STATES: off, the bearing ribbon, then the same
+            // heading as a number. The operator asked for "true north or
+            // simply your heading" as a toggle here — and the honest half is
+            // the second, since this hardware has no magnetometer and the
+            // geospatial path that would give true north SIGSEGVs on it. The
+            // readout says REL until somebody establishes north, which the
+            // NORTH pip is for.
             "COMPASS" to {
                 hudRef.value?.let { h ->
-                    h.setUpper(!h.upperOn); dockRef.value?.setLit("COMPASS", h.upperOn)
+                    val mode = h.cycleUpper()
+                    h.northKnown = MainActivity.northDeg != null
+                    h.northRefRad = originRef.value?.yawRad ?: 0f
+                    dockRef.value?.setLit("COMPASS", h.upperOn)
+                    noticeRef.value?.say(
+                        ctx.getString(
+                            when (mode) {
+                                com.iotj.meshmore.xr.spatial.Hud.Upper.RIBBON ->
+                                    R.string.n_compass_ribbon
+                                com.iotj.meshmore.xr.spatial.Hud.Upper.HEADING ->
+                                    if (MainActivity.northDeg != null) R.string.n_heading_true
+                                    else R.string.n_heading_rel
+                                else -> R.string.n_compass_off
+                            },
+                        ),
+                    )
                 }
             },
             "LINK" to {
@@ -3068,6 +4084,7 @@ private fun HorizonScene(link: MeshLink) {
                     b.hide(); dockRef.value?.setLit("INBOX", false); cue.closed()
                 } else {
                     val now = System.currentTimeMillis() / 1000
+                    closeAllMenus()
                     b.showAt(h.translation, yawOf(h), link.threads().map { t ->
                         val last = t.newest
                         com.iotj.meshmore.xr.spatial.Inbox.Entry(
@@ -3097,6 +4114,11 @@ private fun HorizonScene(link: MeshLink) {
             // is in, and a wearer looking at nine motes needs to know whether
             // that is the mesh or their own last search. This is the same fault
             // the HERE pip had, caught before it shipped twice.
+            // MAP — where the mesh's place-shaped knowledge lives. See mapRows
+            // for why WX and MESHBOOK moved off the settings list to get here.
+            "MAP" to {
+                bayOpener.value?.invoke("MAP")
+            },
             "FIND" to {
                 searchOpen.value = !searchOpen.value
                 dockRef.value?.setLit("FIND", searchOpen.value || query.value.active)
@@ -3143,6 +4165,7 @@ private fun HorizonScene(link: MeshLink) {
                     val q = h.rotation
                     val fx = 2f * (q.x * q.z + q.w * q.y)
                     val fz = 1f - 2f * (q.x * q.x + q.y * q.y)
+                    closeAllMenus()
                     r.showAt(h.translation, kotlin.math.atan2(-fx, fz), entries)
                     dockRef.value?.setLit("LIST", true)
                     cue.opened()
@@ -3184,7 +4207,22 @@ private fun HorizonScene(link: MeshLink) {
                         .format(Math.toDegrees(yaw.toDouble())) + "north-referenced")
                 }
             },
-        ).filter { !wristDock || it.first in WRIST_SET }.map { (n, f) -> n to { f(); Unit } },
+        ).filter { !wristDock || it.first in WRIST_SET }.map { (n, f) ->
+            n to {
+                // OPENING ANOTHER SURFACE PUTS THE KEYBOARD AWAY. B unwinds in
+                // a fixed order and FIND is first in it, so a keyboard left
+                // "open" under a MAP bay took the B meant for the map — and
+                // the system had usually hidden the keyboard already, so B
+                // closed something invisible and looked broken (2026-12-01).
+                // The query stays in force; only the panel goes.
+                if (n in SURFACE_PIPS && searchOpen.value) {
+                    searchOpen.value = false
+                    dockRef.value?.setLit("FIND", query.value.active)
+                    Log.i(TAG_UI, "[find] put away for $n")
+                }
+                f(); Unit
+            }
+        },
             dockDrop, dockReach, dockRows, dockLeft) { id -> dockLabel(ctx, id) }
         // A short tick when a pip takes focus. On a display where you cannot
         // feel a control, sound is the only confirmation that the pointer has
@@ -3239,6 +4277,29 @@ private fun HorizonScene(link: MeshLink) {
         channels.build()
         channels.onFocus = { cue.recognised() }
         channelsRef.value = channels
+
+        // LAST, BECAUSE NOBODY IS LOOKING AT THEM YET.
+        //
+        // Measured on the emulator: the scene takes about fifteen seconds to
+        // build, and the wearer watches the wordmark for all of it. The RACK
+        // is 276 entities and 4.7 s of that, and it is invisible until somebody
+        // summons it from the dock; the help card is another 2 s of 33 lines
+        // nobody reads on launch. Built before the dock, the crown and the
+        // console, they delayed every surface a wearer might actually reach
+        // for by nearly seven seconds — which reads as an app that has hung.
+        //
+        // They still build AT SETUP, because a panel created after the scene
+        // is up does not attach. Later within setup is not later than setup.
+        val rack = Rack(session, palette, ctx, link.radio)
+        rack.onCommit = { link.commitRadio() }
+        rack.onRevert = { link.revertRadio() }
+        rack.build(origin)
+        rack.setVisible(false)
+        rackRef.value = rack
+
+        val help = HelpCard(session, palette, ctx)
+        help.build(origin)
+        helpRef.value = help
 
         val bands = com.iotj.meshmore.xr.spatial.Bands(session, palette, ctx)
         bands.build()
@@ -3422,13 +4483,79 @@ private fun HorizonScene(link: MeshLink) {
         // And when the wearer stops talking, the words become a DRAFT — never a
         // transmission. Speech recognition mishears; a radio that sends what it
         // thought it heard puts that mistake on somebody else's screen.
-        dictation.onFinal = { text ->
-            if (text.isNotBlank()) crownRef.value?.propose(text) else crownRef.value?.compose()
+        dictation.onFinal = { text, why ->
+            if (why == PURPOSE_TAG) {
+                // A TAG, NOT A MESSAGE. Nothing is written yet: the words
+                // become an armed row showing the literal string, and the
+                // second pinch is what reaches the radio.
+                if (text.isBlank()) {
+                    noticeRef.value?.say(ctx.getString(R.string.n_tag_none))
+                    cue.denied()
+                } else {
+                    val tag = Channels.joinTag(text)
+                    if (!Channels.fitsOnARow(tag)) {
+                        // Refused rather than clipped — see Channels.TAG_MAX_SHOWN.
+                        Log.w(TAG_UI, "[chan] tag '$tag' is too wide to confirm")
+                        noticeRef.value?.say(ctx.getString(R.string.n_tag_long))
+                        cue.denied()
+                    } else {
+                        chanArmed.value = ChanAction.Join(tag)
+                        chanArmedAt.value = android.os.SystemClock.uptimeMillis()
+                        Log.i(TAG_UI, "[chan] heard tag '$tag' from '$text'")
+                        noticeRef.value?.say(ctx.getString(R.string.n_tag_heard, tag))
+                        channelsRef.value?.show(
+                            channelRows(ctx, link, voice, chanArmed.value),
+                            title = ctx.getString(R.string.t_channels),
+                            footer = chanFooter(ctx, chanArmed.value),
+                        )
+                        cue.recognised()
+                    }
+                }
+            } else if (text.isNotBlank()) {
+                crownRef.value?.propose(text)
+            } else {
+                crownRef.value?.compose()
+            }
         }
 
         // The menu gets the same tick the dock does. On a display where you
         // cannot feel a control, sound is the only confirmation the pointer
         // arrived — and it arrives BEFORE the pinch, which is when it helps.
+        // THE TWO OUTCOMES THE LEDGER ALREADY KNEW AND COULD NOT SAY.
+        //
+        // A message answered is a tick; a message given up on is the one
+        // falling shape in the vocabulary, with a matching fall in the hand.
+        // Both fire from MeshLink, which is where the verdict is actually
+        // reached, rather than from whichever surface happens to be open —
+        // the same argument that put the allow-list at the transmitter.
+        // SOMEBODY'S BOT MEASURED OUR TRANSMITTER. Said out loud because it
+        // is the one fact about this radio's sending that the radio itself
+        // cannot produce, and it arrives unpredictably — there is no surface a
+        // wearer would think to open at the moment it lands.
+        link.onSignalReport = { who, rep ->
+            // ONE ARGUMENT, COMPOSED HERE. The band is 30 cells in Japanese
+            // and the parity test fills every %s with a fourteen-cell worst
+            // case — so two of them cannot fit whatever the words between them
+            // are, and a notice that overruns is cut rather than wrapped.
+            noticeRef.value?.say(
+                ctx.getString(
+                    R.string.n_heard_us,
+                    com.iotj.meshmore.xr.spatial.TypeTier.clip(
+                        "${who.uppercase()} ${rep.line()}", 20,
+                    ),
+                ),
+            )
+            Alerts.info("SIGNAL", "$who: ${rep.line()}".uppercase())
+            cue.delivered()
+        }
+        link.onDelivered = { cue.delivered() }
+        link.onLost = { cue.lost() }
+        // NO SILENT SWITCH YET, and that is a gap rather than a decision: §6
+        // asks for the audio pack and TTS to be separate switches, and only
+        // TTS has one today. Cue.enabled is the seam it will hang on — the
+        // synthesiser already honours it — so adding the row is a settings
+        // change rather than an audio one.
+
         menuRef.value?.onFocus = { cue.recognised() }
         // THE ONE PIP THAT REMEMBERS. Every other pip toggles a surface that is
         // closed at launch, so an unlit dock is the truth for all of them.
@@ -3474,6 +4601,13 @@ private fun HorizonScene(link: MeshLink) {
         var since = 0f
         var fall = 0f
         var lastAdverts = -1
+        // WALL CLOCK, not a frame count. See Boot.tick: this counter decided
+        // how long the boot surface stands, in units of "one frame is 33 ms" —
+        // an assertion, not a measurement. The emulator's loop runs at about a
+        // third of that and the glasses run faster, so MIN_BOOT_S and
+        // MAX_BOOT_S meant different amounts of time on every device, and on
+        // the fast one the surface could come down before its hero finished.
+        var boot0StartMs = 0L
         var boot0Elapsed = 0f
         var statusTick = 0f
         // How many slots the radio had confirmed last time the CHANNELS bay was
@@ -3481,8 +4615,11 @@ private fun HorizonScene(link: MeshLink) {
         // dumpChannel with nothing to redraw the bay — and comparing the count
         // is cheaper every frame than re-texting six panels on a timer.
         var chanCount = -1
-        // One region-compliance check per session, once both facts exist.
-        var regionChecked = false
+        // One region-compliance check per (position source, radio region),
+        // once both facts exist. Was once per session, so turning on HEADSET
+        // LOCATION, or committing the region it asked for, could not take back
+        // a mismatch it had already announced from a stale radio fix.
+        var regionCheckedFor: String? = null
         // The no-radio card's automatic rescans: a few, gently spaced. Initial
         // not-found is one attempt by design; a wearer staring at the card is
         // the signal to try again without being asked.
@@ -3602,13 +4739,234 @@ private fun HorizonScene(link: MeshLink) {
                 }
                 Log.i(TAG_UI, "[ember] probe done")
             }
+            // MESH WEATHER, opened in ONE place for the same reason the region
+            // list is: two routes to a surface means the launch flag verifies
+            // its own route rather than the one a hand takes.
+            fun appGcCount(): Int = gcCount(
+                link,
+                hereSource.resolve(link.here.value, MainActivity.homeOverride),
+            ) { tagsRef.isFavourite(it) }
+
+            /**
+             * THE ONE PLACE A BAY IS OPENED.
+             *
+             * Every bay used to be shown inline at its own call site — nine of
+             * them, each repeating the same four lines with its own rows — and
+             * the cost was not the duplication. It was that nothing knew what
+             * was open, so nothing could put it back: [bayStack] had no way to
+             * re-show a parent, and B could only ever hide.
+             *
+             * [push] is false when returning to a parent, which is what stops
+             * back-back-back from walking in a circle.
+             */
+            fun showBay(mode: String, push: Boolean = true) {
+                if (push && appRef.value?.open == true && bayMode.value != mode) {
+                    bayStack += bayMode.value
+                }
+                closeOtherMenus()
+                armed.value = null
+                aboutOpen.value = mode == "ABOUT"
+                bayMode.value = mode
+                val nowS = System.currentTimeMillis() / 1000
+                when (mode) {
+                    "WX" -> appRef.value?.show(
+                        wxRows(
+                            ctx, link,
+                            TelemetryAsk.plan(
+                                link.mesh.value, hereSource.here.value, nowS, telAsked.toMap(),
+                            ),
+                            nowS,
+                        ),
+                        title = ctx.getString(R.string.t_wx),
+                        footer = ctx.getString(R.string.f_wx),
+                        form = true,
+                    )
+                    "MESHBOOK" -> appRef.value?.show(
+                        meshbookRows(ctx, link, nowS),
+                        title = ctx.getString(R.string.t_meshbook),
+                        footer = ctx.getString(R.string.f_meshbook),
+                        form = true,
+                    )
+                    "REGION" -> appRef.value?.show(
+                        regionRows(ctx, hereSource.here.value, link.radio.live),
+                        title = ctx.getString(
+                            R.string.t_region, Regions.labelFor(link.radio.live),
+                        ),
+                        footer = ctx.getString(R.string.f_region),
+                        form = true,
+                    )
+                    "RADIO" -> appRef.value?.show(
+                        radioRows(ctx, link.radio, link.clockSkewSec),
+                        title = com.iotj.meshmore.xr.spatial.radioTitle(
+                            link.radio.live?.freqMhz, link.radio.live?.txDbm,
+                        ),
+                        footer = if (link.radio.dirty()) ctx.getString(R.string.f_pending)
+                        else ctx.getString(R.string.f_radio_idle),
+                        form = true,
+                    )
+                    "TELEM" -> appRef.value?.show(
+                        telemetryRows(ctx, link),
+                        title = ctx.getString(R.string.t_telem),
+                        footer = ctx.getString(R.string.f_telem),
+                        form = true,
+                    )
+                    "LANG" -> appRef.value?.show(
+                        langRows(ctx),
+                        title = ctx.getString(R.string.t_lang),
+                        footer = ctx.getString(R.string.f_lang),
+                        form = true,
+                    )
+                    "TX" -> appRef.value?.show(
+                        txRows(ctx, link),
+                        title = ctx.getString(R.string.t_tx),
+                        footer = ctx.getString(R.string.f_tx),
+                        form = true,
+                    )
+                    "MAP" -> appRef.value?.show(
+                        mapRows(ctx),
+                        title = ctx.getString(R.string.t_map),
+                        footer = ctx.getString(R.string.f_map),
+                        form = true,
+                    )
+                    "ABOUT" -> appRef.value?.show(
+                        aboutRows(ctx, link),
+                        title = ctx.getString(R.string.t_about),
+                        footer = ctx.getString(R.string.f_about),
+                    )
+                    else -> appRef.value?.show(
+                        appRows(ctx, link, null, appGcCount()),
+                        title = ctx.getString(R.string.t_app, linkWord(ctx, link)),
+                        footer = ctx.getString(R.string.f_app),
+                        form = true,
+                    )
+                }
+                dockRef.value?.setLit("SETUP", false)
+                cue.opened()
+            }
+
+            /**
+             * UP ONE LEVEL, or out if this is the top.
+             *
+             * Returns true when it moved rather than closed, so the gesture
+             * handler can tell the difference — one plays the "opened" cue and
+             * the other plays "closed", and a wearer navigating by ear should
+             * not hear a door shut when they went up a floor.
+             */
+            // The dock was built before showBay existed; hand it the opener now.
+            bayOpener.value = { mode -> showBay(mode) }
+
+            fun backOneBay(): Boolean {
+                val parent = bayStack.removeLastOrNull() ?: return false
+                showBay(parent, push = false)
+                return true
+            }
+
+            val openWx = { showBay("WX") }
+
+            if (MainActivity.chanClear >= 0) launch {
+                kotlinx.coroutines.delay(20_000)
+                val idx = MainActivity.chanClear
+                when (val w = link.clearChannel(idx)) {
+                    is MeshLink.Wrote.Ok -> Log.i(TAG_UI, "[chan] cleared slot $idx — reading back")
+                    is MeshLink.Wrote.Refused -> Log.w(TAG_UI, "[chan] clear refused: ${w.why}")
+                }
+            }
+            MainActivity.joinTag?.let { raw ->
+                launch {
+                    // After the connect-time slot enumeration, or freeSlot()
+                    // has no table to choose from and the write is refused for
+                    // a reason that has nothing to do with the channel.
+                    kotlinx.coroutines.delay(20_000)
+                    val tag = com.iotj.meshmore.xr.Channels.joinTag(raw)
+                    val name = MainActivity.joinName
+                        ?: com.iotj.meshmore.xr.Channels.nameFor(tag)
+                    val psk = if (MainActivity.chanPublic) {
+                        com.iotj.meshmore.xr.Channels.publicPsk()
+                    } else {
+                        com.iotj.meshmore.xr.Channels.pskFor(tag)
+                    }
+                    // THE TAG IS LOGGED AND THE KEY IS NOT. The tag is the
+                    // shareable half — it is meant to be said out loud — and
+                    // the key is the half that must never reach a surface a
+                    // wearer can open. writeChannel logs four bytes of
+                    // fingerprint so a write can be correlated with what the
+                    // radio reports back, and no more.
+                    Log.i(TAG_UI, "[chan] joining '$tag' as \"$name\"")
+                    val slot = MainActivity.chanSlot
+                    val w = if (slot >= 0) link.writeChannelAt(slot, name, psk)
+                            else link.writeChannel(name, psk)
+                    when (w) {
+                        is MeshLink.Wrote.Ok ->
+                            Log.i(TAG_UI, "[chan] joined '$tag' in slot ${w.idx}")
+                        is MeshLink.Wrote.Refused ->
+                            Log.w(TAG_UI, "[chan] refused: ${w.why}")
+                    }
+                }
+            }
+            if (MainActivity.voiceProbe) launch {
+                kotlinx.coroutines.delay(20_000)
+                Log.i(TAG_UI, "[voice] probe — starting a TAG dictation and saying nothing")
+                dictation.start(PURPOSE_TAG)
+                // Long enough for the recogniser to give up on a silent room.
+                kotlinx.coroutines.delay(15_000)
+                Log.i(TAG_UI, "[voice] after the silent tag, purpose=${dictation.purpose}")
+                dictation.start()
+                kotlinx.coroutines.delay(1_000)
+                Log.i(
+                    TAG_UI,
+                    "[voice] an ordinary dictation now reports purpose=${dictation.purpose} " +
+                        "(must be null, or a spoken message becomes a channel tag)",
+                )
+                dictation.cancel()
+                Log.i(TAG_UI, "[voice] after cancel, purpose=${dictation.purpose}")
+            }
+            if (MainActivity.chanSoakProbe) launch {
+                kotlinx.coroutines.delay(25_000)
+                val c0 = crownRef.value
+                val chan = link.channels().firstOrNull { !it.publicKey && it.idx >= 0 }
+                if (c0 == null || chan == null) {
+                    Log.w(TAG_UI, "[chan] soak probe — no private channel")
+                    return@launch
+                }
+                c0.target = com.iotj.meshmore.xr.spatial.Crown.Target(
+                    chan.threadId, chan.name, channel = true,
+                )
+                c0.show()
+                Log.i(
+                    TAG_UI,
+                    "[chan] soak probe — crown on '${chan.name}' (${chan.threadId}), " +
+                        "soakable=${link.soakableChannel(chan.threadId)}",
+                )
+            }
+            if (MainActivity.wxSweep) launch {
+                // Long enough for the contact sync to finish: a sweep planned
+                // against a half-loaded store asks a fraction of the mesh and
+                // reports a census that is wrong about the rest.
+                kotlinx.coroutines.delay(45_000)
+                openWx()
+                kotlinx.coroutines.delay(1_500)
+                Log.i(TAG_UI, "[wx] probe — sweeping")
+                appRef.value?.fire("WXASK")
+            }
+            // MESHBOOK, opened in one place — same rule as the region list and
+            // the weather bay: two routes to a surface means the launch flag
+            // verifies its own route rather than the one a hand takes.
+            val openMeshbook = { showBay("MESHBOOK") }
+
             MainActivity.openBay?.let { bay ->
                 launch {
                     // After the scene is up and the radio has enumerated its
                     // channels, or CHANNELS opens onto an empty list and the
                     // check says nothing.
                     kotlinx.coroutines.delay(9000)
-                    consoleRef.value?.fire(bay)
+                    // WX IS A ROW, NOT A PLATE, so the console cannot fire it.
+                    // Same surface, same single route — see openWx.
+                    when (bay) {
+                        "WX" -> openWx()
+                        "MESHBOOK" -> openMeshbook()
+                        "MAP" -> showBay("MAP")
+                        else -> consoleRef.value?.fire(bay)
+                    }
                 }
             }
             // THE ONE CLAIM THE THEME SYSTEM RESTS ON, put in front of an eye.
@@ -3669,19 +5027,7 @@ private fun HorizonScene(link: MeshLink) {
             // the REGION row and `--es bay REGION` — and a launch flag that
             // opened the surface by its own slightly different route would
             // be verifying its own route rather than the one a hand takes.
-            val openRegions = {
-                bayMode.value = "REGION"
-                armed.value = null
-                aboutOpen.value = false
-                consoleRef.value?.hide()
-                appRef.value?.show(
-                    regionRows(ctx, hereSource.here.value, link.radio.live),
-                    title = ctx.getString(R.string.t_region, Regions.labelFor(link.radio.live)),
-                    footer = ctx.getString(R.string.f_region),
-                )
-                dockRef.value?.setLit("SETUP", false)
-                cue.opened()
-            }
+            val openRegions = { showBay("REGION") }
 
             // THE FRAME LOOP'S BODY, AS NAMED PARTS — see the JIT note.
             //
@@ -3786,6 +5132,33 @@ private fun HorizonScene(link: MeshLink) {
                             // Offered only while something is actually
                             // unanswered. See Crown.canResend.
                             cw.canResend = link.lastUnanswered() != null
+                            // OFFERED ONLY AT A FAVOURITE, and only at a
+                            // person. Ten full-length packets is real airtime
+                            // on a shared band; the nodes worth spending it on
+                            // are the ones the operator has marked as theirs.
+                            // A channel is excluded outright — a soak on a
+                            // public band is ten messages of noise for
+                            // everybody within range.
+                            //
+                            // Both notions of favourite count: the star this
+                            // app keeps and the flag the radio itself stores,
+                            // because a wearer who starred a node in either
+                            // place means the same thing by it.
+                            cw.canSoak = !soakRunning.value &&
+                                if (cw.target?.channel == true) {
+                                    // A PRIVATE CHANNEL THE WEARER AUTHORISED,
+                                    // never the public band — see
+                                    // MeshLink.soakableChannel. The operator
+                                    // made #soaktest to soak on, and a blanket
+                                    // "no channels" forbade the one case the
+                                    // rule was never aimed at.
+                                    link.soakableChannel(cw.target?.key)
+                                } else {
+                                    link.isStarred(
+                                        cw.target?.key ?: sel?.fromKey,
+                                        tagsRef::isFavourite,
+                                    )
+                                }
                             cw.tick(
                                 // `at` only gates the crown; the rows are
                                 // placed from the head and its yaw either way,
@@ -3801,6 +5174,23 @@ private fun HorizonScene(link: MeshLink) {
                                     dictation, voice, cue, stage, nowMs,
                                     askMic = {
                                         askMic.launch(android.Manifest.permission.RECORD_AUDIO)
+                                    },
+                                    // THE RUN LIVES IN THE FRAME LOOP'S SCOPE,
+                                    // so it dies with the scene rather than
+                                    // outliving it and transmitting into a
+                                    // session that has gone.
+                                    runSoak = { peerKey, onChannel ->
+                                        soakRunning.value = true
+                                        launch {
+                                            runSoakAt(ctx, link, peerKey, onChannel) {
+                                                cw.say(
+                                                    it,
+                                                    android.os.SystemClock.uptimeMillis(),
+                                                )
+                                            }
+                                            soakRunning.value = false
+                                        }
+                                        Unit
                                     },
                                 )
                             }
@@ -3886,6 +5276,98 @@ private fun HorizonScene(link: MeshLink) {
                                 }
                             }
                         }
+                        // SAY THE TAG. The mic is asked for at the moment of
+                        // speaking, like every other spoken path in this app —
+                        // a microphone prompt at launch reads as an app that
+                        // wants to listen to the room.
+                        // TYPED, WHICH IS THE ONE THAT WORKS. The pad is
+                        // built at setup and hidden; this only places it and
+                        // asks for the keyboard. See TagPad.
+                        id == ROW_TYPETAG -> {
+                            val h = stage.headNow()
+                            if (h == null) {
+                                noticeRef.value?.say(ctx.getString(R.string.n_not_tracking))
+                                cue.denied()
+                            } else {
+                                chanArmed.value = null
+                                tagPadRef.value?.showAt(h.translation, yawOf(h))
+                                cue.opened()
+                            }
+                        }
+                        // ARMED, LIKE EVERY OTHER IRREVERSIBLE ACT HERE. The
+                        // second pinch is on a row that says what it will do,
+                        // under a footer that says the key does not come back.
+                        id.startsWith(ROW_DEL) && pending !is ChanAction.Delete -> {
+                            val idx = id.removePrefix(ROW_DEL).toIntOrNull()
+                            val c = idx?.let { i -> link.channels().firstOrNull { it.idx == i } }
+                            if (c == null) {
+                                cue.denied()
+                            } else {
+                                chanArmed.value = ChanAction.Delete(c.idx, c.name)
+                                chanArmedAt.value = nowMs
+                                cue.recognised()
+                            }
+                        }
+                        id.startsWith(ROW_DEL) && pending is ChanAction.Delete -> {
+                            val gone = pending.name
+                            disarm()
+                            when (val w = link.clearChannel(pending.idx)) {
+                                is MeshLink.Wrote.Ok -> {
+                                    Log.i(TAG_UI, "[chan] deleted '$gone' from slot ${pending.idx}")
+                                    noticeRef.value?.say(
+                                        ctx.getString(R.string.n_chan_gone, gone.uppercase()),
+                                    )
+                                    // AND STOP READING IT ALOUD. A deleted
+                                    // channel that kept its read-aloud flag
+                                    // would speak again the moment the slot was
+                                    // reused for something else.
+                                    voice.set("#${pending.idx}", false)
+                                    cue.opened()
+                                }
+                                is MeshLink.Wrote.Refused -> {
+                                    noticeRef.value?.say(
+                                        ctx.getString(R.string.n_refused, w.why),
+                                    )
+                                    cue.denied()
+                                }
+                            }
+                        }
+                        id == ROW_SAYTAG -> {
+                            if (ctx.checkSelfPermission(
+                                    android.Manifest.permission.RECORD_AUDIO,
+                                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            ) {
+                                askMic.launch(android.Manifest.permission.RECORD_AUDIO)
+                            } else {
+                                chanArmed.value = null
+                                dictation.start(PURPOSE_TAG)
+                                noticeRef.value?.say(ctx.getString(R.string.n_say_tag))
+                                cue.recognised()
+                            }
+                        }
+                        id == ROW_JOINTAG && pending is ChanAction.Join -> {
+                            val tag = pending.tag
+                            disarm()
+                            when (
+                                val w = link.writeChannel(
+                                    Channels.nameFor(tag), Channels.pskFor(tag),
+                                )
+                            ) {
+                                is MeshLink.Wrote.Ok -> {
+                                    Log.i(TAG_UI, "[chan] joined '$tag' in slot ${w.idx}")
+                                    noticeRef.value?.say(
+                                        ctx.getString(R.string.n_chan_made, tag),
+                                    )
+                                    cue.opened()
+                                }
+                                is MeshLink.Wrote.Refused -> {
+                                    noticeRef.value?.say(
+                                        ctx.getString(R.string.n_refused, w.why),
+                                    )
+                                    cue.denied()
+                                }
+                            }
+                        }
                         id == ROW_NEW -> {
                             chanArmed.value = ChanAction.New(Channels.roll())
                             chanArmedAt.value = nowMs
@@ -3913,10 +5395,36 @@ private fun HorizonScene(link: MeshLink) {
                             noticeRef.value?.say(ctx.getString(R.string.n_public_warn))
                             cue.recognised()
                         }
+                        // SPEAKING ON A CHANNEL IS WHAT A CHANNEL IS FOR.
+                        //
+                        // A pick used to toggle read-aloud, which left the app
+                        // with no way to start a message on a channel at all —
+                        // `replyTo` answers where a message came from, so a
+                        // quiet channel could be joined, named and counted but
+                        // never spoken on. Reported exactly that way.
+                        //
+                        // The read-aloud setting did not go anywhere: the crown
+                        // owns it, under VOICE, keyed on the same thread id —
+                        // which is also where it belongs, beside the rest of a
+                        // conversation's settings rather than on a shelf.
                         else -> {
-                            val now = voice.toggle(id)
-                            noticeRef.value?.say(ctx.getString(if (now) R.string.n_reads_aloud else R.string.n_silent))
-                            if (now) cue.opened() else cue.closed()
+                            val c = crownRef.value
+                            val idx = id.removePrefix("#").toIntOrNull()
+                            if (c == null || idx == null) {
+                                cue.closed()
+                            } else {
+                                val chan = link.channels().firstOrNull { it.idx == idx }
+                                val name = chan?.name?.ifBlank { null }
+                                    ?: ctx.getString(R.string.chan_numbered, idx)
+                                channelsRef.value?.hide()
+                                c.target = com.iotj.meshmore.xr.spatial.Crown.Target(
+                                    id, name, channel = true,
+                                )
+                                c.show()
+                                c.compose()
+                                Log.i(TAG_UI, "[chan] composing on $id ('$name')")
+                                cue.opened()
+                            }
                         }
                     }
                     channelsRef.value?.update(
@@ -3948,10 +5456,6 @@ private fun HorizonScene(link: MeshLink) {
                 }
                 // THE APP BAY. Two of its rows are GUARDED: the first pick
             }
-            fun appGcCount(): Int = gcCount(
-                link,
-                hereSource.resolve(link.here.value, MainActivity.homeOverride),
-            ) { tagsRef.isFavourite(it) }
             suspend fun drainAppBay(nowMs: Long) {
                 // arms and re-labels, the second within ARM_MS commits. One
                 // widens what the radio transmits and the other erases history
@@ -3964,10 +5468,23 @@ private fun HorizonScene(link: MeshLink) {
                 armed.value?.let { (_, at) ->
                     if (nowMs - at > ARM_MS) {
                         armed.value = null
-                        appRef.value?.update(
-                            appRows(ctx, link, null, appGcCount()),
-                            "LIT = ON    B TO CLOSE",
-                        )
+                        // REFRESH THE BAY THAT IS OPEN. This always repainted
+                        // the APP rows, so an armed COMMIT, FLOOD or CLOCK in
+                        // the RADIO bay that timed out turned the radio list
+                        // into the settings list under the wearer's hand while
+                        // bayMode still routed picks as radio rows.
+                        if (bayMode.value == "RADIO") {
+                            appRef.value?.update(
+                                radioRows(ctx, link.radio, link.clockSkewSec),
+                                if (link.radio.dirty()) ctx.getString(R.string.f_pending)
+                                else ctx.getString(R.string.f_radio_idle),
+                            )
+                        } else if (bayMode.value == "APP") {
+                            appRef.value?.update(
+                                appRows(ctx, link, null, appGcCount()),
+                                "LIT = ON    B TO CLOSE",
+                            )
+                        }
                     }
                 }
                 while (true) {
@@ -3995,14 +5512,119 @@ private fun HorizonScene(link: MeshLink) {
                             r.note?.let { noticeRef.value?.say(it) }
                             bayMode.value = "RADIO"
                             appRef.value?.show(
-                                radioRows(ctx, link.radio),
+                                radioRows(ctx, link.radio, link.clockSkewSec),
                                 title = com.iotj.meshmore.xr.spatial.radioTitle(
                                     link.radio.live?.freqMhz, link.radio.live?.txDbm,
                                 ),
                                 footer = if (link.radio.dirty()) ctx.getString(R.string.f_pending)
                                 else ctx.getString(R.string.f_radio_idle),
+                                // A SET, NOT A SEQUENCE — see Stack.show.
+                                form = true,
                             )
                         }
+                        cue.recognised()
+                        continue
+                    }
+                    // MESH WEATHER. One control — ASK — and it says how many
+                    // radios it is about to wake before it wakes them.
+                    if (bayMode.value == "WX") {
+                        val nowS = System.currentTimeMillis() / 1000
+                        if (id == "WXASK" && !telSweeping.value) {
+                            val plan = TelemetryAsk.plan(
+                                link.mesh.value, hereSource.here.value, nowS, telAsked.toMap(),
+                            )
+                            telSweeping.value = true
+                            noticeRef.value?.say(
+                                ctx.getString(R.string.n_wx_start, plan.askCount),
+                            )
+                            launch {
+                                val before = link.mesh.value.count { it.telemetry != null }
+                                var asked = 0
+                                plan.ask.forEach { p ->
+                                    val full = p.fullKey ?: return@forEach
+                                    if (link.askTelemetry(full)) {
+                                        asked++
+                                        telAsked[full] = System.currentTimeMillis() / 1000
+                                    }
+                                    // ONE AT A TIME, SPACED. The pacing is the
+                                    // whole of this app's claim to be a polite
+                                    // neighbour on a shared band.
+                                    kotlinx.coroutines.delay(TelemetryAsk.GAP_MS)
+                                }
+                                // A beat for the last replies to come back.
+                                kotlinx.coroutines.delay(20_000)
+                                val now = link.mesh.value
+                                val answered = now.count { it.telemetry != null } - before
+                                val withEnv = now.count { it.telemetry?.tempC != null }
+                                val line = TelemetryAsk.report(
+                                    asked, answered.coerceAtLeast(0), withEnv,
+                                )
+                                Log.i(TAG_UI, "[wx] $line")
+                                plan.census().forEach { Log.i(TAG_UI, "[wx] $it") }
+                                Alerts.info("WX", line.uppercase())
+                                // SILENCE, EXPLAINED. A sweep that asks
+                                // thirteen radios and hears nothing back looks
+                                // exactly like a broken app, and it is not:
+                                // MeshCore ships with every telemetry class
+                                // set to DENY — this operator's own radio
+                                // reads raw 0x00 — so the ordinary case is
+                                // that nobody may answer. Measured 2026-08-21:
+                                // 13 asked, 0 answered.
+                                if (asked > 0 && answered <= 0) {
+                                    Alerts.warn("WX", ctx.getString(R.string.al_wx_silent))
+                                    Log.i(TAG_UI, "[wx] nobody answered — permissions default to DENY")
+                                }
+                                noticeRef.value?.say(
+                                    ctx.getString(
+                                        R.string.n_wx_done,
+                                        answered.coerceAtLeast(0), asked,
+                                    ),
+                                )
+                                telSweeping.value = false
+                                appRef.value?.update(
+                                    wxRows(ctx, link, null, System.currentTimeMillis() / 1000),
+                                    ctx.getString(R.string.f_wx),
+                                )
+                                // THE NUDGE, ONCE. Asking without sharing is
+                                // allowed — the operator ruled on that — but
+                                // the asymmetry is worth mentioning at the one
+                                // moment it is concrete rather than abstract.
+                                if (TelemetryAsk.shouldOfferSharing(
+                                        link.telemetryPermissions().level(2),
+                                        sharingOffered.value,
+                                        asked,
+                                    )
+                                ) {
+                                    sharingOffered.value = true
+                                    kotlinx.coroutines.delay(2_500)
+                                    noticeRef.value?.say(ctx.getString(R.string.n_wx_share))
+                                    Alerts.info("WX", ctx.getString(R.string.n_wx_share))
+                                }
+                            }
+                        }
+                        appRef.value?.update(
+                            wxRows(
+                                ctx, link,
+                                if (telSweeping.value) null else TelemetryAsk.plan(
+                                    link.mesh.value, hereSource.here.value, nowS,
+                                    telAsked.toMap(),
+                                ),
+                                nowS,
+                            ),
+                            ctx.getString(R.string.f_wx),
+                        )
+                        cue.recognised()
+                        continue
+                    }
+                    // DID THEY ARRIVE. Read-only except for CLEAR, which is
+                    // the only control a delivery record needs: everything else
+                    // on this surface is the mesh answering for itself.
+                    if (bayMode.value == "TX") {
+                        if (id == "TXCLEAR") {
+                            link.clearTxLog()
+                            noticeRef.value?.say(ctx.getString(R.string.n_txcleared))
+                        }
+                        appRef.value?.update(txRows(ctx, link), ctx.getString(R.string.f_tx))
                         cue.recognised()
                         continue
                     }
@@ -4081,7 +5703,7 @@ private fun HorizonScene(link: MeshLink) {
                             }
                         ) {
                             appRef.value?.update(
-                                radioRows(ctx, link.radio),
+                                radioRows(ctx, link.radio, link.clockSkewSec),
                                 if (armed.value?.first == "FLOOD") {
                                     ctx.getString(R.string.f_flood_arm)
                                 } else {
@@ -4091,11 +5713,11 @@ private fun HorizonScene(link: MeshLink) {
                             cue.recognised()
                             continue
                         }
-                        onRadioRow(ctx, id, link.radio, armed, nowMs) { note ->
+                        onRadioRow(ctx, id, link.radio, armed, nowMs, { link.commitRadio() }) { note ->
                             noticeRef.value?.say(note)
                         }
                         appRef.value?.update(
-                            radioRows(ctx, link.radio),
+                            radioRows(ctx, link.radio, link.clockSkewSec),
                             if (armed.value?.first == "COMMIT") ctx.getString(R.string.f_commit_arm)
                             else if (link.radio.dirty()) ctx.getString(R.string.f_pending)
                             else ctx.getString(R.string.f_radio_idle),
@@ -4123,18 +5745,53 @@ private fun HorizonScene(link: MeshLink) {
                         )
                         "SHARE" -> Settings.setShareLocation(ctx, !Settings.shareLocation(ctx))
                         "ALERTS" -> Settings.setAlerts(ctx, !Settings.alerts(ctx))
-                        "DIAG" -> Settings.setDiagnostics(ctx, !Settings.diagnostics(ctx))
-                        "AUTOPEN" -> Settings.setAutopen(ctx, !Settings.autopen(ctx))
-                        "TELEM" -> {
-                            bayMode.value = "TELEM"
-                            appRef.value?.show(
-                                telemetryRows(ctx, link),
-                                title = ctx.getString(R.string.t_telem),
-                                footer = ctx.getString(R.string.f_telem),
+                        // SAID OUT LOUD, like every other switch that changes
+                        // what the app records rather than what it shows. The
+                        // spoken confirmation used to belong to the console
+                        // plate; the plate now opens the delivery bay, and a
+                        // toggle that changes logging with no acknowledgement
+                        // is a toggle a wearer pinches twice to be sure.
+                        "DIAG" -> {
+                            val on = !Settings.diagnostics(ctx)
+                            Settings.setDiagnostics(ctx, on)
+                            noticeRef.value?.say(
+                                ctx.getString(
+                                    if (on) R.string.n_diag_on else R.string.n_diag_off,
+                                ),
                             )
-                            cue.opened()
+                        }
+                        "AUTOPEN" -> Settings.setAutopen(ctx, !Settings.autopen(ctx))
+                        // MESH WEATHER sits beside the permissions row because
+                        // the two are the same subject seen from either end:
+                        // who may ask about me, and what I may learn by asking.
+                        // THE PARKED ROW. Listed so MAP does not look like it
+                        // forgot terrain; it answers rather than sitting dead,
+                        // because a row that does nothing when pinched is
+                        // indistinguishable from a row that is broken.
+                        "map" -> {
+                            noticeRef.value?.say(ctx.getString(R.string.n_terrain_parked))
+                            cue.denied()
                             continue
                         }
+                        // THE MANUAL. A panel rather than a bay, so it does
+                        // not push the surface the wearer is reading it about
+                        // off the screen — you can hold the docs open beside
+                        // whatever confused you.
+                        DOCS_ROW -> {
+                            val on = !Settings.docs()
+                            Settings.setDocs(on)
+                            noticeRef.value?.say(
+                                ctx.getString(
+                                    if (on) R.string.n_docs_on else R.string.n_docs_off,
+                                ),
+                            )
+                            cue.recognised()
+                            continue
+                        }
+                        "MAP" -> { showBay("MAP"); continue }
+                        "WX" -> { openWx(); continue }
+                        "MESHBOOK" -> { openMeshbook(); continue }
+                        "TELEM" -> { showBay("TELEM"); continue }
                         "MOTION" -> {
                             val on = !Settings.reduceMotion(ctx)
                             Settings.setReduceMotion(ctx, on)
@@ -4157,16 +5814,7 @@ private fun HorizonScene(link: MeshLink) {
                         // be redrawn afterwards, so switching language means
                         // building the scene again. The theme, the anchor and
                         // the radio link all survive it.
-                        "LANG" -> {
-                            bayMode.value = "LANG"
-                            appRef.value?.show(
-                                langRows(ctx),
-                                title = ctx.getString(R.string.t_lang),
-                                footer = ctx.getString(R.string.f_lang),
-                            )
-                            cue.opened()
-                            continue
-                        }
+                        "LANG" -> { showBay("LANG"); continue }
                         // THE ONE THAT WIDENS WHAT THE RADIO SAYS. MeshLink
                         // stays the single gate; this only sets the flag it
                         // reads, and the refusal path is untouched.
@@ -4247,8 +5895,16 @@ private fun HorizonScene(link: MeshLink) {
                     // ARMED SURVIVES THE REFRESH. Passing null here rebuilt the
                     // row unarmed the instant it was armed, so the confirm the
                     // sweep asks for could never be given.
+                    //
+                    // AND IT REDRAWS THE BAY THE WEARER IS IN, not always the
+                    // settings one. This dispatch is shared by every bay whose
+                    // rows are not intercepted above, so a hardcoded appRows
+                    // here would quietly replace MAP's contents with SETUP's
+                    // the first time somebody pinched a row that did not
+                    // `continue`.
                     appRef.value?.update(
-                        appRows(ctx, link, armed.value?.first, appGcCount()),
+                        if (bayMode.value == "MAP") mapRows(ctx)
+                        else appRows(ctx, link, armed.value?.first, appGcCount()),
                         "LIT = ON    B TO CLOSE",
                     )
                     cue.recognised()
@@ -4401,22 +6057,7 @@ private fun HorizonScene(link: MeshLink) {
                         // that photographs well. But the default path to
                         // changing a radio parameter is now a surface whose
                         // targets you can hit.
-                        "DEVICE" -> {
-                            consoleRef.value?.hide()
-                            armed.value = null
-                            aboutOpen.value = false
-                            bayMode.value = "RADIO"
-                            appRef.value?.show(
-                                radioRows(ctx, link.radio),
-                                title = com.iotj.meshmore.xr.spatial.radioTitle(
-                                    link.radio.live?.freqMhz, link.radio.live?.txDbm,
-                                ),
-                                footer = if (link.radio.dirty()) ctx.getString(R.string.f_pending)
-                                else ctx.getString(R.string.f_radio_idle),
-                            )
-                            dockRef.value?.setLit("SETUP", false)
-                            cue.opened()
-                        }
+                        "DEVICE" -> showBay("RADIO")
                         // Not a console tile — there is no REGION pip. It is
                         // here so `--es bay REGION` can reach the list the same
                         // way a hand does, since the surface it lives behind is
@@ -4429,36 +6070,16 @@ private fun HorizonScene(link: MeshLink) {
                         // Japanese build is switched with — being unable to
                         // look at it from a bench is the worst possible place
                         // for that gap.
-                        "TELEM" -> {
-                            consoleRef.value?.hide()
-                            bayMode.value = "TELEM"
-                            appRef.value?.show(
-                                telemetryRows(ctx, link),
-                                title = ctx.getString(R.string.t_telem),
-                                footer = ctx.getString(R.string.f_telem),
-                            )
-                            cue.opened()
-                        }
-                        "LANG" -> {
-                            consoleRef.value?.hide()
-                            bayMode.value = "LANG"
-                            appRef.value?.show(
-                                langRows(ctx),
-                                title = ctx.getString(R.string.t_lang),
-                                footer = ctx.getString(R.string.f_lang),
-                            )
-                            cue.opened()
-                        }
-                        "DIAG" -> {
-                            val on = !Settings.diagnostics(ctx)
-                            Settings.setDiagnostics(ctx, on)
-                            noticeRef.value?.say(
-                                ctx.getString(
-                                    if (on) R.string.n_diag_on else R.string.n_diag_off,
-                                ),
-                            )
-                            cue.opened()
-                        }
+                        "TELEM" -> showBay("TELEM")
+                        "LANG" -> showBay("LANG")
+                        // DIAGNOSTICS. The plate promised "connect a radio,
+                        // frame log" and delivered a silent settings toggle —
+                        // one spoken notice and nothing to look at. It now
+                        // opens what a wearer actually comes here to find out:
+                        // whether the things they sent arrived. The frame-log
+                        // toggle keeps its home in the APP bay, where every
+                        // other app setting is.
+                        "DIAG" -> showBay("TX")
                         // S5 — CHANNELS. Which bands the radio carries, and
                         // which of them read themselves aloud. This is the only
                         // place the TTS toggle can be REACHED for a channel that
@@ -4470,6 +6091,7 @@ private fun HorizonScene(link: MeshLink) {
                             // survived a trip out of the bay would be sitting
                             // one pinch from a write next time it opened.
                             chanArmed.value = null
+                            closeAllMenus()
                             channelsRef.value?.show(
                                 channelRows(ctx, link, voice, null),
                                 title = ctx.getString(R.string.t_channels),
@@ -4485,36 +6107,13 @@ private fun HorizonScene(link: MeshLink) {
                         // connection state as a LAMP rather than a row, so it
                         // lives in the title: it is something you read, not
                         // something you can change from here.
-                        "APP" -> {
-                            consoleRef.value?.hide()
-                            armed.value = null
-                            aboutOpen.value = false
-                            bayMode.value = "APP"
-                            appRef.value?.show(
-                                appRows(ctx, link, armed.value?.first, appGcCount()),
-                                title = ctx.getString(R.string.t_app, link.status.value.state.name),
-                                footer = ctx.getString(R.string.f_app),
-                            )
-                            dockRef.value?.setLit("SETUP", false)
-                            cue.opened()
-                        }
+                        "APP" -> showBay("APP")
                         // S12 · ABOUT · TERMS · SAFETY. Read-only, and the
                         // safety copy is the reason it exists rather than the
                         // version number: "do not use while driving" has to BE
                         // somewhere a wearer can find, and a line in a store
                         // listing is not somewhere a wearer can find.
-                        "ABOUT" -> {
-                            consoleRef.value?.hide()
-                            bayMode.value = "ABOUT"
-                            appRef.value?.show(
-                                aboutRows(ctx, link),
-                                title = ctx.getString(R.string.t_about),
-                                footer = ctx.getString(R.string.f_about),
-                            )
-                            aboutOpen.value = true
-                            dockRef.value?.setLit("SETUP", false)
-                            cue.opened()
-                        }
+                        "ABOUT" -> showBay("ABOUT")
                         // S11 — THEME & VOICE. The picker previews by retinting
                         // the real scene, so it opens in front of the wearer
                         // with the HORIZON still behind it: that IS the preview
@@ -4650,6 +6249,16 @@ private fun HorizonScene(link: MeshLink) {
                             lastBackAt = nowMs
                             armed.value = null
                             aboutOpen.value = false
+                            // UP ONE LEVEL FIRST. B has always claimed to be
+                            // "back, not home" and for the bays it was not:
+                            // three deep in SETUP > DEVICE > WHO MAY ASK, the
+                            // gesture threw the wearer all the way out to the
+                            // horizon. showBay records the path; this walks it.
+                            if (backOneBay()) {
+                                Log.i(TAG_UI, "[hand] $hand:B — up to ${bayMode.value}")
+                                return
+                            }
+                            bayStack.clear()
                             a.hide(); cue.closed()
                             Log.i(TAG_UI, "[hand] $hand:B — app bay closed")
                             return
@@ -4776,6 +6385,19 @@ private fun HorizonScene(link: MeshLink) {
                     }
                     val t = h.translation
                     originRef.value = o.copy(x = t.x, y = t.y, z = t.z)
+                    // AND PUT THE FLOOR BACK UNDER YOU, which this gesture did
+                    // not do and should always have. floorY is estimated once
+                    // at recentre — eye height below wherever the head was —
+                    // so a session that began with the headset on a desk keeps
+                    // a desk-height floor for the rest of its life, with the
+                    // rings hanging at the knees. Reset already means "put
+                    // things back where I am"; moving the origin and leaving
+                    // the floor behind was half a reset. Rebuilt only when it
+                    // actually moved, since the grid is 34 bars of geometry.
+                    if (stage.refloor(t)) {
+                        launch { originRef.value?.let { stage.buildFloor(it, skin.value) } }
+                        Log.i(TAG_UI, "[reset] floor re-derived from head at %.2f".format(t.y))
+                    }
                     // IN A TABLETOP, RESET RESETS THE TABLE. The measured
                     // anchor beats the origin on purpose, so a recentre alone
                     // cannot rescue a model the anchor has put somewhere wrong
@@ -4837,7 +6459,7 @@ private fun HorizonScene(link: MeshLink) {
                     // hand that has been put down must not issue commands, and
                     // this does not depend on the spread threshold being right.
                     if (gotR == com.iotj.meshmore.xr.spatial.HandSign.Letter.B &&
-                        handsRef.value?.presented(j, it0) == true
+                        handsRef.value?.deliberateB(j, it0, "R") == true
                     ) {
                         backOut("R")
                     }
@@ -4895,7 +6517,7 @@ private fun HorizonScene(link: MeshLink) {
                             "(B limit ${com.iotj.meshmore.xr.spatial.HandSign.B_SPREAD})")
                     }
                     if (gotL == com.iotj.meshmore.xr.spatial.HandSign.Letter.B &&
-                        handsRef.value?.presented(j, it0) == true
+                        handsRef.value?.deliberateB(j, it0, "L") == true
                     ) {
                         backOut("L")
                     }
@@ -5091,6 +6713,31 @@ private fun HorizonScene(link: MeshLink) {
                         // pinch names the node and waits, the second within
                         // ARM_MS forgets it. A radial spoke is easy to catch
                         // with a stray hand and this one talks to the radio.
+                        // CLAIM OR RELEASE. No arm/confirm: it transmits
+                        // nothing and is reversible by picking it again, which
+                        // is the test FORGET fails and this passes.
+                        "mine" -> {
+                            val peer = link.mesh.value.firstOrNull {
+                                (it.fullKey ?: it.key).equals(id, ignoreCase = true) ||
+                                    it.key.equals(n.key, ignoreCase = true)
+                            }
+                            val was = peer?.let { link.isOwnNode(it) } == true
+                            if (peer == null || !link.claimOwnNode(peer, !was)) {
+                                // The only way to fail is having no full key,
+                                // and a claim on a prefix would be a claim on
+                                // whatever else shares it.
+                                noticeRef.value?.say(ctx.getString(R.string.n_mine_nokey))
+                                cue.denied()
+                            } else {
+                                noticeRef.value?.say(
+                                    ctx.getString(
+                                        if (was) R.string.n_mine_off else R.string.n_mine_on,
+                                        peer.name.take(16),
+                                    ),
+                                )
+                                cue.recognised()
+                            }
+                        }
                         "forget" -> {
                             val peer = link.mesh.value.firstOrNull {
                                 (it.fullKey ?: it.key).equals(id, ignoreCase = true) ||
@@ -5358,14 +7005,15 @@ private fun HorizonScene(link: MeshLink) {
                     // closing it); the notice repeats each boot, because a
                     // radio transmitting on the wrong band is worth a line a
                     // day and not worth a surface a day.
-                    if (!regionChecked) {
+                    run {
                         val live = link.radio.live
                         val h = hereSource.here.value
-                        if (live != null && h.known) {
-                            regionChecked = true
+                        val key = live?.let { hereSource.source + "|" + (Regions.match(it)?.id ?: it.pretty()) }
+                        if (live != null && h.known && key != regionCheckedFor) {
+                            regionCheckedFor = key
                             val set = Regions.match(live)
                             val here2 = Regions.suggest(h.lat, h.lon)
-                            if (here2 != null && set?.id != here2.id) {
+                            if (here2 != null && !Regions.fits(set, here2)) {
                                 val pair = (set?.id ?: "CUSTOM") + ">" + here2.id
                                 // THE BAND SAYS THE SHORT TRUE THING, and the
                                 // list that opens behind it names both regions.
@@ -5476,11 +7124,25 @@ private fun HorizonScene(link: MeshLink) {
                 // hearing live adverts behind it: connected, working, and
                 // apparently frozen. Whatever has arrived by MAX_BOOT_S is what
                 // we show; an incomplete horizon beats a permanent splash.
+                // MEASURED FROM THE LAUNCH, NOT FROM THE FIRST FRAME.
+                //
+                // This clock exists to time-box how long a wearer stares at the
+                // wordmark, and it was started when the frame loop began —
+                // which on the glasses is about twelve seconds after onCreate,
+                // because the scene has to be built first. So a 28-second box
+                // was really a 40-second one, and every figure it logged was
+                // twelve seconds shorter than the wait it was describing.
+                // Measured on the Aura 2026-08-23: "surface down after 13.1s"
+                // for a wait that was 26.2s from the launcher.
+                if (boot0StartMs == 0L) {
+                    boot0StartMs = MainActivity.launchedAtMs.takeIf { it > 0L }
+                        ?: android.os.SystemClock.uptimeMillis()
+                }
+                boot0Elapsed = (android.os.SystemClock.uptimeMillis() - boot0StartMs) / 1000f
                 val loading = boot0Elapsed < MAX_BOOT_S &&
                     (!load.done || boot0Elapsed < MIN_BOOT_S)
-                boot0Elapsed += 0.033f
                 if (loading) {
-                    bootRef.value?.tick(0.033f, load.fraction, load.total > 0)
+                    bootRef.value?.tick(load.fraction, load.total > 0)
                     // THE CYLINDER IS FILLING — the wait is now showing its own
                     // progress and does not need covering. Stops the LOOP, not
                     // the sound: cutting a phrase mid-bar is more noticeable
@@ -5500,6 +7162,12 @@ private fun HorizonScene(link: MeshLink) {
                     // here there is nowhere to look when the app speaks.
                     bootOver.value = true
                 }
+            }
+            fun tickEarth() {
+                if (!MainActivity.probeEarth || !stage.geoEnabled) return
+                com.iotj.meshmore.xr.spatial.Earth.probe(
+                    session, android.os.SystemClock.uptimeMillis(),
+                )
             }
             suspend fun tickHead() {
                 stage.headNow()?.let {
@@ -5551,6 +7219,14 @@ private fun HorizonScene(link: MeshLink) {
                     // The microhud is head-locked, so it is re-placed from the
                     // live pose every frame rather than anchored once.
                     hudRef.value?.tick(it)
+                    // The heading readout throttles itself to 4 Hz and only
+                    // rebuilds when the printed number changes — see
+                    // Hud.tickHeading, and the churn bug it is avoiding.
+                    hudRef.value?.let { h ->
+                        h.northKnown = MainActivity.northDeg != null
+                        h.northRefRad = originRef.value?.yawRad ?: 0f
+                        h.tickHeading(it, android.os.SystemClock.uptimeMillis())
+                    }
                 }
                 // ASL QUICK ACTIONS. Right 'A' raises the compass band, left
                 // 'A' raises the link band. Per-hand rather than one gesture
@@ -5641,7 +7317,13 @@ private fun HorizonScene(link: MeshLink) {
                 // decisions in a row and a surface that closes after each one
                 // makes you walk back in five times.
                 firstRef.value?.let { f ->
-                    if (f.open) f.tick(stage.headNow()?.translation, nowMs)
+                    // THE LEFT HAND GOES IN, so S0 can draw the way from it to
+                    // the mote rather than relying on words under the mote that
+                    // the operator reports never having seen.
+                    if (f.open) f.tick(
+                        stage.headNow()?.translation, nowMs,
+                        handL?.state?.value?.handJoints,
+                    )
                 }
                 stage.headNow()?.let { hp ->
                     emberRef.value?.tick(hp.translation, yawOf(hp), nowMs)
@@ -5713,6 +7395,7 @@ private fun HorizonScene(link: MeshLink) {
             suspend fun frameSurfaces(nowMs: Long) {
                 tickBoot()
                 tickHead()
+                tickEarth()
                 tickGaze(nowMs)
                 tickReel(nowMs)
                 drainSmall(nowMs)
@@ -5959,6 +7642,25 @@ private fun SearchSurface(
     // before you can type is a search with an extra step that exists only
     // because nobody asked for the focus.
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // AND IT COMES BACK. On the Aura every panel is its own window and focus
+    // follows the hand: sweep it across a ring mote or a dock pip on the way
+    // to a key and the system hides the keyboard (ImeTracker:
+    // HIDE_SAME_WINDOW_FOCUSED_WITHOUT_EDITOR), seconds after it appeared and
+    // with the panel still up — "impossible to use" (2026-12-01). Nothing in
+    // the app can stop the hover taking focus, so when this panel's window
+    // gets it back, the field asks for the keyboard again.
+    val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(windowInfo) {
+        androidx.compose.runtime.snapshotFlow { windowInfo.isWindowFocused }
+            .collect { focused ->
+                Log.i(TAG_UI, "[find] panel window focused=$focused")
+                if (focused) {
+                    runCatching { focus.requestFocus() }
+                    keyboard?.show()
+                }
+            }
+    }
     // Which row is having a tag typed into it. One at a time: the keyboard is
     // one keyboard, and two open fields would be a race for it.
     val tagging = remember { mutableStateOf<String?>(null) }
@@ -6308,6 +8010,102 @@ private fun AlertsPanel() {
     }
 }
 
+/**
+ * THE DOCS PANEL — the manual, offline, in the app.
+ *
+ * Three sections across the top, the chosen one scrolling below. Same shape as
+ * the phone app's Docs tab, and the same three documents, so somebody who knows
+ * Meshmore SNS finds what they expect.
+ *
+ * A PANEL RATHER THAN A SPATIAL SURFACE, deliberately — see [Docs] for the
+ * reasoning. Long-form reading is the one job a scrolling rectangle does better
+ * than the room does.
+ */
+@Composable
+private fun DocsPanel() {
+    val ctx = LocalContext.current
+    var section by remember { mutableStateOf(Docs.Section.APP) }
+    // PARSED ONCE PER SECTION, not per frame. protocol.md is 724 lines and the
+    // regexes run over every one of them.
+    val lines = remember(section) { Docs.load(ctx, section) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // BACK TO THE TOP ON A SECTION CHANGE. Without it, switching from a long
+    // document to a short one lands mid-way through nothing.
+    LaunchedEffect(section) { listState.scrollToItem(0) }
+
+    Column(
+        Modifier.fillMaxSize().background(Color(0xF00A0E12)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Docs.Section.entries.forEach { sec ->
+                val on = sec == section
+                TextButton(onClick = { section = sec }) {
+                    Text(
+                        androidx.compose.ui.res.stringResource(
+                            when (sec) {
+                                Docs.Section.APP -> R.string.doc_app
+                                Docs.Section.PROTOCOL -> R.string.doc_protocol
+                                Docs.Section.FIRMWARE -> R.string.doc_firmware
+                            },
+                        ),
+                        color = if (on) Color(0xFF66E8D0) else Color(0xFF6E7C88),
+                        fontFamily = meshMono(ctx),
+                        fontSize = 13.sp,
+                    )
+                }
+            }
+        }
+        androidx.compose.foundation.lazy.LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) {
+            items(lines.size) { i ->
+                val l = lines[i]
+                if (l.kind == Docs.Kind.BLANK) {
+                    Spacer(Modifier.height(6.dp))
+                } else if (l.kind == Docs.Kind.RULE) {
+                    Box(
+                        Modifier.fillMaxWidth().height(1.dp)
+                            .background(Color(0xFF243634)),
+                    )
+                } else {
+                    Text(
+                        if (l.kind == Docs.Kind.BULLET) "· ${l.text}" else l.text,
+                        color = when (l.kind) {
+                            Docs.Kind.H1, Docs.Kind.H2 -> Color(0xFF66E8D0)
+                            Docs.Kind.H3 -> Color(0xFF9FB3B0)
+                            Docs.Kind.QUOTE -> Color(0xFF8FA3AE)
+                            Docs.Kind.CODE -> Color(0xFFFFB86B)
+                            else -> Color(0xFFCBD6DC)
+                        },
+                        fontFamily = meshMono(ctx),
+                        fontSize = when (l.kind) {
+                            Docs.Kind.H1 -> 17.sp
+                            Docs.Kind.H2 -> 14.sp
+                            Docs.Kind.H3 -> 12.5.sp
+                            else -> 11.5.sp
+                        },
+                        // CODE AND TABLES MUST NOT WRAP. Their columns only line
+                        // up in a monospace face and re-flowed they are noise.
+                        softWrap = l.kind != Docs.Kind.CODE,
+                        modifier = Modifier.padding(
+                            top = if (l.kind == Docs.Kind.H2) 6.dp else 0.dp,
+                            start = if (l.kind == Docs.Kind.QUOTE) 8.dp else 0.dp,
+                        ),
+                    )
+                }
+            }
+        }
+        Text(
+            androidx.compose.ui.res.stringResource(R.string.doc_offline),
+            color = Color(0xFF6E7C88),
+            fontFamily = meshMono(ctx),
+            fontSize = 10.sp,
+        )
+    }
+}
+
 @Composable
 private fun RadioLogPanel(link: MeshLink) {
     val lines by link.diag.collectAsState()
@@ -6538,11 +8336,18 @@ private fun onCrown(
     stage: com.iotj.meshmore.xr.spatial.Stage,
     nowMs: Long,
     askMic: () -> Unit,
+    /** Start the ten-packet run at this key. Owned by the caller's scope. */
+    runSoak: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     // The REAL message, not the reel's display copy: the copy is clipped for
     // the card and acting on a clipped message would be its own bug.
     val msg = link.msgs.value.getOrNull(reel.selectedIndex)
-    val threadId = msg?.let { if (it.direct) it.fromKey else (it.channel ?: "#") }
+    // THE CONVERSATION THE CROWN IS ACTUALLY IN. A channel target has no
+    // message under the reel's cursor to derive an id from — that is the whole
+    // point of being able to speak on a quiet channel — so asking the reel
+    // would key VOICE to whatever card happened to be selected behind it.
+    val threadId = crown.target?.takeIf { it.channel }?.key
+        ?: msg?.let { if (it.direct) it.fromKey else (it.channel ?: "#") }
     // ADDRESSED, rather than answering. Set when the crown was summoned from a
     // node with no conversation; every branch that assumes a message under the
     // reel's cursor has to ask about this first.
@@ -6577,13 +8382,57 @@ private fun onCrown(
                 }
             }
         }
+        // TEN PACKETS, SIX SECONDS APART, AT A NODE YOU OWN.
+        //
+        // Asked for to test one radio rather than the band: full-length
+        // messages mixing latin, kanji and emoji, so the bytes and the
+        // characters disagree by a factor of three and a firmware that counts
+        // the wrong one fails on exactly this. The allow-list still gates every
+        // send underneath — a favourite that is not on it is refused per
+        // message, and the run says so rather than reporting a silent zero.
+        // TEN PACKETS, SIX SECONDS APART, AT A NODE YOU OWN.
+        //
+        // Asked for to test one radio rather than the band: full-length
+        // messages mixing latin, kanji and emoji, so the byte count and the
+        // character count disagree by a factor of three and a firmware that
+        // counts the wrong one fails on exactly this input. The allow-list
+        // still gates every send underneath — a favourite that is not on it is
+        // refused per message, and the run reports that rather than a silent
+        // zero.
+        Crown.Act.SOAK -> {
+            // A CHANNEL SOAK ADDRESSES A SLOT, a person soak a key, and the
+            // two take different paths to the radio. The crown already knows
+            // which of the two it is holding.
+            val onChannel = to?.channel == true
+            val peer = if (onChannel) to?.key else (to?.key ?: msg?.fromKey)
+            if (peer.isNullOrBlank()) {
+                crown.say(ctx.getString(R.string.n_nothing_to_send), nowMs)
+                cue.denied()
+            } else {
+                crown.say(ctx.getString(R.string.n_soak_start, MiniSoak.COUNT), nowMs)
+                cue.recognised()
+                runSoak(peer, onChannel)
+            }
+        }
         Crown.Act.REPLY -> { crown.compose(); cue.opened() }
         Crown.Act.BACK -> {
             dictation.cancel()
-            // BACK OUT OF WHAT? An addressed crown has no actions level to go
-            // back TO — ALOUD, THREAD and VOICE are all about a conversation
-            // that does not exist yet — so back is out.
-            if (to != null) crown.hide() else crown.backToActions()
+            // BACK OUT OF WHAT? A crown addressed to a NODE has no actions
+            // level worth going back to — ALOUD, THREAD and VOICE are all
+            // about a conversation that does not exist yet — so back is out.
+            //
+            // A CHANNEL IS THE OTHER CASE, and it was swept up in that rule.
+            // A channel already has a thread, already has a read-aloud switch,
+            // and on a private one it has a SOAK. Picking a channel opens
+            // straight at COMPOSE because speaking is what a channel is for;
+            // that stays, and this gives back the level it was skipping. It is
+            // how the operator's own #soaktest was unreachable to soak on:
+            // every gate said yes and there was no way to walk to the row.
+            when {
+                to?.channel == true -> crown.backToActions()
+                to != null -> crown.hide()
+                else -> crown.backToActions()
+            }
             cue.closed()
         }
         Crown.Act.CANCEL -> {
@@ -6598,8 +8447,15 @@ private fun onCrown(
             // NAMED. "VOICE ON FOR THIS" leaves the wearer to work out what
             // "this" was, which on a surface that scrolls between conversations
             // is exactly the thing they cannot be sure of.
-            val what = crown.voiceScope.ifBlank { "THIS" }
-            crown.say(if (now) "SPEAKING $what" else "SILENT: $what", nowMs)
+            // NAMED, AND IN THE WEARER'S LANGUAGE. These two lines were English
+            // literals; the strings that used to carry them were orphaned when
+            // the channel bay stopped owning this toggle, so they moved here
+            // and gained the scope the message always wanted.
+            val what = crown.voiceScope.ifBlank { ctx.getString(R.string.w_this) }
+            crown.say(
+                ctx.getString(if (now) R.string.n_reads_aloud else R.string.n_silent, what),
+                nowMs,
+            )
             cue.recognised()
         }
         Crown.Act.ALOUD -> {
@@ -6692,7 +8548,15 @@ private fun onCrown(
                 cue.closed()
                 return
             }
-            val sent = if (to != null) link.sendTo(to.key, text) else link.replyTo(msg!!, text)
+            // THREE TRANSMITTERS, ONE CONFIRM. A channel target speaks on the
+            // band, a node target opens a conversation, and no target at all
+            // means this is an answer to whatever card is in front of us.
+            val sent = when {
+                to != null && to.channel ->
+                    link.sendToChannel(to.key.removePrefix("#").toIntOrNull() ?: -1, text)
+                to != null -> link.sendTo(to.key, text)
+                else -> link.replyTo(msg!!, text)
+            }
             when (val r = sent) {
                 is MeshLink.Sent.Ok -> {
                     crown.say(ctx.getString(R.string.n_sent), nowMs)

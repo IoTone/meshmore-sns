@@ -1,7 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  日本語 — NEEDS NATIVE REVIEW before release (i18n spec §9: plausible and
-  consistent is not the same as idiomatic). Conventions held throughout:
+  日本語 — PARTIALLY REVIEWED. 2026-08-27: a native speaker returned 121 of 339
+  strings — 108 rewritten, 13 approved as they stood. Those are in. The
+  remaining 214 are still the unreviewed first pass and are NOT idiomatic by
+  default (i18n spec §9: plausible and consistent is not the same as
+  idiomatic). Status per key lives in docs/l10n-review-ja.csv.
+
+  ⚠️ FOUR REVIEWED STRINGS WERE HELD BACK, and each was a defect rather than a
+  preference — see the 2026-08-27 commit:
+    ago_day/ago_hr/ago_min  a stray full-width 1 ("%1$d１日前" renders "3 1日前")
+    al_lookalike            no such key in values/strings.xml
+  and one was corrected on the way in:
+    f_erase_arm             洗濯 (laundry) -> 選択 (select). Same reading,
+                            せんたく; the English is "PICK AGAIN TO ERASE".
+
+  Conventions held throughout:
 
   - Protocol tokens stay Latin: B, COMMIT, HERE, GPS, ON — they name gestures,
     controls and pips whose marks are Latin, and a control's spoken name must
@@ -29,8 +42,8 @@
     <string name="n_not_tracking">未トラッキング</string>
     <string name="n_not_built">%1$s — 未実装</string>
     <string name="n_chan_quiet">まだ受信なし</string>
-    <string name="n_reads_aloud">読み上げON</string>
-    <string name="n_silent">消音</string>
+    <string name="n_reads_aloud">%1$s を読み上げ</string>
+    <string name="n_silent">%1$s は無音</string>
     <string name="n_no_fix_pinch">位置なし — ドックのHERE</string>
     <string name="n_no_fix_wait">位置待ち — %1$dノード保留</string>
     <string name="n_linked">接続 — %1$s</string>
@@ -58,7 +71,7 @@
     <!-- bay titles -->
     <string name="t_region">地域 — %1$s</string>
     <string name="t_telem">データ照会の許可</string>
-    <string name="t_channels">チャンネル — 選択で読み上げ</string>
+    <string name="t_channels">チャンネル — 選択で送信</string>
     <string name="t_app">アプリ — 接続: %1$s</string>
     <string name="t_about">MESHMORE XR について</string>
 
@@ -69,7 +82,7 @@
     <string name="f_app">"点灯=ON  Bで閉じる"</string>
     <string name="f_about">閲覧のみ — Bで閉じる</string>
     <string name="f_chan_no_radio">無線機を接続してください</string>
-    <string name="f_chan">"点灯=読み上げ  Bで閉じる"</string>
+    <string name="f_chan">"点灯=読み上げ  選択=送信"</string>
     <string name="f_chan_new">タグ推測で参加可。共有は一度</string>
     <string name="f_chan_public">公開=全員。秘密なし</string>
     <string name="f_telem">"選択で切替  Bで閉じる"</string>
@@ -225,6 +238,16 @@
     <string name="chan_public">公開</string>
     <string name="chan_numbered">チャンネル %1$d</string>
     <string name="chan_generic">チャンネル</string>
+    <string name="rr_clock">時計</string>
+    <string name="rr_clock_ok">一致</string>
+    <string name="rr_clock_off">%1$s 遅れ</string>
+    <string name="rr_clock_ahead">%1$s 進み</string>
+    <string name="n_clock_arm">もう一度で時計を設定</string>
+    <string name="n_clock_set">無線機の時計を設定</string>
+    <string name="w_this">これ</string>
+    <string name="a_soak">連続10通</string>
+    <string name="n_soak_start">%1$d通を送信中 — 相手機を確認</string>
+    <string name="n_soak_done">%2$d通中 %1$d通が応答</string>
     <string name="cm_magnify">拡大</string>
     <string name="cm_bearing">方位</string>
     <string name="cm_nearest">最寄り</string>
@@ -269,6 +292,10 @@
     <string name="find_stale">古い</string>
     <string name="find_forget">%1$d 件を削除</string>
     <string name="find_forget_arm">もう一度で削除</string>
+    <string name="na_mine">自ノード</string>
+    <string name="n_mine_on">%1$s を自ノード登録</string>
+    <string name="n_mine_off">%1$s の設定を解除</string>
+    <string name="n_mine_nokey">完全な鍵がありません</string>
     <string name="na_forget">削除</string>
     <string name="n_forget_arm">%1$s を削除?もう一度</string>
     <string name="n_forget_done">%1$s を削除しました</string>
@@ -280,7 +307,6 @@
     <string name="al_title">"アラート  (%1$d)"</string>
     <string name="al_none">報告事項はありません</string>
     <string name="al_swept">%1$d 件を削除しました</string>
-    <string name="al_lookalike">「%1$s」は鍵の末尾のみ一致 — 自ノード扱いにしません</string>
     <string name="dm_sent">・送信中</string>
     <string name="dm_lost">・応答なし</string>
     <string name="a_resend">再送</string>
@@ -295,6 +321,7 @@
     <string name="d_list">一覧</string>
     <string name="d_north">北</string>
     <string name="d_find">検索</string>
+    <string name="d_map">マップ</string>
     <string name="a_words">語</string>
     <string name="a_full">上限</string>
     <string name="nf_title">位置がありません</string>
@@ -306,4 +333,108 @@
     <string name="nr_check">電源と距離を確認</string>
     <string name="nr_phone">スマホが接続中かも</string>
     <string name="nr_retry">ピンチで再検索</string>
+    <!-- S · DELIVERY. What became of the messages this app sent, from TxLog. -->
+    <string name="t_tx">送信の到達</string>
+    <string name="f_tx">"消去で最初から"</string>
+    <string name="tx_none">送信履歴なし</string>
+    <string name="r_txclear">記録を消去</string>
+    <string name="n_txcleared">到達記録を消去した</string>
+    <!-- S · MESH WEATHER. Telemetry gathered from other people's radios. -->
+    <string name="t_wx">メッシュ気象</string>
+    <string name="f_wx">"照会で一括取得  Bで閉じる"</string>
+    <string name="t_map">マップ</string>
+    <string name="f_map">メッシュが知る周辺の情報</string>
+    <string name="n_terrain_parked">本機は地球固定座標に未対応</string>
+    <string name="r_map">マップ — 天候とメッシュブック</string>
+    <string name="doc_app">ガイド</string>
+    <string name="doc_protocol">プロトコル</string>
+    <string name="doc_firmware">ファームウェア</string>
+    <string name="doc_offline">同梱スナップショット — 通信不要</string>
+    <string name="r_docs">ドキュメント</string>
+    <string name="n_docs_on">ドキュメントを開きました</string>
+    <string name="n_docs_off">ドキュメントを閉じました</string>
+    <string name="r_terrain">地形 — 本機では未対応</string>
+    <string name="r_wx">メッシュ気象</string>
+    <string name="r_wxask">%1$d局に照会</string>
+    <string name="r_wxnone">今は照会先なし</string>
+    <string name="wx_said">パブリックの発言</string>
+    <string name="wx_earlier">本日それ以前 %1$d 件</string>
+    <string name="wx_said_none">天候の発言なし</string>
+    <string name="wx_unplaced">位置不明 %1$d 件</string>
+    <string name="wx_empty">データなし</string>
+    <string name="wx_summary">%1$d局</string>
+    <string name="n_wx_start">%1$d局に照会中</string>
+    <string name="n_wx_done">%2$d局中 %1$d局が応答</string>
+    <string name="n_wx_share">自分も共有する? 許可設定へ</string>
+    <string name="ago_min_short">%1$d分</string>
+    <string name="ago_hr_short">%1$d時間</string>
+    <string name="wx_all">登録 %1$d局</string>
+    <string name="wx_no_key">-%1$d 鍵が不完全</string>
+    <string name="wx_hops">-%1$d %2$dホップ超</string>
+    <string name="wx_km">-%1$d %2$dkm超</string>
+    <string name="wx_fresh">-%1$d 取得済み</string>
+    <string name="wx_cool">-%1$d 照会直後</string>
+    <string name="wx_budget">-%1$d 上限超過</string>
+    <string name="wx_to_ask">= %1$d局に照会</string>
+    <string name="wx_unrouted">-%1$d 経路なし・古い</string>
+    <string name="wx_floodcap">-%1$d 経路なし・上限</string>
+    <string name="al_wx_silent">応答なし — 多くの無線機は既定で非共有</string>
+    <!-- Joining a channel somebody else made, by saying its tag. -->
+    <string name="c_join_tag">タグで参加</string>
+    <string name="c_join_tag_arm">%1$s に参加</string>
+    <string name="c_say_again">言い直す</string>
+    <string name="n_say_tag">タグを言って</string>
+    <string name="n_tag_heard">%1$s と認識</string>
+    <string name="n_tag_none">聞き取れず</string>
+    <string name="f_chan_join">一字ずつ確認すること</string>
+    <string name="n_tag_long">タグが長すぎて確認できない</string>
+    <string name="c_type_tag">タグを入力</string>
+    <string name="c_delete">%1$s を削除</string>
+    <string name="c_delete_arm">もう一度で削除</string>
+    <string name="n_chan_gone">%1$s を削除した</string>
+    <string name="f_chan_del">"鍵は完全に失われる"</string>
+    <!-- The radio link's state, as a word rather than an enum name. -->
+    <string name="ls_off">未接続</string>
+    <string name="ls_scan">探索中</string>
+    <string name="ls_shake">接続中</string>
+    <string name="ls_ready">接続済み</string>
+    <!-- Words that were Kotlin literals and so never reached the Japanese build. -->
+    <string name="a_voice_on">読上: オン</string>
+    <string name="a_voice_off">読上: オフ</string>
+    <string name="w_listening">認識中</string>
+    <string name="w_on_chan">%1$s で</string>
+    <string name="w_to_who">%1$s へ</string>
+    <!-- MESSAGE DELIVERY row names. Were Kotlin literals; see TxLog.rows. -->
+    <string name="tx_sent">送信</string>
+    <string name="tx_refused">拒否</string>
+    <string name="tx_acked">応答あり</string>
+    <string name="tx_inflight">送信中</string>
+    <string name="tx_rtt">往復時間</string>
+    <string name="tx_worst">最遅</string>
+    <string name="tx_direct">直接</string>
+    <string name="tx_flood">フラッド</string>
+    <string name="tx_hops">%1$dホップ</string>
+    <string name="tx_size">%1$d-%2$dバイト</string>
+    <string name="tx_size_over">%1$dバイト超</string>
+    <string name="tx_ms">%1$d ms</string>
+    <!-- A bot told us how well it heard this radio. -->
+    <string name="n_heard_us">受信報告: %1$s</string>
+    <!-- S · MESHBOOK. The last day on this mesh, from messages already here. -->
+    <string name="t_meshbook">メッシュ帳 — 24時間</string>
+    <string name="f_meshbook">"照会は一切していない"</string>
+    <string name="r_meshbook">メッシュ帳</string>
+    <string name="mb_quiet">今日は発言なし</string>
+    <string name="mb_heard">受信</string>
+    <string name="mb_sent">送信</string>
+    <string name="mb_delivered">到達</string>
+    <string name="mb_answered">返信あり</string>
+    <string name="mb_voices">発言者</string>
+    <string name="mb_busiest">最多時間</string>
+    <string name="mb_hour">%1$02d時</string>
+    <string name="mb_pct">%2$d中 %1$d  %3$d%%</string>
+    <string name="mb_topics">話題</string>
+    <string name="n_compass_ribbon">方位帯</string>
+    <string name="n_heading_true">方位: 真北基準</string>
+    <string name="n_heading_rel">方位: 相対 — 先に北を設定</string>
+    <string name="n_compass_off">方位表示 オフ</string>
 </resources>

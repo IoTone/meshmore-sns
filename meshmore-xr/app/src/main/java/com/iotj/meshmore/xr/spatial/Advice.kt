@@ -148,6 +148,13 @@ class Advice(
             it.setPose(Pose(Vector3(here.x, here.y + TOP - 1.5f * LINE, here.z)), Space.ACTIVITY)
             it.setEnabled(false)
             proxy = it
+            // THE CARD WAS A BUTTON NOBODY COULD PRESS. From its first commit
+            // until 0.4.2 this proxy was built, posed and enabled but never
+            // given an InteractableComponent, so nothing ever reached [fired]
+            // and "PINCH HERE — SEARCH AGAIN" did nothing on worn glass.
+            runCatching {
+                it.addComponent(InteractableComponent.create(session) { ev -> onInput(ev) })
+            }.onFailure { e -> Log.w(TAG, "[advice] no input on the card: $e") }
         }
         Log.i(TAG, "[advice] built ${sets.values.sumOf { it.size }} line(s) for ${sets.size} message(s)")
     }
@@ -172,6 +179,19 @@ class Advice(
 
     /** True once per pinch on the card. */
     fun poll(): Boolean = fired.poll() != null
+
+    @Volatile private var lastFire = 0L
+
+    /** Runs on the input thread; [poll] drains it on the frame loop. */
+    private fun onInput(ev: InputEvent) {
+        if (kind == Kind.NONE || ev.action != InputEvent.Action.UP) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastFire < DEBOUNCE_MS) return
+        lastFire = now
+        Reach.consumed()
+        fired.add(Unit)
+        Log.i(TAG, "[advice] pinched ($kind)")
+    }
 
     fun clear() {
         val doomed = sets.values.flatten() + listOfNotNull(proxy)
@@ -198,6 +218,8 @@ class Advice(
         const val LINE = 0.085f
         const val TOP = 0.13f
         const val HIT_R = 0.24f
+        /** One pinch, one search: a held or doubled pinch must not queue two. */
+        const val DEBOUNCE_MS = 600L
 
         /** The widest line either message can carry. See [build]. */
         const val WIDEST = "PINCH HERE — USE HEADSET LOCATION"

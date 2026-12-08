@@ -33,10 +33,18 @@ import kotlin.math.sin
  * Everything here is disposed the moment loading ends. A loading surface that
  * lingers is just clutter with a good excuse.
  */
-class Boot(private val session: Session, private val theme: Horizon.Palette) {
+class Boot(
+    private val session: Session,
+    private val skin: Theme.Skin,
+    /** Needed by heroes that draw with real type rather than stroke glyphs. */
+    private val context: android.content.Context,
+) {
+
+    /** Kept under the old name so every existing reference reads unchanged. */
+    private val theme: Horizon.Palette = skin.palette
 
     private val entities = mutableListOf<Entity>()
-    private var wordmark: Entity? = null
+    private var hero: Hero? = null
     /**
      * THE MARK — the launcher icon, as the thing it is a picture OF.
      *
@@ -60,6 +68,8 @@ class Boot(private val session: Session, private val theme: Horizon.Palette) {
     private var level = 0f
     private var at: Vector3 = Vector3(0f, 0f, 0f)
     private var t = 0f
+    private var lastTickMs = 0L
+    private var markUp = MARK_UP
 
     /**
      * Build overhead and slightly forward. HIGH, because the horizon is at eye
@@ -71,16 +81,19 @@ class Boot(private val session: Session, private val theme: Horizon.Palette) {
         val root = session.scene.activitySpace
         at = o.place(0f, FORWARD, HEIGHT)
 
-        // WORDMARK. Stroke glyphs, so it is made of the same light as the
-        // symbology rather than being a logo pasted into the room.
-        val mark = Prims.build(session, Glyphs.text("MESHMORE XR", CAP))
-        wordmark = MeshEntity.create(
-            session, mark, listOf(Prims.material(session, theme.accent, 0.9f)),
-        ).also {
-            it.parent = root
-            it.setPose(Pose(at), Space.ACTIVITY)
-            entities += it
-        }
+        // THE HERO — the theme's own introduction, in place of the one
+        // wordmark that used to serve all nine. See Hero.kt: a theme without
+        // one still gets exactly the stroke mesh this line used to build, so
+        // the heroes can arrive one at a time without leaving a hole.
+        //
+        // NOT ADDED TO `entities`. The hero owns what it made and disposes it
+        // in its own clear(), which is the rule that keeps a surface's teardown
+        // in one place — the lesson from HALO dying on a list it did not empty.
+        hero = Heroes.forTheme(session, context, skin, root, at, CAP)
+        // THE MARK CLEARS WHATEVER THE HERO TURNED OUT TO BE. MARK_UP was
+        // chosen against a one-cap stroke line; a hero with taller type says
+        // how far it reaches and the mark goes above that instead.
+        markUp = maxOf(MARK_UP, (hero?.riseM ?: 0f) + MARK_GAP)
 
         // THE BUILD, under the wordmark.
         //
@@ -90,12 +103,16 @@ class Boot(private val session: Session, private val theme: Horizon.Palette) {
         // whether an install landed: ABOUT carries the version but is two
         // pinches deep, and the splash is the one surface nobody can miss.
         //
-        // THE TIME, NOT JUST THE NAME. VERSION_NAME is a static 0.1.0 and does
-        // not move between debug builds, which is exactly when this matters —
-        // so it is the build timestamp that actually answers the question.
+        // THE BUILD AND THE TIME, NOT JUST THE NAME. VERSION_NAME is 0.4.1 on
+        // every build of that patch — seven of them in one week, three of which
+        // could not launch — so on its own it does not answer "which binary is
+        // this". The versionCode does, and it is the number Play and a crash
+        // report both use. The timestamp stays for the case the code cannot
+        // cover: two compiles of the same code during one afternoon.
         // Small and dim: this is a diagnostic riding a hero shot, and it must
         // not compete with the wordmark it sits under.
-        val stamp = "v" + com.iotj.meshmore.xr.BuildConfig.VERSION_NAME + "  " +
+        val stamp = "v" + com.iotj.meshmore.xr.BuildConfig.VERSION_NAME +
+            " (" + com.iotj.meshmore.xr.BuildConfig.VERSION_CODE + ")  " +
             java.text.SimpleDateFormat("MMM dd HH:mm", java.util.Locale.US)
                 .format(java.util.Date(com.iotj.meshmore.xr.BuildConfig.BUILD_TIME))
         MeshEntity.create(
@@ -104,13 +121,20 @@ class Boot(private val session: Session, private val theme: Horizon.Palette) {
             listOf(Prims.material(session, theme.alt, 0.55f)),
         ).also {
             it.parent = root
-            it.setPose(Pose(Vector3(at.x, at.y - STAMP_DROP, at.z)), Space.ACTIVITY)
+            // UNDER WHATEVER THE HERO ACTUALLY IS. STAMP_DROP was written when
+            // every wordmark was stroke glyphs on a baseline and nothing hung
+            // below the anchor; a panel of real type is centred and reaches
+            // half its height down, so the version printed through the word.
+            val drop = maxOf(STAMP_DROP, (hero?.dropM ?: 0f) + STAMP_GAP)
+            it.setPose(Pose(Vector3(at.x, at.y - drop, at.z)), Space.ACTIVITY)
+            Log.i(TAG, "[boot] stamp %.3fm below the anchor (hero drops %.3fm)"
+                .format(drop, hero?.dropM ?: 0f))
             entities += it
         }
 
         // THE MARK, above the wordmark, forming a banner lockup: mark, then
         // name, then the vessel it is filling.
-        val markAt = Vector3(at.x, at.y + MARK_UP, at.z)
+        val markAt = Vector3(at.x, at.y + markUp, at.z)
         core = MeshEntity.create(
             session,
             // rings=2, seg=4 is a sphere so coarse it IS an octahedron, which
@@ -240,8 +264,29 @@ class Boot(private val session: Session, private val theme: Horizon.Palette) {
      * Drive it. [fraction] is real progress 0..1; [active] false starts the
      * teardown. Called from the same frame loop as everything else.
      */
-    fun tick(dt: Float, fraction: Float, hasTotal: Boolean) {
+    /**
+     * A CLOCK, NOT A FRAME COUNT.
+     *
+     * This used to take `dt` from the caller, which passed a hardcoded 0.033f —
+     * thirty frames a second, asserted rather than measured. Every duration on
+     * this surface was therefore in FRAMES wearing the units of seconds, and
+     * the error is not small: the emulator runs the loop at about ten frames a
+     * second, so a 1.8s beam took five real seconds there, while the glasses
+     * run faster than thirty and fired the same beam in under one. The
+     * operator's report was "nothing new" — the animation had finished before
+     * anyone could look at it.
+     *
+     * Real elapsed time, clamped so a stalled frame cannot teleport the
+     * choreography. SPIN_DPS is now honestly degrees per second, and the
+     * vessel's ease is honestly per-second too.
+     */
+    fun tick(fraction: Float, hasTotal: Boolean) {
+        val now = android.os.SystemClock.uptimeMillis()
+        val dt = if (lastTickMs == 0L) 0f else ((now - lastTickMs) / 1000f).coerceIn(0f, 0.25f)
+        lastTickMs = now
         t += dt
+        // The hero repaints against elapsed time; it creates nothing here.
+        hero?.tick(t)
 
         // THE MARK TURNS, AND IT MAY TURN ALL THE WAY.
         //
@@ -257,25 +302,16 @@ class Boot(private val session: Session, private val theme: Horizon.Palette) {
         runCatching {
             core?.setPose(
                 Pose(
-                    Vector3(at.x, at.y + MARK_UP, at.z),
+                    Vector3(at.x, at.y + markUp, at.z),
                     Quaternion.fromEulerAngles(MARK_TILT, t * SPIN_DPS, 0f),
                 ),
                 Space.ACTIVITY,
             )
         }
 
-        // Slow turn, but an OSCILLATION rather than a full revolution. Stroke
-        // glyphs are flat, so a wordmark spinning through 360 degrees goes
-        // edge-on twice per turn and collapses to a bright line -- at 18 deg/s
-        // that is an unreadable moment every ten seconds, which reads as a
-        // fault rather than as motion. Swinging through +/-38 keeps it legible
-        // at every instant while still clearly turning in space.
-        val yaw = SWING_DEG * sin(t * SWING_RATE)
-        wordmark?.setPose(Pose(at, Quaternion.fromEulerAngles(0f, yaw, 0f)), Space.ACTIVITY)
-        // Breathing alpha rather than a hard blink: a flashing wordmark at this
-        // size reads as an alarm.
-        val pulse = 0.55f + 0.45f * (0.5f + 0.5f * sin(t * 2.2f))
-        wordmark?.setAlpha(pulse)
+        // The wordmark's own swing and breath moved to PlainWordmark, which is
+        // the hero every theme without one still gets. It is the same motion,
+        // driven from the same clock — see Hero.kt.
 
         // Ease toward real progress rather than snapping. Contacts arrive in
         // bursts, and a level that jumps in steps reads as a progress bar
@@ -318,7 +354,12 @@ class Boot(private val session: Session, private val theme: Horizon.Palette) {
         entities.forEach { runCatching { it.dispose() } }
         entities.forEach { runCatching { it.parent = null } }
         entities.clear(); body.clear(); motes.clear()
-        wordmark = null; meniscus = null; core = null; level = 0f
+        // THE HERO UNMAKES ITSELF. Its entities were never on `entities` —
+        // one surface, one owner, which is the rule HALO broke when it left
+        // ring handles on a list clear() did not empty and then posed them.
+        hero?.clear(); hero = null
+        lastTickMs = 0L
+        meniscus = null; core = null; level = 0f
     }
 
     private companion object {
@@ -338,12 +379,24 @@ class Boot(private val session: Session, private val theme: Horizon.Palette) {
         /** The build stamp, a quarter the wordmark's size and well under it. */
         const val STAMP_SCALE = 0.26f
         const val STAMP_DROP = 0.075f
+        /** Clear air between the hero's lowest ink and the build stamp. */
+        const val STAMP_GAP = 0.035f
         const val RADIUS = 0.16f
         const val VESSEL_H = 0.42f
         const val VESSEL_DROP = 0.50f
 
         /** The lockup: mark above, name below, vessel under both. */
-        const val MARK_UP = 0.34f
+        /**
+         * Raised from 0.34 when the wordmark became real type. A stroke
+         * wordmark was one cap tall; a panel of the same cap height is twice
+         * that, because a rasterised line carries its leading with it. At 0.34
+         * the mark's outer ring sat 0.155 above the anchor and the new
+         * wordmark reached 0.228 — they overlapped, which a capture showed
+         * before anybody had to notice it on glass.
+         */
+        const val MARK_UP = 0.46f
+        /** Clear air between the hero's highest ink and the mark's outer ring. */
+        const val MARK_GAP = 0.09f
         const val CORE_R = 0.055f
         const val RING_A = 0.135f
         const val RING_B = 0.185f
