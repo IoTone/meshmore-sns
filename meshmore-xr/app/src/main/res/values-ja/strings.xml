@@ -172,13 +172,13 @@
     <string name="ago_day">%1$d日前</string>
     <string name="f_region">共同体設定 — 法的助言ではない</string>
     <string-array name="region_disclaimer">
-        <item>法的助言ではない。選択して</item>
-        <item>合法なものを選び</item>
-        <item>全てのノードでこれを使用する</item>
-        <item>日本: 設定だけでは</item>
-        <item>ハードウェアが充分でない</item>
-        <item>最もGITEKIは必携。</item>
-        <item>輸入品ボードはダメ</item>
+        <item>プリセットは共同体の設定で</item>
+        <item>法的助言ではない。現地で</item>
+        <item>合法なものを選び、全ノード</item>
+        <item>で同じ設定を使うこと。</item>
+        <item>日本: 設定だけでは不十分。</item>
+        <item>ハードに技適マークが必要 —</item>
+        <item>輸入ボードの多くは未取得。</item>
     </string-array>
     <!-- help card -->
     <string name="h_gestures">ジェスチャー</string>

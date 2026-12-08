@@ -103,12 +103,16 @@ class Boot(
         // whether an install landed: ABOUT carries the version but is two
         // pinches deep, and the splash is the one surface nobody can miss.
         //
-        // THE TIME, NOT JUST THE NAME. VERSION_NAME is a static 0.1.0 and does
-        // not move between debug builds, which is exactly when this matters —
-        // so it is the build timestamp that actually answers the question.
+        // THE BUILD AND THE TIME, NOT JUST THE NAME. VERSION_NAME is 0.4.1 on
+        // every build of that patch — seven of them in one week, three of which
+        // could not launch — so on its own it does not answer "which binary is
+        // this". The versionCode does, and it is the number Play and a crash
+        // report both use. The timestamp stays for the case the code cannot
+        // cover: two compiles of the same code during one afternoon.
         // Small and dim: this is a diagnostic riding a hero shot, and it must
         // not compete with the wordmark it sits under.
-        val stamp = "v" + com.iotj.meshmore.xr.BuildConfig.VERSION_NAME + "  " +
+        val stamp = "v" + com.iotj.meshmore.xr.BuildConfig.VERSION_NAME +
+            " (" + com.iotj.meshmore.xr.BuildConfig.VERSION_CODE + ")  " +
             java.text.SimpleDateFormat("MMM dd HH:mm", java.util.Locale.US)
                 .format(java.util.Date(com.iotj.meshmore.xr.BuildConfig.BUILD_TIME))
         MeshEntity.create(

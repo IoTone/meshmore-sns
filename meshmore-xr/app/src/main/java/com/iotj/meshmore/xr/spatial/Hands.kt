@@ -246,6 +246,59 @@ class Hands(
     }
 
     /**
+     * IS THIS 'B' MEANT, or is it a hand at rest between pinches?
+     *
+     * [presented] alone was not enough, and HALO FIELD proved it. HALO wears
+     * its dock on the forearm, so operating any menu holds BOTH hands up in
+     * front of the face — presented by definition — and the pinching hand,
+     * relaxing between pinches, is flat, fingers together, palm off the
+     * wearer: a 'B' by shape. On worn glass (2026-12-01) SETUP opened and was
+     * closed by the right hand 1.4 s later; the wearer reported every menu
+     * dropping out "within about 5 seconds".
+     *
+     * Two conditions that a resting hand does not meet and a signed one does:
+     *
+     *  1. FINGERS UP. ASL 'B' stands the fingers vertical; a hand hovering
+     *     over a wrist points them forward or across. Measured as the vertical
+     *     share of wrist -> middle tip in activity space.
+     *  2. NOT STRAIGHT AFTER A PINCH. A hand that just operated a control is
+     *     still operating; [B_SETTLE_MS] past the last one, not Reach's 900 ms
+     *     tail, which the hand on the glass outlasted by 150 ms.
+     *
+     * Logs every refusal with its numbers, so [B_UP] can be set from a real
+     * hand the way B_SPREAD was.
+     */
+    fun deliberateB(j: Map<HandJointType, Pose>?, head: Pose?, hand: String): Boolean {
+        if (presented(j, head) != true) return false
+        val since = Reach.sinceConsumed()
+        if (since < B_SETTLE_MS) {
+            Log.i(TAG, "[hands] $hand:B refused — ${since}ms after a pinch")
+            return false
+        }
+        val up = fingersUp(j) ?: return false
+        if (up < B_UP) {
+            Log.i(TAG, "[hands] $hand:B refused — fingers up %.2f < %.2f".format(up, B_UP))
+            return false
+        }
+        return true
+    }
+
+    /** Vertical share of wrist -> middle fingertip, -1 (down) to +1 (up). */
+    private fun fingersUp(j: Map<HandJointType, Pose>?): Float? {
+        j ?: return null
+        val ps = session.scene.perceptionSpace
+        fun act(t: HandJointType): Vector3? = runCatching {
+            ps.getScenePoseFromPerceptionPose(j[t] ?: return null).poseInActivitySpace.translation
+        }.getOrNull()
+        val w = act(HandJointType.WRIST) ?: return null
+        val m = act(HandJointType.MIDDLE_TIP) ?: return null
+        val dx = m.x - w.x; val dy = m.y - w.y; val dz = m.z - w.z
+        val len = kotlin.math.sqrt(dx * dx + dy * dy + dz * dz)
+        if (len < 1e-4f) return null
+        return dy / len
+    }
+
+    /**
      * HOW SQUARELY THE PALM FACES THE WEARER, from -1 to +1.
      *
      * [palmAway] answers the same question as a boolean, and a boolean cannot
@@ -351,5 +404,12 @@ class Hands(
          * a hand at rest by the hip, comfortably below one held up to sign.
          */
         const val PRESENT_DROP = 0.55f
+        /**
+         * 0.6 is fingers about 37 degrees above horizontal. A first guess —
+         * tune it from the refusal lines in the log, as B_SPREAD was tuned.
+         */
+        const val B_UP = 0.6f
+        /** Quiet time after a pinch before 'B' may close anything. */
+        const val B_SETTLE_MS = 2500L
     }
 }

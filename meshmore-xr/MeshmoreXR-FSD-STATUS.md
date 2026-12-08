@@ -68,41 +68,53 @@ from a measurement or an operator report, and each is load-bearing now:
 
 ---
 
-## 3. What remains before a beta
+## 3. What remains — refreshed 2026-10-01, after launch
 
-Ordered by whether it blocks a public build.
+**The beta shipped.** 0.4.1 is published on Google Play. Everything §3.1 and
+§3.2 listed as blocking is done: Play App Signing decided at first upload,
+Japanese shipped (§2.3 of the playbook), `targetSdk` 36, all store assets, and
+the privacy policy live at `meshmore-xr-www.pages.dev/privacy/`.
 
-### 3.1 Blocking — needs a decision from the operator
+### 3.1 Settled during the release, worth not relitigating
 
-1. ~~The transmit allow-list.~~ **RESOLVED 2026-08-25, build 143.**
-   `ALLOWED_SUFFIXES` is gone. See §5 for what replaced it.
-2. **Play App Signing.** Irreversible at first upload. See
-   `RELEASE-SIGNING.md` and playbook §3.
-3. **Japanese, or English-only for beta.** The reviewer's pass has not come
-   back, and **nine** strings were added after they received the form — five for
-   WX and Meshbook, four for claiming a node.
+| Was open | Outcome |
+|---|---|
+| Transmit allow-list | Resolved build 143 — claimed-node rule, §5 |
+| Play App Signing | Decided at first upload |
+| Japanese at beta | **Shipped.** The terminology has no Japanese authority to appeal to; consistency is the standard now (`docs/l10n-glossary-ja.md`) |
+| `targetSdk` | 36 |
+| Store assets | Icon, feature graphic, 8 screenshots at 16:9, promo cut |
+| Privacy policy URL | Live, Cloudflare Pages |
 
-### 3.2 Blocking — work, not decisions
+### 3.2 Carried forward — real, none blocking
 
-4. **`targetSdk` is 35**; `compileSdk` is already 36. Play enforces a minimum
-   target API for new submissions and it moves annually — confirm the current
-   floor in Play Console before building the bundle. The bump is small; the
-   behaviour changes it brings are not automatically safe.
-5. **Store assets** — icon, feature graphic, screenshots, and the video. See
-   playbook §5.
-6. **A hosted privacy policy URL.** `PRIVACY.md` exists and says the right thing
-   ("we collect nothing"); Play needs it at a public URL.
+1. **214 of 339 Japanese strings have never been read** by a native speaker.
+   The largest single quality debt in the app.
+2. **`altM`** is implemented and has still never been observed carrying a value.
+   This matters more than it looks — see §3.4.
+3. **Direct-vs-flood** still needs a third listening radio to settle.
+4. **The delivery bay** goes stale if left open.
+5. **`MeshLink`'s documented worst-case round trip** says 1.6 s; the soak
+   measured 3,558 ms. The doc is wrong, not the radio.
+6. **R8 retry** on AGP 9 or when `androidx.xr` leaves beta — the stub approach
+   works today, but it is pinned to three interface signatures read out of one
+   dex (playbook §5.5).
 
-### 3.3 Not blocking, but owed
+### 3.3 Open questions still genuinely open
 
-- **Wearer confirmation** of the reach trail, the bay back-stack, menu
-  exclusivity, the audio, floor reset and the compass cycle — all BUILT —
-  UNWORN. The punch list carries these as glass checks.
-- **`altM`** is implemented and has never been observed carrying a value.
-- **Direct-vs-flood** still needs a third listening radio to settle.
-- **The delivery bay** goes stale if left open.
-- **Documented worst-case round trip** in `MeshLink` says 1.6 s; the 23 August
-  soak measured 3,558 ms.
+- Silent theme (VOID is the candidate; `Cue.enabled` is the seam)
+- Boot cover on a half-loaded horizon
+- Theme differentiation — waiting on the operator, not on work
+
+### 3.4 The map suite — blocked on hardware, not on design
+
+S6 TERRAIN, S7 WAYFIND and S8 PINS share one cause: **two of the platform's
+three geospatial modes SIGSEGV the Aura**, so there is no true north and no
+earth-fixed frame to hang a map on. The MAP bay says so to the wearer today —
+`TERRAIN — NOT ON THIS DEVICE` — which is the honest placeholder, not a stub.
+
+`MeshmoreXR-map-views-TODO.md` is an inventory, deliberately not a design. What
+it already establishes, and what it leaves open, is in §6 below.
 
 ---
 
@@ -144,3 +156,63 @@ pinned by the old code and stay claimed; nothing needs redoing on this device.
 old rule and therefore **kept passing after the rule was deleted** — the most
 dangerous shape a green test can have. `OwnNodeTest` replaces it and is written
 against the requirement rather than the implementation.
+
+---
+
+## 6. The map suite, as it actually stands
+
+SNS ships ten "map views". Counting them as ten is a phone-shaped way to count.
+
+**Already built, under other names — 4 of 10**
+
+| SNS view | Here |
+|---|---|
+| `radar` | **is the HORIZON.** The default view, already the whole app |
+| `wx` | **is the WX surface** — and better: chat-mined, so it works where telemetry is off |
+| `mbk` | **is Meshbook** |
+| `tree` | topology belongs on the HORIZON, not in a picker |
+
+**Already declined — 2 of 10**
+
+- `cells` (`equalGrid`): §S6.0 ruled on it. Equal-area cells exist because a
+  phone screen is small; at floor scale there is a real map and the abstraction
+  buys nothing. *Port the purpose, not the workaround.*
+- `fuji` (`elevation`): an altitude profile whose own header says it is meant to
+  be interesting rather than useful — **and `altM` has never once carried a
+  value** (§3.2). It is a chart with no data. Two independent reasons to drop it.
+
+**The actual remaining work — 4 of 10, and it is one surface, not four**
+
+- `mesh` and `sns` are the same map with different data: coverage-ever and
+  chatter-lately. On a floor-scale terrain they are **layers**, not views.
+- `roads` needs an offline basemap. OSM tiles cannot be prefetched under the
+  usage policy; **PMTiles is the answer** and is the single largest piece of
+  engineering in the suite.
+- `globe` is the one genuinely different thing — a macro view, and the only one
+  that does not need an earth-fixed frame, because a globe you hold is not
+  aligned to the room.
+
+So the honest shape is: **one terrain surface with two layers, plus a globe** —
+not a ten-item picker.
+
+### The three decisions that have to be made before any of it is built
+
+1. **Is manual north good enough?** The hardware blocker is automatic
+   earth-alignment. The app already ships `HEADING: RELATIVE — SET NORTH FIRST`,
+   so a wearer can align the world by hand once. If a one-time calibration is
+   acceptable, **S6 is not actually blocked** — it is merely unglamorous. This is
+   the highest-leverage question on the list and nobody has answered it.
+2. **Which of `cells` and `sns` survives**, given the short names do not
+   distinguish two different cell views.
+3. **Does `globe` go first?** It needs no terrain, no PMTiles and no north — it
+   could ship long before the rest, and it is the view that best answers "where
+   is this mesh in the world".
+
+### What I would do, in order
+
+1. **Answer question 1.** It is free and it decides whether the other nine
+   months of this are blocked or not.
+2. **`globe`**, if the answer is "wait" — it routes around the blocker entirely.
+3. **PMTiles basemap**, then terrain, then the two layers.
+
+---

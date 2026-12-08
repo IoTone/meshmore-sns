@@ -45,7 +45,7 @@ val verMinor = 4
 // already installed rather than "a real step in what the app is". Bump the
 // minor instead if you read a shippable Japanese UI as a step; the rule above
 // is the one to argue with, not this line.
-val verPatch = 1
+val verPatch = 2
 // Moves because the source changed after build 1 was flashed: the 108 reviewed
 // Japanese strings were finally applied, three manifest declarations changed
 // (<queries> for the recogniser, WAKE_LOCK and ACCESS_NETWORK_STATE removed,
@@ -55,7 +55,26 @@ val verPatch = 1
 // 3, not 2. versionCode 4102 was uploaded and REJECTED by Play for requiring
 // android.software.xr.api.spatial, and a rejected upload consumes its
 // versionCode permanently — Play will not accept 4102 again under any content.
-val verBuild = 3
+// 2 — the NO RADIO card's pinch was never wired (Advice.kt).
+// 1 — PATCH 0.4.2, build 1. Two defects found by the first lint run the project
+// has ever had, both affecting Japanese users only and both invisible to every
+// test done so far: the bundle split by language, and the region disclaimer
+// shipped the unreviewed first pass shifted by one line.
+// 2 — the NO RADIO card's "PINCH HERE — SEARCH AGAIN" was never wired to
+// input (Advice.kt had no InteractableComponent); found on worn glass.
+// 3 — HALO menus closed by a resting hand read as B; B now needs fingers up
+// and 2.5 s clear of the last pinch (Hands.deliberateB).
+// 4 — radio-bay COMMIT never reached the radio (bookkeeping only); arm
+// expiry repainted any bay as APP; REGION row now shows a staged choice.
+// 5 — HEADSET LOCATION on now beats a radio fix; region check re-runs when
+// the position source or the radio region changes.
+// 6 — region check accepts any preset on the same band (JAPAN MESHCORE
+// in Japan was flagged because the box suggests ARIB T108).
+// 7 — opening a surface pip puts the FIND keyboard away (B closed an
+// invisible FIND instead of MAP); FIND re-shows the keyboard on refocus.
+// 8 — ring rebuilds are held while the FIND keyboard is up: each rebuild
+// created panels, a new panel took window focus, and the IME hid.
+val verBuild = 8
 
 android {
     namespace = "com.iotj.meshmore.xr"
@@ -142,6 +161,26 @@ android {
         }
     }
 
+    // DO NOT SPLIT THE BUNDLE BY LANGUAGE.
+    //
+    // AGP's default is to split, so Play delivers only the resources matching
+    // the device's own locale. This app switches locale at runtime — SETUP has
+    // a language row, and L10n.setLocale() is how a wearer reads the app in
+    // Japanese — and a runtime switch cannot reach a split that was never
+    // installed. On an English headset the Japanese UI would simply have fallen
+    // back to English, silently.
+    //
+    // Found by lint (AppBundleLocaleChanges) on 2026-10-09, after 0.4.1 shipped.
+    // Every test to that point was a sideloaded universal APK, which carries all
+    // locales and so could never have shown it. The Play Core language-download
+    // API is the other way to fix this; disabling the split costs a little size
+    // and no code, and this app is 10 MB.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     buildTypes {
         debug {
             isMinifyEnabled = false
@@ -153,7 +192,20 @@ android {
             versionNameSuffix = "-debug.$verBuild"
         }
         release {
-            isMinifyEnabled = false
+            // R8 ON. It failed twice (4104, 4105) with AbstractMethodError in the
+            // XR spatial-state callback, and the cause was not shrinking: R8
+            // desugars lambdas, androidx.xr builds 26 of them on
+            // com.android.extensions.xr.function.Consumer, and that interface is
+            // provided by the device rather than by any artifact we depend on.
+            // With the SAM unresolvable R8 emitted lambdas whose accept() the
+            // compositor could not call. A one-method compileOnly stub fixes it
+            // at the root — see libs/xr-extensions-stub.jar.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             if (keystoreProps != null) {
                 signingConfig = signingConfigs.getByName("release")
             } else {
@@ -198,6 +250,11 @@ dependencies {
 
     // --- MeshCore protocol stack (composite build, no publish step) ---------
     // Pure-Java codec/crypto arrives transitively as an `api` dependency.
+    // COMPILE-ONLY, NEVER PACKAGED. One interface, so R8 can desugar the 26
+    // lambdas androidx.xr builds on it. The Android XR system image provides the
+    // real class at runtime; see stubsrc/ and proguard-rules.pro.
+    compileOnly(files("libs/xr-extensions-stub.jar"))
+
     implementation("io.iotone.meshcore:libmeshcore-android")
 
     testImplementation("junit:junit:4.13.2")
