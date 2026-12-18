@@ -586,13 +586,6 @@
   "locBeacon": "定期位置ビーコン",
   "locBeaconSub": "60 秒ごと。通信時間を使う",
   "locBatteryHint": "GPS を流し続けると反応は速くなりますが、電池を多く使います。",
-  "@globeFooter": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "gridEmpty": "まだ範囲内にノードがありません。\n\nノードが自分を知らせると表示されます。",
   "gridStatusCounts": "{visible}件 表示 · {known}件 既知 · {favs, plural, =0{0件 連絡先} other{{favs}件 連絡先}}",
   "gridNotConnected": "メッシュに未接続",
@@ -1535,19 +1528,6 @@
     }
   },
   "channelsClearedDefaultSnack": "起動時の既定を解除しました",
-  "@channelsShakeProgress": {
-    "placeholders": {
-      "accepted": {
-        "type": "int"
-      },
-      "target": {
-        "type": "int"
-      },
-      "pct": {
-        "type": "int"
-      }
-    }
-  },
   "channelsShareQr": "QR で共有",
   "channelsQrTitle": "チャンネル {idx} を共有",
   "@channelsQrTitle": {

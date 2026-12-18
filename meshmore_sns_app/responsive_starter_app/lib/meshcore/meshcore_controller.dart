@@ -1100,8 +1100,8 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
   // Each inbound frame contributes a cell (we know the mesh exists
   // somewhere reachable while we're online) and each known peer's
   // lat/lon contributes a cell (the mesh extends to where they are).
-  // Stored as `Map<cellKey, lastObservedUnix>` so the FabricSurveyView
-  // can fade older cells.
+  // Stored as `Map<cellKey, lastObservedUnix>` so the coverage screen
+  // and the street map can fade older cells.
 
   final Map<String, int> _coverage = <String, int>{};
   bool _coverageDirty = false;
@@ -1122,16 +1122,6 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     _coverage
       ..clear()
       ..addAll(v);
-    notifyListeners();
-  }
-
-  /// Wipe the coverage record. Used by tests + a "reset coverage"
-  /// affordance in the FabricSurveyView's overflow menu.
-  Future<void> resetCoverage() async {
-    _coverage.clear();
-    _coverageDirty = false;
-    _coverageSaveTimer?.cancel();
-    await CoverageStore.clear();
     notifyListeners();
   }
 
@@ -6214,7 +6204,7 @@ class MeshcoreController extends ChangeNotifier with SafeNotifier {
     _nodesChanged();
     // F8 — peer's advertised position is a "the mesh extends to
     // here" observation. Same coverage bucket as own-location
-    // samples; the FabricSurveyView shades both.
+    // samples; both are shaded by the coverage screen.
     if (a.latitude != null && a.longitude != null) {
       _recordCoverage(a.latitude!, a.longitude!);
     }

@@ -640,13 +640,6 @@
   "locBeacon": "Periodic position beacon",
   "locBeaconSub": "Every 60 s, uses airtime",
   "locBatteryHint": "Streaming GPS reacts faster and uses more battery.",
-  "@globeFooter": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "gridEmpty": "No nodes in range yet. A node appears once it announces itself.",
   "gridStatusCounts": "{visible} shown · {known} known · {favs, plural, =0{0 contacts} =1{1 contact} other{{favs} contacts}}",
   "@gridStatusCounts": {
@@ -1769,19 +1762,6 @@
     }
   },
   "channelsClearedDefaultSnack": "Launch default cleared",
-  "@channelsShakeProgress": {
-    "placeholders": {
-      "accepted": {
-        "type": "int"
-      },
-      "target": {
-        "type": "int"
-      },
-      "pct": {
-        "type": "int"
-      }
-    }
-  },
   "channelsShareQr": "Share via QR",
   "channelsQrTitle": "Share channel {idx}",
   "@channelsQrTitle": {
@@ -3488,13 +3468,6 @@
       }
     }
   },
-  "@checkinInMinutes": {
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
   "checkinSend": "Send check-in",
   "checkinUntil": "Deadline {time}",
   "@checkinUntil": {
@@ -4279,14 +4252,6 @@
   },
   "rawRecordNoRoute": "{name} has no direct route now, and a raw record cannot be flooded.",
   "@rawRecordNoRoute": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "@placeSuggestHasPosition": {
-    "description": "Offer to put a position a message carries outright onto the map. The name is the coordinate pair as the message wrote it.",
     "placeholders": {
       "name": {
         "type": "String"
