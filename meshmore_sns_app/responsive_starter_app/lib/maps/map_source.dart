@@ -22,6 +22,7 @@ class MapSource {
     this.allowsPacks = false,
     this.coverage = const <GeoBox>[],
     this.bytesPerTile = 20000,
+    this.minCacheAge = Duration.zero,
     this.custom = false,
   });
 
@@ -40,6 +41,13 @@ class MapSource {
 
   /// Planning estimate before a pack has real numbers.
   final int bytesPerTile;
+
+  /// Floor for how long a tile is kept, regardless of the server's own
+  /// `max-age`. The OSM vector policy requires tiles be cached "at least
+  /// seven days" even though the service itself advertises five minutes,
+  /// so honouring only the header would re-fetch constantly and break the
+  /// policy it is trying to follow.
+  final Duration minCacheAge;
   final bool custom;
 
   bool covers(GeoBox box) =>
@@ -98,9 +106,14 @@ const List<GeoBox> _usCoverage = <GeoBox>[
   GeoBox(south: 17.5, west: -67.4, north: 18.7, east: -64.4), // PR / USVI
 ];
 
+/// Raster OSM. No longer a picker entry (R90): the same data is served as
+/// vector with a seven-day cache floor and fewer bytes, so offering both only
+/// invited "why are these two different". Kept as the raster fallback the
+/// cell and fabric grid views hardcode, and as the shape a custom source
+/// takes.
 const MapSource kOsmStandard = MapSource(
   id: 'osm',
-  name: 'OpenStreetMap',
+  name: 'OpenStreetMap (raster)',
   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   attribution: '© OpenStreetMap contributors',
   maxNativeZoom: 19,
@@ -139,8 +152,50 @@ const MapSource kUsgsImagery = MapSource(
   bytesPerTile: 40000,
 );
 
+/// The basemap since R82, rendered by `vector_map_tiles` rather than shown
+/// as pictures. Since R90 it is in [kBuiltInSources] on every skin: the
+/// bundled style is a neutral dark cartographic palette (greys, one
+/// desaturated blue, one muted green), not a Studio accent, so it reads the
+/// same under any preset, and it is the default the picker opens on. It
+/// shares the tile store with the raster sources, so the view cache, ETag
+/// revalidation, budget and expiry apply to it too.
+///
+/// The OpenStreetMap Foundation's own vector tile service, live since July
+/// 2025. This is the whole point of R82: OSM publishes vector tiles itself,
+/// so the basemap needs no third-party tile company in the middle.
+///
+/// Policy (`operations.osmfoundation.org/policies/vector`): interactive use
+/// by applications is permitted, a unique User-Agent is required, tiles must
+/// be cached at least 7 days, attribution goes in the corner, and bulk
+/// downloading is forbidden. `httpMapFetcher` sends `MeshmoreSNS/<version>`,
+/// the store honours the server's max-age, the pack picker filters on
+/// `allowsPacks` (false here, and `checkPack` refuses it again), so all four
+/// hold.
+///
+/// Schema is Shortbread v1, not OpenMapTiles: different layer names and a
+/// flatter model. The bundled style (`assets/maps/studio_dark.json`) is
+/// written against that schema, and an archive must carry it too.
+const MapSource kOsmVector = MapSource(
+  id: 'osm-vec',
+  name: 'OpenStreetMap (vector)',
+  urlTemplate: 'https://vector.openstreetmap.org/shortbread_v1/'
+      '{z}/{x}/{y}.mvt',
+  attribution: '\u00a9 OpenStreetMap contributors',
+  maxNativeZoom: 14,
+  allowsPacks: false,
+  // 84 KB measured for a dense z13 Denver tile; 40 KB is the planning figure.
+  bytesPerTile: 40000,
+  // The service sends `max-age=300`; the policy asks for seven days.
+  minCacheAge: Duration(days: 7),
+);
+
+const Set<String> kArchiveRequiredLayers = <String>{'water', 'transportation'};
+
+/// Basemaps offered in the picker, in the order they are worth trying: the
+/// vector streets, then the topographic raster (world), then the two US
+/// public-domain sources that are also the only ones that permit packs.
 const List<MapSource> kBuiltInSources = <MapSource>[
-  kOsmStandard,
+  kOsmVector,
   kOpenTopo,
   kUsgsTopo,
   kUsgsImagery,

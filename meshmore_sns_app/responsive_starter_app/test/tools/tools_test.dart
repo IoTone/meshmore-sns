@@ -5,6 +5,7 @@
 // `t.pump(d)` advances them; the injected clock moves with it so RTTs
 // are deterministic.
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -12,11 +13,13 @@ import 'package:meshcore/meshcore.dart';
 import 'package:meshmore_sns_app/bot/bot_scope.dart';
 import 'package:meshmore_sns_app/meshcore/chat_message.dart';
 import 'package:meshmore_sns_app/meshcore/discovered_node.dart';
-import 'package:meshmore_sns_app/meshcore/meshcore_connection.dart';
+import 'package:meshmore_sns_app/meshcore/secure/record_cipher.dart';
+import 'package:meshmore_sns_app/meshcore/secure/sealed_document.dart';
 import 'package:meshmore_sns_app/meshcore/meshcore_controller.dart';
 import 'package:meshmore_sns_app/tools/mesh_tool.dart';
 import 'package:meshmore_sns_app/tools/ping_tool.dart';
 import 'package:meshmore_sns_app/tools/range_test_tool.dart';
+import 'package:meshmore_sns_app/tools/tool_history.dart';
 import 'package:meshmore_sns_app/tools/tools_controller.dart';
 import 'package:meshmore_sns_app/tools/trace_tool.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -116,10 +119,35 @@ void main() {
           <int>[0xa1, 0x7f, 0xa1]);
     });
 
-    test('nothing to trace without a route, or with no repeater', () {
+    test('a flood-only route cannot be addressed', () {
+      // `outPathHashes == null` is the flood sentinel: there is no path to
+      // put in the packet, so there is nothing to trace.
       expect(tracePathFor(_node(route: null)), isNull);
-      expect(tracePathFor(_node(type: kAdvTypeChat, route: <int>[])),
-          isNull);
+    });
+
+    test('a direct neighbour is one hop, traced by its own hash', () {
+      // `out_path_len == 0` means "in radio range", not "no route". A trace to
+      // it is addressed with the neighbour's own hash, which is what the radio
+      // matches on. The guard this replaced refused it, so tracing the node
+      // next to you -- the one case a person can check by hand -- was the one
+      // case the tool could not do.
+      final DiscoveredNode n = _node(type: kAdvTypeChat, route: <int>[]);
+      final String first = n.pubKeyHex.substring(0, 2);
+      expect(tracePathFor(n, roundTrip: false),
+          <int>[int.parse(first, radix: 16)]);
+    });
+
+    test('the hop width is the radio\'s, not always one byte', () {
+      // A path is a run of truncated public keys at the negotiated width
+      // (`DEVICE_INFO` `path_hash_mode + 1`). Appending one byte on a mesh
+      // configured for two addresses a node that does not exist.
+      final DiscoveredNode n = _node(type: kAdvTypeChat, route: <int>[]);
+      final List<int> two =
+          bytesOfHex(n.pubKeyHex.substring(0, 4)).toList();
+      expect(tracePathFor(n, roundTrip: false, hashSize: 2), two);
+      expect(tracePathFor(n, roundTrip: false, hashSize: 3)!.length, 3);
+      expect(tracePathFor(n, roundTrip: false, hashSize: 9)!.length, 3,
+          reason: 'three bytes is the ceiling the firmware enforces');
     });
 
     test('manual paths', () {
@@ -351,6 +379,57 @@ void main() {
     r.tools.stopRunning();
     await t.pump();
     await run;
+    await r.dispose(t);
+  });
+
+  testWidgets('a finished run is kept, and a refused start is not',
+      (WidgetTester t) async {
+    // The tools kept nothing: a range test's rows lived in memory and left the
+    // app as a CSV the reader had to paste somewhere before closing the screen.
+    // A run that ends is kept now, with the table it produced, and a run that
+    // never started leaves no row behind.
+    // The history seals through the platform store; a test gives it a memory
+    // cipher and a temp directory, the same seam the store's own suite uses.
+    final Directory dir = Directory.systemTemp.createTempSync('mm_tool_runs');
+    SealedDocument.cipherOverride = MemoryRecordCipher.random();
+    SealedDocument.directoryOverride = dir;
+    addTearDown(() {
+      SealedDocument.cipherOverride = null;
+      SealedDocument.directoryOverride = null;
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+
+    final _Rig r = await _rig(t);
+    expect(r.tools.history.runs, isEmpty);
+
+    // A refused start: no target chosen, so the ping never begins.
+    await r.tools.ping.start();
+    await t.pump();
+    expect(r.tools.history.runs, isEmpty,
+        reason: 'a run that never began is not a run');
+
+    r.fake.emit(Uint8List.fromList(<int>[
+      0x12, 2, ...utf8.encode('Ops').followedBy(List<int>.filled(29, 0)),
+      ...List<int>.generate(16, (int i) => i + 1),
+    ]));
+    await t.pump();
+    r.tools.range.configure(mode: RangeMode.receiver, channelIdx: 2);
+    final Future<void> run = r.tools.range.start();
+    await t.pump();
+    await r.emit(
+        t, channelMsgFrame(idx: 2, text: 'base: RT 1 47.60000,-122.30000'));
+    r.tools.stopRunning();
+    await t.pump();
+    await run;
+    // The store loads before it writes, so the row lands a microtask later.
+    await t.pump();
+
+    expect(r.tools.history.runs, hasLength(1));
+    final ToolRun kept = r.tools.history.runs.single;
+    expect(kept.kind, ToolKind.range);
+    expect(kept.summary, contains('1 beacons heard'));
+    expect(kept.csv, contains('47.6,-122.3'));
+    expect(kept.failure, isNull);
     await r.dispose(t);
   });
 

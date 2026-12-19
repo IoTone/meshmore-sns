@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../gen/app_localizations.dart';
+import '../../theme/mm_skin.dart';
+import '../../ui/mm_shape.dart';
 
 /// Your own public key, rendered the same way on every skin.
 ///
@@ -42,8 +44,8 @@ class MyPubkeyLine extends StatelessWidget {
     final TextStyle effective = style ??
         TextStyle(
           color: cs.onSurfaceVariant,
-          fontFamily: 'JetBrains Mono',
-          fontSize: 12,
+          fontFamily: context.skin.type.monoFamily,
+          fontSize: context.skin.type.sizeBody,
           height: 1.5,
         );
     final String? hex = pubKeyHex;
@@ -58,7 +60,7 @@ class MyPubkeyLine extends StatelessWidget {
     return Tooltip(
       message: l.dashboardPubkeyHint,
       child: InkWell(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: mmRadius(context, 6),
         onTap: () async {
           // The FULL key, never `shown`.
           await Clipboard.setData(ClipboardData(text: hex));

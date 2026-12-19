@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:meshcore/meshcore.dart';
 
 import '../meshcore/meshcore_controller.dart';
+import '../util/safe_notifier.dart';
 
 /// R60 — the Tools under Settings. See `meshmore-sns-tools-spec.md`.
 enum ToolKind { stats, ping, trace, discover, soak, range }
@@ -75,7 +76,11 @@ int randomTag() => _tagRng.nextInt(0xFFFFFFFE) + 1;
 
 /// Base for every tool: a ChangeNotifier owned by `ToolsController`
 /// so a run survives leaving its screen (a soak runs for an hour).
-abstract class MeshTool extends ChangeNotifier {
+///
+/// A run can outlive its owner by one step, so the notify guard is
+/// [SafeNotifier] rather than a hand-written flag: a tool that finishes after
+/// its screen is gone is the reason that mixin exists.
+abstract class MeshTool extends ChangeNotifier with SafeNotifier {
   MeshTool(this.mc, {DateTime Function()? now}) : now = now ?? DateTime.now;
 
   final MeshcoreController mc;
@@ -87,22 +92,24 @@ abstract class MeshTool extends ChangeNotifier {
   bool Function(MeshTool tool)? acquire;
   void Function(MeshTool tool)? release;
 
+  /// Called once when a run ends, with the failure it ended on (or null).
+  /// `ToolsController` uses it to keep the run in the history, so a tool does
+  /// not have to know that a history exists.
+  void Function(MeshTool tool, ToolFailure? failure)? onFinished;
+
+  /// When the current (or last) run began, or null when it never began.
+  DateTime? get beganAt => _beganAt;
+  DateTime? _beganAt;
+
+  /// What the last run did, in one line, for the history. Empty means the tool
+  /// has nothing to say about a run, and nothing is recorded.
+  String get runHistorySummary => '';
+
+  /// The last run's CSV, or null when the tool has no table to keep.
+  String? get runHistoryCsv => null;
+
   bool _running = false;
   bool get running => _running;
-
-  bool _disposed = false;
-
-  @override
-  void dispose() {
-    _disposed = true;
-    super.dispose();
-  }
-
-  /// A run can outlive its owner by one step; never notify after.
-  @override
-  void notifyListeners() {
-    if (!_disposed) super.notifyListeners();
-  }
 
   ToolFailure? _failure;
 
@@ -131,6 +138,7 @@ abstract class MeshTool extends ChangeNotifier {
     _running = true;
     _stopRequested = false;
     _failure = null;
+    _beganAt = now();
     notifyListeners();
     return true;
   }
@@ -144,13 +152,21 @@ abstract class MeshTool extends ChangeNotifier {
     _failure = failure;
     if (_exclusive) release?.call(this);
     notifyListeners();
+    // After the state is settled and the radio is released, so a recorder that
+    // reads the tool's own rows sees the finished run and cannot hold the radio
+    // open by being slow.
+    onFinished?.call(this, failure);
   }
 
   /// Ask the run to stop at its next step; wakes any wait.
   void stop() {
     if (!_running) return;
     _stopRequested = true;
-    _wake?.complete();
+    // `pause` completes the same completer from a timer and only clears `_wake`
+    // in a `whenComplete` microtask, so a stop that lands in that window would
+    // complete it twice and throw StateError.
+    final Completer<void>? wake = _wake;
+    if (wake != null && !wake.isCompleted) wake.complete();
     _wake = null;
     notifyListeners();
   }
@@ -213,7 +229,12 @@ abstract class MeshTool extends ChangeNotifier {
       }
     });
     try {
-      await mc.send(frame);
+      // Several of these tools send an over-the-air frame (Discover floods a
+      // request every repeater answers, Trace walks a path), so they answer to
+      // the same hour budget as a message. They used to take `send`'s default,
+      // which is ungated: pressing the button charged the meter and never
+      // consulted it, so the ceiling was reachable by pressing a button.
+      await mc.send(frame, gated: true);
       final MeshcoreInbound f =
           await got.future.timeout(timeout, onTimeout: () {
         throw const ToolException(ToolFailure.noConfirm);

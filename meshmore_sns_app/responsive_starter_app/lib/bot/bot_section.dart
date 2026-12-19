@@ -5,10 +5,16 @@ import 'package:provider/provider.dart';
 
 import '../gen/app_localizations.dart';
 import 'bot_controller.dart';
+import '../ui/mm_components.dart';
+import '../theme/mm_skin.dart';
 import 'bot_guards.dart';
 import 'bot_scope.dart';
 import 'bot_scope_config.dart';
 import 'responder.dart';
+
+/// A numeric field's width, in pixels. Wide enough for the largest value the
+/// guard accepts and no wider, so the field does not read as a text box.
+const double _numberFieldWidth = 180;
 
 /// The bot section for one scope (R59).
 ///
@@ -52,16 +58,17 @@ class BotSection extends StatelessWidget {
         ),
         if (on && refusal == null) ...<Widget>[
           Text(l.botOnWire,
-              style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+              style: TextStyle(fontSize: context.skin.type.sizeSm, color: cs.onSurfaceVariant)),
           const SizedBox(height: 8),
           _ModePicker(scope: scope),
           const SizedBox(height: 4),
           _Instrumentation(scope: scope),
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              icon: const Icon(Icons.rule, size: 16),
-              label: Text(l.botEditRules),
+            child: MmAction(
+              icon: Icons.rule,
+              label: l.botEditRules,
+              dense: true,
               onPressed: () => showDialog<void>(
                 context: context,
                 builder: (BuildContext _) => RulepackEditor(scope: scope),
@@ -116,7 +123,7 @@ class _ModePicker extends StatelessWidget {
           mode == BotMode.deterministic
               ? l.botModeDeterministicSub
               : l.botModeRandomSub,
-          style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+          style: TextStyle(fontSize: context.skin.type.sizeSm, color: cs.onSurfaceVariant),
         ),
         // The seed is only meaningful in random mode, and it is shown
         // rather than hidden: a "random" soak that cannot be replayed
@@ -152,7 +159,7 @@ class _SeedFieldState extends State<_SeedField> {
   Widget build(BuildContext context) {
     final AppLocalizations l = AppLocalizations.of(context);
     return SizedBox(
-      width: 180,
+      width: _numberFieldWidth,
       child: TextField(
         controller: _c,
         keyboardType: TextInputType.number,
@@ -190,8 +197,8 @@ class _Instrumentation extends StatelessWidget {
         c.suppressedOwn + c.suppressedLoop + c.suppressedRate + c.noMatch;
 
     final TextStyle mono = TextStyle(
-        fontFamily: 'JetBrains Mono',
-        fontSize: 11,
+        fontFamily: context.skin.type.monoFamily,
+        fontSize: context.skin.type.sizeSm,
         color: cs.onSurfaceVariant);
 
     return Column(
@@ -207,10 +214,10 @@ class _Instrumentation extends StatelessWidget {
                   l.botCounters(c.received, c.replied, held),
                   style: mono),
             ),
-            TextButton(
+            MmAction(
+              label: l.botResetCounters,
+              dense: true,
               onPressed: () => bot.resetCounters(scope),
-              child: Text(l.botResetCounters,
-                  style: const TextStyle(fontSize: 11)),
             ),
           ],
         ),

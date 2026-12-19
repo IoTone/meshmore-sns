@@ -52,6 +52,13 @@ enum CueKind {
   /// acknowledged, etc.).
   taskOk,
 
+  /// Walked into a fence.
+  geofenceEnter,
+
+  /// Walked out of one. Two facts, two cues: the same sound for both told a
+  /// reader that something happened but not what.
+  geofenceExit,
+
   /// Long-running task **failed** (send threw, scan timed out without
   /// any inbound, connect attempt failed). Less harsh than `alert`;
   /// alert is reserved for protocol-level critical errors.
@@ -109,6 +116,11 @@ abstract class HapticBackend {
 /// Default audio: the two built-in `SystemSound` types. Cheap, asset-
 /// free, present on every platform. Per-concept packs (audioplayers +
 /// short WAVs per theme) supersede this when authored.
+/// An audio pack that can be prepared ahead of the first play.
+abstract interface class WarmableAudioPack {
+  Future<void> warm();
+}
+
 class SystemSoundAudioPack implements AudioPack {
   const SystemSoundAudioPack();
   @override
@@ -151,6 +163,10 @@ _HTier _tierOf(CueKind k) => switch (k) {
       CueKind.send ||
       CueKind.boot =>
         _HTier.positive,
+      // A crossing is an arrival or a departure, not a warning: entering a
+      // place you chose is positive, leaving it is neutral information.
+      CueKind.geofenceEnter => _HTier.arrival,
+      CueKind.geofenceExit => _HTier.ambient,
       CueKind.linkDown || CueKind.taskError => _HTier.negative,
       CueKind.alert => _HTier.critical,
       CueKind.navNext ||
@@ -259,6 +275,8 @@ const Map<MmThemePreset, Map<_HTier, List<HapticHit>>> _hapticProfiles =
   MmThemePreset.hyperlocal: _hyperHaptics,
   MmThemePreset.drPop: _drPopHaptics,
   MmThemePreset.recon: _reconHaptics,
+  // R63 — Studio uses the neutral profile: no loud rhythm in a calm tool.
+  MmThemePreset.studio: _defaultHaptics,
 };
 
 // ---- R58 signature rhythms ------------------------------------
@@ -313,6 +331,7 @@ const Map<MmThemePreset, (HapticHit, HapticHit)> _sigIntensities =
   MmThemePreset.hyperlocal: (HapticHit.medium, HapticHit.light),
   MmThemePreset.drPop: (HapticHit.heavy, HapticHit.selection),
   MmThemePreset.recon: (HapticHit.medium, HapticHit.light),
+  MmThemePreset.studio: _defaultSigIntensity,
 };
 const (HapticHit, HapticHit) _defaultSigIntensity =
     (HapticHit.medium, HapticHit.light);
@@ -459,6 +478,18 @@ class CueService {
     assert(slot == null || isSignature(slot),
         'playSignature expects a signature slot, got $slot');
     return play(slot ?? CueKind.dmIn);
+  }
+
+  /// Warms the current theme's cues into the player.
+  ///
+  /// The first play of any asset costs a decode and a player start, which on a
+  /// phone is a hundred milliseconds or more — long enough that the owner heard
+  /// the cue arrive after the press rather than with it. Loading them at startup
+  /// and after a theme change moves that cost off the tap.
+  Future<void> warm() async {
+    final AudioPack p = audio;
+    if (p is! WarmableAudioPack) return;
+    await (p as WarmableAudioPack).warm();
   }
 
   /// Begin the sustained scanning drone (loops [CueKind.scanStart] for

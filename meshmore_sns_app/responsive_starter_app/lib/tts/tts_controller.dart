@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../peer/peer_profiles.dart';
 import '../theme/theme_controller.dart';
+import '../util/prefs.dart';
 
 export '../peer/peer_profiles.dart' show PeerSpeechMode;
 
@@ -242,11 +243,11 @@ class TtsController extends ChangeNotifier {
   /// once at startup. Applies the loaded values to the speaker.
   Future<void> load() async {
     final SharedPreferences p = await SharedPreferences.getInstance();
-    _enabled = p.getBool(_kEnabled) ?? false;
-    _rate = (p.getDouble(_kRate) ?? defaultRate).clamp(minRate, maxRate);
+    _enabled = Prefs.readBool(p, _kEnabled);
+    _rate = (Prefs.readDouble(p, _kRate, fallback: defaultRate)).clamp(minRate, maxRate);
     _pitch =
-        (p.getDouble(_kPitch) ?? defaultPitch).clamp(minPitch, maxPitch);
-    final String? vid = p.getString(_kVoiceId);
+        (Prefs.readDouble(p, _kPitch, fallback: defaultPitch)).clamp(minPitch, maxPitch);
+    final String? vid = Prefs.readString(p, _kVoiceId);
     _voice = vid == null ? null : TtsVoice.parseId(vid);
     await _peers.load();
     // Push to speaker so the very first speak() reflects loaded prefs.
@@ -262,7 +263,7 @@ class TtsController extends ChangeNotifier {
     if (!v) await _speaker.stop();
     notifyListeners();
     final SharedPreferences p = await SharedPreferences.getInstance();
-    await p.setBool(_kEnabled, v);
+    await Prefs.setBool(p, _kEnabled, v);
   }
 
   Future<void> setRate(double v) async {
@@ -272,7 +273,7 @@ class TtsController extends ChangeNotifier {
     await _speaker.setRate(c);
     notifyListeners();
     final SharedPreferences p = await SharedPreferences.getInstance();
-    await p.setDouble(_kRate, c);
+    await Prefs.setDouble(p, _kRate, c);
   }
 
   Future<void> setPitch(double v) async {
@@ -282,7 +283,7 @@ class TtsController extends ChangeNotifier {
     await _speaker.setPitch(c);
     notifyListeners();
     final SharedPreferences p = await SharedPreferences.getInstance();
-    await p.setDouble(_kPitch, c);
+    await Prefs.setDouble(p, _kPitch, c);
   }
 
   Future<void> setVoice(TtsVoice? v) async {
@@ -294,7 +295,7 @@ class TtsController extends ChangeNotifier {
     if (v == null) {
       await p.remove(_kVoiceId);
     } else {
-      await p.setString(_kVoiceId, v.id);
+      await Prefs.setString(p, _kVoiceId, v.id);
     }
   }
 

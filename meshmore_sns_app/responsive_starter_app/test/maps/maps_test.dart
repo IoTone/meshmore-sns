@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:math' show Random;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -20,14 +22,19 @@ import 'package:meshmore_sns_app/maps/tile_store.dart';
 class FakeFetch {
   bool offline = false;
   final List<String> missing = <String>[];
+
+  /// URL fragments that fail (connection error) while the rest succeed.
+  final List<String> failing = <String>[];
   final Map<String, String> bodies = <String, String>{};
   final List<(Uri, String?)> calls = <(Uri, String?)>[];
   Duration? maxAge;
   bool answer304 = false;
 
-  Future<FetchResult> call(Uri url, {String? etag, int? ifModifiedSinceMs}) async {
+  Future<FetchResult> call(Uri url, {String? etag, int? ifModifiedSinceMs, int? maxBytes}) async {
     calls.add((url, etag));
-    if (offline) return const FetchResult(FetchStatus.failed);
+    if (offline || failing.any(url.toString().contains)) {
+      return const FetchResult(FetchStatus.failed);
+    }
     if (missing.any(url.toString().contains)) {
       return const FetchResult(FetchStatus.missing);
     }
@@ -176,6 +183,11 @@ void main() {
       now = now.add(const Duration(days: 8));
       net.offline = true;
       expect(await m.loadTile(kOsmStandard, 10, 1, 2), isNotNull);
+      // R81: one failed revalidation is a lost packet, not "offline". The
+      // banner flips once the source has failed three times in a row.
+      expect(m.online, isTrue);
+      expect(await m.loadTile(kOsmStandard, 10, 1, 2), isNotNull);
+      expect(await m.loadTile(kOsmStandard, 10, 1, 2), isNotNull);
       expect(m.online, isFalse);
       m.dispose();
     });
@@ -185,14 +197,105 @@ void main() {
       final MapsController m = make();
       await m.load();
       net.offline = true;
+      // R81: three failures in a row open the gate (was: one). Tiles 1-3
+      // are asked about; the fourth and fifth are not.
+      for (int i = 0; i < 3; i++) {
+        expect(await m.loadTile(kOsmStandard, 10, 5, 5 + i), isNull);
+      }
+      expect(net.calls, hasLength(3));
+      expect(await m.loadTile(kOsmStandard, 10, 5, 9), isNull);
+      expect(await m.loadTile(kOsmStandard, 10, 5, 10), isNull);
+      expect(net.calls, hasLength(3), reason: 'gated: no more requests');
+      m.dispose();
+    });
+
+    test('R81 one failed tile does not blank the map', () async {
+      final MapsController m = make();
+      await m.load();
+      net.failing.add('/10/5/5');
       expect(await m.loadTile(kOsmStandard, 10, 5, 5), isNull);
-      expect(await m.loadTile(kOsmStandard, 10, 5, 6), isNull);
-      expect(net.calls, hasLength(1));
+      // Used to return null for the next 30 s without asking.
+      expect(await m.loadTile(kOsmStandard, 10, 5, 6), isNotNull);
+      expect(await m.loadTile(kOsmStandard, 10, 5, 7), isNotNull);
+      expect(m.online, isTrue);
+      m.dispose();
+    });
+
+    test('R81 a success resets the failure count', () async {
+      final MapsController m = make();
+      await m.load();
+      net.failing.add('/10/5/');
+      await m.loadTile(kOsmStandard, 10, 5, 1);
+      await m.loadTile(kOsmStandard, 10, 5, 2);
+      net.failing.clear();
+      expect(await m.loadTile(kOsmStandard, 10, 5, 3), isNotNull);
+      net.failing.add('/10/5/');
+      await m.loadTile(kOsmStandard, 10, 5, 4);
+      await m.loadTile(kOsmStandard, 10, 5, 5);
+      final int before = net.calls.length;
+      await m.loadTile(kOsmStandard, 10, 5, 6); // third since the success
+      expect(net.calls.length, before + 1, reason: 'still asked: 2 < 3');
+      m.dispose();
+    });
+
+    test('R81 a dead source is gated alone, with jitter, and retried', () async {
+      final MapsController m = MapsController(
+        rootDir: () async => dir,
+        fetcher: net.call,
+        clock: () => now,
+        pace: Duration.zero,
+        random: _FixedRandom(0.0), // jitter factor 0.8 -> 24 s of 30 s
+      );
+      await m.load();
+      net.failing.add('tile.openstreetmap.org');
+      for (int i = 0; i < 3; i++) {
+        await m.loadTile(kOsmStandard, 10, 5, i);
+      }
+      // Another source is unaffected by OSM's outage.
+      expect(await m.loadTile(kUsgsTopo, 10, 5, 5), isNotNull);
+      final int gated = net.calls.length;
+      expect(await m.loadTile(kOsmStandard, 10, 5, 20), isNull);
+      expect(net.calls.length, gated);
+      now = now.add(const Duration(seconds: 23));
+      await m.loadTile(kOsmStandard, 10, 5, 21);
+      expect(net.calls.length, gated, reason: 'jittered wait is 24 s');
+      now = now.add(const Duration(seconds: 2));
+      await m.loadTile(kOsmStandard, 10, 5, 22);
+      expect(net.calls.length, gated + 1, reason: 'retried after the wait');
+      // Retry failed again: the next wait doubles (60 s * 0.8).
+      now = now.add(const Duration(seconds: 47));
+      await m.loadTile(kOsmStandard, 10, 5, 23);
+      expect(net.calls.length, gated + 1);
+      now = now.add(const Duration(seconds: 2));
+      await m.loadTile(kOsmStandard, 10, 5, 24);
+      expect(net.calls.length, gated + 2);
       m.dispose();
     });
   });
 
   group('packs', () {
+    test('R81 only sources that permit bulk download can start a pack',
+        () async {
+      // OSM's tile policy forbids scraping; OpenTopoMap is a shared
+      // volunteer server; OpenFreeMap caps offline use at 3,000 tiles /
+      // 50 MB per download. Only the USGS public-domain sources stay legal.
+      expect(<String>[
+        for (final MapSource s in <MapSource>[
+          ...kBuiltInSources,
+          kOsmVector,
+        ])
+          if (s.allowsPacks) s.id
+      ], <String>['usgs-topo', 'usgs-imagery']);
+      final MapsController m = make();
+      await m.load();
+      expect(await m.createPack(
+              name: 'x', source: kOsmVector, box: sf,
+              minZoom: 10, maxZoom: 12),
+          PackRefusal.sourceViewOnly);
+      expect(net.calls, isEmpty, reason: 'refused before any request');
+      m.dispose();
+    });
+
     test('refusals: view-only source, coverage, size, budget, offline',
         () async {
       final MapsController m = make();
@@ -376,12 +479,154 @@ void main() {
       store.dispose();
     });
 
+    test('prefetch warms the ring once, then spends nothing (R83)', () async {
+      int calls = 0;
+      final MapsController m = MapsController(
+        rootDir: () async => dir,
+        fetcher: (Uri u, {String? etag, int? ifModifiedSinceMs, int? maxBytes}) async {
+          calls++;
+          return FetchResult(FetchStatus.ok, bytes: Uint8List(1000),
+              maxAge: const Duration(days: 1));
+        },
+        clock: () => now,
+        pace: Duration.zero,
+      );
+      await m.load();
+      const List<(int, int, int)> ring = <(int, int, int)>[
+        (10, 1, 1), (10, 1, 2), (10, 2, 1),
+      ];
+      expect(await m.prefetch(kOsmVector, ring), 3);
+      expect(calls, 3);
+      expect(m.hasTile(kOsmVector, 10, 1, 1), isTrue);
+      // Already held: a warm-up must not spend a request on it.
+      expect(await m.prefetch(kOsmVector, ring), 0);
+      expect(calls, 3);
+      // Warmed tiles are ordinary tiles: the map reads them from the store.
+      expect((await m.loadTile(kOsmVector, 10, 1, 2))?.length, 1000);
+      expect(calls, 3);
+      m.dispose();
+    });
+
+    test('a tile already in flight is asked for once (R83)', () async {
+      int calls = 0;
+      final MapsController m = MapsController(
+        rootDir: () async => dir,
+        fetcher: (Uri u, {String? etag, int? ifModifiedSinceMs, int? maxBytes}) async {
+          calls++;
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          return FetchResult(FetchStatus.ok, bytes: Uint8List(1000),
+              maxAge: const Duration(days: 1));
+        },
+        clock: () => now,
+        pace: Duration.zero,
+      );
+      await m.load();
+      // The library asks for a tile as soon as it is visible; a pan that
+      // returns before the first response lands must not double the fetch.
+      final List<TileLoad> both = await Future.wait<TileLoad>(<Future<TileLoad>>[
+        m.loadTileDetailed(kOsmVector, 12, 853, 1560),
+        m.loadTileDetailed(kOsmVector, 12, 853, 1560),
+      ]);
+      expect(calls, 1);
+      expect(both.first.bytes, isNotNull);
+      expect(both.last.bytes, both.first.bytes);
+      m.dispose();
+    });
+
+    test('a source floor outlives a shorter server max-age (R82)', () async {
+      // The OSM vector service advertises max-age=300; its policy wants tiles
+      // kept at least seven days, so the store must floor it, not follow it.
+      final MapsController m = MapsController(
+        rootDir: () async => dir,
+        fetcher: (Uri u, {String? etag, int? ifModifiedSinceMs, int? maxBytes}) async =>
+            const FetchResult(FetchStatus.failed),
+        clock: () => now,
+      );
+      const Duration fiveMin = Duration(minutes: 5);
+      expect(m.tileTtl(fiveMin, kOsmVector), const Duration(days: 7));
+      expect(m.tileTtl(fiveMin, kOsmStandard), fiveMin,
+          reason: 'a raster source keeps the server\'s own expiry');
+      expect(m.tileTtl(const Duration(days: 30), kOsmVector),
+          const Duration(days: 30),
+          reason: 'a longer server life is never shortened');
+      expect(m.tileTtl(null, kOsmVector), const Duration(days: 7));
+      m.dispose();
+    });
+
+    test('a pass overlaps its requests instead of sleeping between them',
+        () async {
+      // One request at a time made the download latency-bound: a 200 ms round
+      // trip plus the old 150 ms sleep is four tiles a second. The pass runs
+      // `concurrency` workers now, so the host's latency is overlapped.
+      int inFlight = 0;
+      int peak = 0;
+      final MapsController m = MapsController(
+        rootDir: () async => dir,
+        fetcher: (Uri u,
+            {String? etag, int? ifModifiedSinceMs, int? maxBytes}) async {
+          inFlight++;
+          peak = math.max(peak, inFlight);
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          inFlight--;
+          return FetchResult(FetchStatus.ok, bytes: Uint8List(100));
+        },
+        clock: () => now,
+        pace: Duration.zero,
+        concurrency: 3,
+      );
+      await m.load();
+      // A box wide enough to be more than one tile per zoom: the shared `sf`
+      // fixture is a single tile, which cannot show overlap.
+      await m.createPack(
+          name: 'SF',
+          source: kUsgsTopo,
+          box: const GeoBox(
+              south: 37.70, west: -122.52, north: 37.81, east: -122.35),
+          minZoom: 12,
+          maxZoom: 13);
+      await m.idle();
+      expect(m.packs.single.state, PackState.complete);
+      expect(peak, greaterThan(1),
+          reason: 'the pass never had two requests in flight');
+      expect(peak, lessThanOrEqualTo(3),
+          reason: 'and it never exceeded the concurrency it was given');
+      m.dispose();
+    });
+
+    test('the rate and the time left are measured from the pass', () async {
+      final MapsController m = make();
+      await m.load();
+      final MapPack p = MapPack(
+        id: 'p1',
+        name: 'SF',
+        sourceId: kUsgsTopo.id,
+        box: sf,
+        minZoom: 12,
+        maxZoom: 13,
+        createdMs: now.millisecondsSinceEpoch,
+        total: 1000,
+      );
+      // Ten seconds in, 200 of 1000 tiles done: 20 a second, 800 left, so 40 s.
+      p
+        ..passStartedMs = now.millisecondsSinceEpoch - 10000
+        ..passStartDone = 0
+        ..done = 200;
+      expect(m.packRate(p), closeTo(20, 0.001));
+      expect(m.packEta(p)!.inSeconds, 40);
+      // Before a second has passed there is nothing to measure, and a guess
+      // would be worse than the word "estimating".
+      p.passStartedMs = now.millisecondsSinceEpoch - 500;
+      expect(m.packRate(p), isNull);
+      expect(m.packEta(p), isNull);
+      m.dispose();
+    });
+
     test('a pack that outgrows the budget stops and says so', () async {
       // Estimate fits (25 kB/tile planned) but the server sends 20 MB
       // tiles; the pack stops at the budget, not past it.
       final MapsController big = MapsController(
         rootDir: () async => dir,
-        fetcher: (Uri u, {String? etag, int? ifModifiedSinceMs}) async =>
+        fetcher: (Uri u, {String? etag, int? ifModifiedSinceMs, int? maxBytes}) async =>
             FetchResult(FetchStatus.ok, bytes: Uint8List(20 * 1000 * 1000)),
         clock: () => now,
         pace: Duration.zero,
@@ -435,4 +680,44 @@ void main() {
       again.dispose();
     });
   });
+  test('a ring with one bad vertex is refused rather than reshaped', () {
+    // One malformed coordinate used to be dropped and the rest kept, which
+    // re-drew the publisher's boundary through a different set of corners with
+    // nothing on screen to say so.
+    final GeoShapes? s = parseGeoJson('''
+{"type":"FeatureCollection","features":[
+ {"type":"Feature","properties":{"name":"good"},
+  "geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}},
+ {"type":"Feature","properties":{"name":"typo"},
+  "geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,"x"],[0,1],[0,0]]]}}
+]}''');
+    expect(s, isNotNull);
+    expect(s!.polygons, hasLength(1),
+        reason: 'the ring with a bad vertex became a different polygon');
+    expect(s.polygons.single.length, 5);
+  });
+
+  test('a document that parses and holds nothing is not called malformed', () {
+    // Refusal classification lives in the controller, so this pins the parse
+    // side: an empty FeatureCollection is a valid document with no features.
+    final GeoShapes? empty = parseGeoJson(
+        '{"type":"FeatureCollection","features":[]}');
+    expect(empty, isNotNull);
+    expect(empty!.count, 0);
+    // And something that is not GeoJSON at all is still refused.
+    expect(parseGeoJson('{"hello":1}'), isNull);
+  });
+}
+
+class _FixedRandom implements Random {
+  _FixedRandom(this.v);
+  final double v;
+  @override
+  double nextDouble() => v;
+  @override
+  bool nextBool() => v >= 0.5;
+  @override
+  int nextInt(int max) => (v * max).floor();
+
+
 }

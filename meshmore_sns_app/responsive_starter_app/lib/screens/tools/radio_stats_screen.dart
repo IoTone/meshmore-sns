@@ -9,6 +9,7 @@ import '../../tools/radio_stats_tool.dart';
 import '../../tools/tools_controller.dart';
 import '../../ui/mm_components.dart';
 import 'tool_widgets.dart';
+import '../../ui/radio_connection_facts.dart';
 
 /// R60 T1 — what the radio itself has seen.
 class RadioStatsScreen extends StatefulWidget {
@@ -35,12 +36,7 @@ class _RadioStatsScreenState extends State<RadioStatsScreen> {
     super.dispose();
   }
 
-  static String _uptime(int s) {
-    final Duration d = Duration(seconds: s);
-    if (d.inDays > 0) return '${d.inDays}d ${d.inHours % 24}h';
-    if (d.inHours > 0) return '${d.inHours}h ${d.inMinutes % 60}m';
-    return '${d.inMinutes}m ${d.inSeconds % 60}s';
-  }
+  static String _uptime(int s) => mmUptime(s);
 
   static String _delta(int now, int? before) {
     if (before == null || now == before) return '$now';
@@ -55,21 +51,33 @@ class _RadioStatsScreenState extends State<RadioStatsScreen> {
     return ToolPage(
       title: l.toolStatsName,
       tool: t,
-      children: <Widget>[
-        Row(
+      body: (BuildContext context) => <Widget>[
+        // A wrap, not a row: at the 200 % text floor "Refresh" and "Auto"
+        // together are wider than 320 dp, and the switch must stay reachable.
+        // On a normal phone both fit on one line, so this changes nothing
+        // there.
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
-            Expanded(
-              child: FilledButton.icon(
-                icon: const Icon(Icons.refresh),
-                label: Text(l.statsRefresh),
-                onPressed: t.running || !t.mc.isReady ? null : t.fetch,
-              ),
+            FilledButton.icon(
+              icon: const Icon(Icons.refresh),
+              label: Text(l.statsRefresh),
+              onPressed: t.running || !t.mc.isReady ? null : t.fetch,
             ),
-            const SizedBox(width: 12),
-            Text(l.statsAuto),
-            Switch(
-              value: t.auto,
-              onChanged: t.mc.isReady ? t.setAuto : null,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                // "Auto (every 5 s)" alone is wider than the row at 200 %,
+                // so the label takes what is left and wraps; the switch keeps
+                // its tap target.
+                Flexible(child: Text(l.statsAuto, softWrap: true)),
+                Switch(
+                  value: t.auto,
+                  onChanged: t.mc.isReady ? t.setAuto : null,
+                ),
+              ],
             ),
           ],
         ),
