@@ -39,8 +39,10 @@
 	<string>Meshmore SNS uses the camera when you take a photo to send over the mesh.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Used in debug builds only, so the Flutter developer tools can connect to the app over the local network for debugging and hot reload.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Meshmore SNS uses your location while the app is open to show your position and distances on the map. If you choose to share it, your location is sent to other people over your mesh radio. The app does not use your location in the background.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Meshmore SNS uses your location as a one-shot fix to populate the advertised location when your MeshCore radio has no GPS.</string>
+	<string>Meshmore SNS uses your location while the app is open to show your position and distances on the map. If you choose to share it, your location is sent to other people over your mesh radio.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Meshmore SNS uses the microphone when you record a voice message to send over the mesh.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
