@@ -74,7 +74,8 @@ val verPatch = 2
 // invisible FIND instead of MAP); FIND re-shows the keyboard on refocus.
 // 8 — ring rebuilds are held while the FIND keyboard is up: each rebuild
 // created panels, a new panel took window focus, and the IME hid.
-val verBuild = 8
+// 9 — the IoTone Japan maker's mark stands under the boot surface.
+val verBuild = 9
 
 android {
     namespace = "com.iotj.meshmore.xr"
