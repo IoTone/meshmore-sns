@@ -75,6 +75,7 @@ import 'package:meshmore_sns_app/places/place_wiring.dart';
 import 'package:meshmore_sns_app/screens/first_run_intro_screen.dart';
 import 'package:meshmore_sns_app/screens/terms_screen.dart';
 import 'package:meshmore_sns_app/splash/branded_splash_screen.dart';
+import 'package:meshmore_sns_app/splash/iotone_splash.dart';
 import 'package:meshmore_sns_app/theme/theme_controller.dart';
 import 'package:meshmore_sns_app/tools/tools_controller.dart';
 import 'package:meshmore_sns_app/tts/tts_controller.dart';
@@ -535,7 +536,7 @@ Future<void> startApp() async {
           )..load(),
         ),
       ],
-      child: const MyApp(),
+      child: const IotoneSplash(child: MyApp()),
     ),
   );
 }
@@ -599,7 +600,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           onSpeakChannel: (int slot, String text) =>
               context.read<TtsController>().speakForChannel(slot, text),
         );
-        notifier.init().then((_) => service.start());
+        // init() raises the system's permission prompt, so it waits for the
+        // splash rather than opening on top of it.
+        IotoneSplash.whenGone
+            .then((_) => notifier.init())
+            .then((_) => service.start());
       }
     });
     Future<void>.delayed(const Duration(milliseconds: 250), () {

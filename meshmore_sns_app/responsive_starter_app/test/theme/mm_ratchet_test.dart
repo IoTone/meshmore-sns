@@ -139,6 +139,9 @@ void main() {
       // the preset's identity rather than chrome.
       'lib/screens/chat_screen.dart': 7,
       'lib/screens/dashboards/drpop_dashboard.dart': 3,
+      // The launch film's own background, so its square has no edge. It belongs
+      // to the video file, and it is drawn before any skin has loaded.
+      'lib/splash/iotone_splash.dart': 1,
       // The scanline overlay. A scanline is black by definition: it is a
       // darkening of whatever is under it, not a colour the theme chooses.
       'lib/ui/mm_scaffold.dart': 1,

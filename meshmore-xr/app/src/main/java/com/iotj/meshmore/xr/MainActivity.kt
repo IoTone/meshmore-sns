@@ -2559,6 +2559,7 @@ private fun HorizonScene(link: MeshLink) {
     val originRef = remember { mutableStateOf<Stage.Origin?>(null) }
     val nodesRef = remember { mutableStateOf<List<Horizon.Node>>(emptyList()) }
     val bootRef = remember { mutableStateOf<Boot?>(null) }
+    val makerRef = remember { mutableStateOf<com.iotj.meshmore.xr.spatial.MakersMark?>(null) }
     val hudRef = remember { mutableStateOf<Hud?>(null) }
     val rackRef = remember { mutableStateOf<Rack?>(null) }
     val dockRef = remember { mutableStateOf<Dock?>(null) }
@@ -3768,6 +3769,12 @@ private fun HorizonScene(link: MeshLink) {
         suspend fun buildCore() {
         val boot = Boot(session, skin.value, ctx)
         boot.build(origin)
+        // THE MAKER'S MARK, under the boot surface. It runs on its own coroutine
+        // because the frame loop is still a dozen seconds of building away.
+        val maker = com.iotj.meshmore.xr.spatial.MakersMark(session, ctx)
+        maker.build(origin.place(0f, 2.0f, -0.30f))
+        makerRef.value = maker
+        launch { maker.run() }
         // E0 WAKE — once, as the boot surface appears. The scene takes about
         // fourteen seconds to build on this hardware and until now the wearer
         // had a wordmark and silence for all of it.
@@ -7158,6 +7165,8 @@ private fun HorizonScene(link: MeshLink) {
                     cue.endWelcome()
                     bootRef.value?.clear()
                     bootRef.value = null
+                    makerRef.value?.clear()
+                    makerRef.value = null
                     // THE SCENE IS THE PLACE A VOICE CAN BE ANSWERED. Until
                     // here there is nowhere to look when the app speaks.
                     bootOver.value = true

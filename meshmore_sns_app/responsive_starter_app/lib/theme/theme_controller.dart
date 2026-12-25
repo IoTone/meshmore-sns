@@ -18,6 +18,9 @@ class ThemeController extends ChangeNotifier {
   static const String _kFontScale = 'mm.fontScale';
   static const String _kHighContrast = 'mm.highContrast';
   static const String _kReduceMotion = 'mm.reduceMotion';
+
+  /// For the splash, which has to know before this controller has loaded.
+  static const String reduceMotionKey = _kReduceMotion;
   static const String _kAudioMaster = 'mm.audioMaster';
   static const String _kVisualHapticOnly = 'mm.visualHapticOnly';
   static const String _kCueVolume = 'mm.cueVolume';
