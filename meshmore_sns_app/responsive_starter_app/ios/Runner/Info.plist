@@ -35,10 +35,37 @@
 		<string>_dartobservatory._tcp</string>
 		<string>_dartVmService._tcp</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Meshmore SNS uses the camera when you take a photo to send over the mesh.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Used in debug builds only, so the Flutter developer tools can connect to the app over the local network for debugging and hot reload.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Meshmore SNS uses your location as a one-shot fix to populate the advertised location when your MeshCore radio has no GPS.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Meshmore SNS uses the microphone when you record a voice message to send over the mesh.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Meshmore SNS reads the photo you choose so it can be sent over the mesh.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneClassName</key>
+					<string>UIWindowScene</string>
+					<key>UISceneConfigurationName</key>
+					<string>flutter</string>
+					<key>UISceneDelegateClassName</key>
+					<string>FlutterSceneDelegate</string>
+					<key>UISceneStoryboardFile</key>
+					<string>Main</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
